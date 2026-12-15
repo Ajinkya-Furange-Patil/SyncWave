@@ -33,7 +33,7 @@
     <!-- Screen 05: Home Dashboard -->
     <string name="hello_user_fmt">Hello %1$s</string>
     <string name="default_user_name">Ajinkya</string>
-    <string name="sync_ready_pct">100% Sync Ready</string>
+    <string name="sync_ready_pct" formatted="false">100% Sync Ready</string>
     <string name="host_room">Host Room</string>
     <string name="join_mesh">Join Mesh</string>
     <string name="pick_track">Pick Track</string>
