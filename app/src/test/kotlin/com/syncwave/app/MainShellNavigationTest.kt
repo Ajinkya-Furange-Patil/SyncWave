@@ -1,11 +1,14 @@
 package com.syncwave.app
 
 import android.os.Build
+import android.os.Looper
 import android.view.View
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.syncwave.app.ui.HomeFragment
 import com.syncwave.app.ui.MainShellActivity
+import com.syncwave.app.ui.MemberJoinActivity
 import com.syncwave.app.ui.ProfileFragment
+import com.syncwave.app.ui.SetupActivity
 import com.syncwave.app.ui.StudioFragment
 import com.syncwave.app.ui.TeamFragment
 import com.syncwave.app.ui.widget.AnimatedCoralWaveView
@@ -15,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
@@ -25,31 +29,49 @@ class MainShellNavigationTest {
     fun `BottomNavigationView switches across all four tabs without recursion`() {
         val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
         val activity = controller.get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         val nav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
 
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is HomeFragment)
 
-        // Simulate tapping each menu item directly (regression test for StackOverflowError)
-        nav.findViewById<View>(R.id.nav_team).performClick()
+        // Dispatch via real MenuBuilder path (matches user tapping each BottomNavigationView tab)
+        nav.menu.performIdentifierAction(R.id.nav_team, 0)
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_team, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
 
-        nav.findViewById<View>(R.id.nav_studio).performClick()
+        nav.menu.performIdentifierAction(R.id.nav_studio, 0)
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_studio, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is StudioFragment)
 
-        nav.findViewById<View>(R.id.nav_profile).performClick()
+        nav.menu.performIdentifierAction(R.id.nav_profile, 0)
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_profile, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is ProfileFragment)
 
-        nav.findViewById<View>(R.id.nav_home).performClick()
+        nav.menu.performIdentifierAction(R.id.nav_home, 0)
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_home, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is HomeFragment)
 
         // Programmatic switchTab must also sync nav selection without recursion
         activity.switchTab(R.id.nav_team)
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_team, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
+    }
+
+    @Test
+    fun `SetupActivity and MemberJoinActivity inflate cleanly`() {
+        Robolectric.buildActivity(SetupActivity::class.java).setup()
+        Robolectric.buildActivity(MemberJoinActivity::class.java).setup()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test
