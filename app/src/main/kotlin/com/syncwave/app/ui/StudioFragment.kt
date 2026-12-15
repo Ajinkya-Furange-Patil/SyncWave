@@ -26,7 +26,11 @@ class StudioFragment : Fragment(), RefreshableTab {
         override fun run() {
             val b = _binding ?: return
             val shell = activity as? MainShellActivity ?: return
-            if (shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
+            if (!shell.hasSelectedAudio) {
+                b.waveformView.clearSignal()
+                b.seekTrackProgress.progress = 0
+                b.seekTrackProgress.max = 100
+            } else if (shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
                 b.waveformView.pushLivePeakRms(NativeAudioBridge.nativeGetLatestPeakRms())
             } else {
                 val player = shell.coreService?.localPlayer
@@ -120,8 +124,18 @@ class StudioFragment : Fragment(), RefreshableTab {
     }
 
     fun updateStaticWaveform(peaks: FloatArray) {
-        pendingStaticPeaks = peaks
-        _binding?.waveformView?.setStaticPeaks(peaks)
+        pendingStaticPeaks = if (peaks.isEmpty()) null else peaks
+        if (peaks.isEmpty()) {
+            _binding?.waveformView?.clearSignal()
+        } else {
+            _binding?.waveformView?.setStaticPeaks(peaks)
+        }
+    }
+
+    fun clearAudioVisuals() {
+        pendingStaticPeaks = null
+        _binding?.waveformView?.clearSignal()
+        _binding?.seekTrackProgress?.progress = 0
     }
 
     private fun applyUserOffset(offsetMs: Int) {
@@ -136,18 +150,61 @@ class StudioFragment : Fragment(), RefreshableTab {
     override fun refreshUi() {
         val b = _binding ?: return
         val shell = activity as? MainShellActivity ?: return
-        val totalDevices = shell.latestPeers.size + 1
-        val avgRtt = shell.latestPeers.maxOfOrNull { it.syncRttMs } ?: 3L
-        b.tvStudioDelayBanner.text = getString(R.string.studio_status_fmt, totalDevices, avgRtt)
-        b.tvActiveDjSource.text = getString(R.string.active_dj_fmt, shell.activeDjLabel, shell.activeSourceLabel)
-        b.tvStudioTrackTitle.text = shell.activeTrackTitle
+        val teamCode = shell.app.meshManager.currentTeamCode
+        val peerCount = shell.latestPeers.size
+        val inSession = teamCode.isNotBlank()
+
+        // Honest banner with ZERO fake device counts or fake 3ms delay
+        b.tvStudioDelayBanner.text = when {
+            !inSession -> getString(R.string.studio_no_session)
+            peerCount == 0 -> getString(R.string.studio_waiting_peers_fmt, teamCode)
+            else -> {
+                val measuredRtt = shell.latestPeers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+                    ?: shell.app.meshManager.clockSync.lastRttMs
+                if (measuredRtt > 0L) {
+                    getString(R.string.studio_status_fmt, peerCount + 1, measuredRtt)
+                } else {
+                    getString(R.string.studio_measuring_fmt, peerCount + 1)
+                }
+            }
+        }
+
+        b.tvActiveDjSource.text = when {
+            !inSession && !shell.hasSelectedAudio -> getString(R.string.studio_idle_source)
+            !shell.hasSelectedAudio -> getString(
+                R.string.studio_waiting_audio_fmt,
+                shell.activeDjLabel.ifBlank { "Host" }
+            )
+            else -> getString(
+                R.string.active_dj_fmt,
+                shell.activeDjLabel.ifBlank { "Host" },
+                shell.activeSourceLabel.ifBlank { "Live Audio" }
+            )
+        }
+
+        b.tvStudioTrackTitle.text = if (shell.hasSelectedAudio && shell.activeTrackTitle.isNotBlank()) {
+            shell.activeTrackTitle
+        } else {
+            getString(R.string.studio_no_audio_title)
+        }
+
+        if (!shell.hasSelectedAudio) {
+            b.waveformView.clearSignal()
+        }
 
         val isHost = shell.app.meshManager.isHost
-        b.fabPlayPause.isEnabled = isHost
-        b.seekTrackProgress.isEnabled = isHost
+        val canControlLocal = isHost && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LOCAL_FILE
+        b.fabPlayPause.isEnabled = canControlLocal
+        b.fabPlayPause.alpha = if (canControlLocal) 1.0f else 0.45f
+        b.seekTrackProgress.isEnabled = canControlLocal
+        b.btnDjAction.visibility = if (inSession) View.VISIBLE else View.GONE
         b.btnDjAction.setText(if (isHost) R.string.reclaim_dj else R.string.request_dj)
         b.tvSilentRelayTip.visibility =
-            if (isHost && shell.currentShareMode == ShareMode.LIVE_ANY_APP) View.VISIBLE else View.GONE
+            if (isHost && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
     }
 
     override fun onResume() {

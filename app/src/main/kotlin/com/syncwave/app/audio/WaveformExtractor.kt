@@ -10,7 +10,7 @@ import kotlin.math.abs
 object WaveformExtractor {
 
     fun extractPeaks(context: Context, uri: Uri, bucketCount: Int = 128): FloatArray {
-        val peaks = FloatArray(bucketCount) { 0.25f }
+        val peaks = FloatArray(bucketCount) { 0f }
         val extractor = MediaExtractor()
         return try {
             extractor.setDataSource(context, uri, null)
@@ -27,7 +27,7 @@ object WaveformExtractor {
                     break
                 }
             }
-            if (audioTrack < 0 || durationUs <= 0L) return peaks
+            if (audioTrack < 0 || durationUs <= 0L) return FloatArray(0)
             extractor.selectTrack(audioTrack)
 
             val buf = ByteBuffer.allocate(8192)

@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:fillColor="#D9D2F5" android:pathData="M48,48 m-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0" />
+    <!-- Gold DJ Crown -->
+    <path android:fillColor="#FBE29D" android:strokeColor="#1F1F1F" android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M34,28 L37,16 L45,23 L48,14 L51,23 L59,16 L62,28 Z" />
+    <!-- Lavender Blob -->
+    <path android:fillColor="#9A8CE8" android:strokeColor="#1F1F1F" android:strokeWidth="2.3" android:pathData="M48,28 C61,28 72,38 72,53 C72,68 61,79 48,79 C35,79 24,68 24,53 C24,38 35,28 48,28 Z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#1F1F1F" android:strokeWidth="1.8" android:pathData="M39,50 m-5.2,0 a5.2,5.5 0 1,0 10.4,0 a5.2,5.5 0 1,0 -10.4,0" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#1F1F1F" android:strokeWidth="1.8" android:pathData="M57,50 m-5.2,0 a5.2,5.5 0 1,0 10.4,0 a5.2,5.5 0 1,0 -10.4,0" />
+    <path android:fillColor="#1F1F1F" android:pathData="M39,50 m-2.5,0 a2.5,2.7 0 1,0 5,0 a2.5,2.7 0 1,0 -5,0" />
+    <path android:fillColor="#1F1F1F" android:pathData="M57,50 m-2.5,0 a2.5,2.7 0 1,0 5,0 a2.5,2.7 0 1,0 -5,0" />
+    <path android:pathData="M42,61 Q48,66 54,61" android:strokeColor="#1F1F1F" android:strokeWidth="2.2" android:strokeLineCap="round" />
+</vector>

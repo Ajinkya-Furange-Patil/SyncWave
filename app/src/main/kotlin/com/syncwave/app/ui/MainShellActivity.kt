@@ -18,7 +18,6 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -33,6 +32,7 @@ import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
 import com.syncwave.app.model.TrackMetadata
 import com.syncwave.app.service.SyncWaveCoreService
+import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
 import com.syncwave.app.util.RadioCheckHelper
@@ -51,16 +51,18 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     private var serviceBound = false
     private val bgExecutor = Executors.newFixedThreadPool(2)
 
-    // Shared reactive UI state observed by active fragments
+    // Shared reactive UI state observed by active fragments (strictly real state, zero fake placeholders)
     var latestPeers: List<PeerDevice> = emptyList()
         private set
     var pendingDjRequest: PendingDjRequest? = null
         private set
-    var activeDjLabel: String = "Anchor"
+    var activeDjLabel: String = ""
         private set
-    var activeSourceLabel: String = "Ready"
+    var activeSourceLabel: String = ""
         private set
-    var activeTrackTitle: String = "Aura_Beats.mp3"
+    var activeTrackTitle: String = ""
+        private set
+    var hasSelectedAudio: Boolean = false
         private set
     var currentShareMode: ShareMode = ShareMode.LOCAL_FILE
         private set
@@ -108,6 +110,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             ) == true
             if (ok) {
                 currentShareMode = ShareMode.LIVE_ANY_APP
+                hasSelectedAudio = true
+                activeDjLabel = if (app.meshManager.isHost) "You (Host)" else getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE).getString(Constants.PREF_USER_NAME, "DJ").orEmpty()
                 activeSourceLabel = "Live Any-App Audio"
                 activeTrackTitle = "System Audio (Live)"
                 app.meshManager.broadcastStreamStart(streamId, jitter, activeSourceLabel)
@@ -182,14 +186,15 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     fun startHostSession(): Boolean {
         val radios = RadioCheckHelper.checkRadios(this)
         if (!radios.wifiEnabled) {
-            AlertDialog.Builder(this)
-                .setTitle("Enable Wi-Fi")
-                .setMessage("Wi-Fi must be enabled for offline hosting.")
-                .setPositiveButton("Open Settings") { _, _ ->
-                    runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
+            WaveyDialogs.showAction(
+                context = this,
+                title = "Enable Wi-Fi",
+                message = "Wi-Fi must be enabled for offline hosting.",
+                positiveLabel = "Open Settings",
+                negativeLabel = "Cancel"
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+            }
             return false
         }
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
@@ -197,6 +202,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
 
         val code = app.meshManager.generateTeamCode()
+        activeDjLabel = "You (Host)"
         app.meshManager.startHosting(code)
         switchTab(R.id.nav_team)
         Toast.makeText(this, "Hosting TEAM-$code", Toast.LENGTH_SHORT).show()
@@ -259,10 +265,20 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun endCurrentSession() {
         coreService?.stopAllAndSelf()
-        latestPeers = emptyList()
-        pendingDjRequest = null
+        clearSessionUiState()
         refreshVisibleFragment()
         switchTab(R.id.nav_home)
+    }
+
+    private fun clearSessionUiState() {
+        latestPeers = emptyList()
+        pendingDjRequest = null
+        activeDjLabel = ""
+        activeSourceLabel = ""
+        activeTrackTitle = ""
+        hasSelectedAudio = false
+        currentBufferPct = 0
+        studioFragment.clearAudioVisuals()
     }
 
     private fun handlePickedAudioFile(uri: Uri) {
@@ -314,6 +330,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             val peaks = WaveformExtractor.extractPeaks(this, uri)
             runOnUiThread {
                 currentShareMode = ShareMode.LOCAL_FILE
+                hasSelectedAudio = true
+                activeDjLabel = if (app.meshManager.isHost) "You (Host)" else activeDjLabel
                 activeTrackTitle = title
                 activeSourceLabel = "Local Track"
                 currentBufferPct = 100
@@ -337,20 +355,21 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     private fun promptBatteryExemptionIfNeeded() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-            AlertDialog.Builder(this)
-                .setTitle("Background Streaming Reliability")
-                .setMessage("Allow unrestricted background battery so Android does not pause Wi-Fi audio when screen turns off.")
-                .setPositiveButton("Allow") { _, _ ->
-                    runCatching {
-                        startActivity(
-                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                data = Uri.parse("package:$packageName")
-                            }
-                        )
-                    }
+            WaveyDialogs.showAction(
+                context = this,
+                title = "Background Streaming Reliability",
+                message = "Allow unrestricted background battery so Android does not pause Wi-Fi audio when screen turns off.",
+                positiveLabel = "Allow",
+                negativeLabel = "Later"
+            ) {
+                runCatching {
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:$packageName")
+                        }
+                    )
                 }
-                .setNegativeButton("Later", null)
-                .show()
+            }
         }
     }
 
@@ -364,7 +383,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onActiveDjUpdated(djId: String, streamId: Int) {
-        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Anchor" else djId
+        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Host" else djId
         if (app.meshManager.isHost && djId != DjTokenManager.ANCHOR_ID) {
             coreService?.stopLiveCaptureOnly()
             val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
@@ -393,6 +412,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onTrackMetadataReceived(meta: TrackMetadata) {
         currentShareMode = ShareMode.LOCAL_FILE
+        hasSelectedAudio = true
         activeTrackTitle = meta.title
         activeSourceLabel = "Local Track"
         refreshVisibleFragment()
@@ -400,6 +420,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onTrackReadyForPlayback(meta: TrackMetadata, localFile: File) {
         currentBufferPct = 100
+        hasSelectedAudio = true
         coreService?.localPlayer?.prepareFromFile(localFile)
         val peaks = WaveformExtractor.extractPeaks(this, Uri.fromFile(localFile))
         studioFragment.updateStaticWaveform(peaks)
@@ -413,7 +434,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String) {
         currentShareMode = ShareMode.LIVE_ANY_APP
-        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Anchor" else djId
+        hasSelectedAudio = true
+        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Host" else djId
         activeSourceLabel = sourceApp
         activeTrackTitle = sourceApp
         coreService?.startMemberLiveListening(jitterMs)
@@ -427,8 +449,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onSessionEnded(reason: String) {
         Toast.makeText(this, "Session ended ($reason)", Toast.LENGTH_SHORT).show()
-        latestPeers = emptyList()
-        pendingDjRequest = null
+        clearSessionUiState()
         refreshVisibleFragment()
         switchTab(R.id.nav_home)
     }

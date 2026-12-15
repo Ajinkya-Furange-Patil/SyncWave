@@ -1,0 +1,333 @@
+package com.syncwave.app.ui.widget
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.syncwave.app.R
+
+/**
+ * Own-developed SyncWave smooth animated modal system replacing stock Android AlertDialogs.
+ */
+object WaveyDialogs {
+
+    data class JitterOption(val valueMs: Int, val title: String, val subtitle: String, val bgColorRes: Int)
+
+    fun showAction(
+        context: Context,
+        title: String,
+        message: String,
+        positiveLabel: String,
+        negativeLabel: String? = "Cancel",
+        iconRes: Int = R.drawable.ic_wavey_mascot,
+        onPositive: (() -> Unit)? = null
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_action, null)
+        view.findViewById<ImageView>(R.id.ivDialogIcon).setImageResource(iconRes)
+        view.findViewById<TextView>(R.id.tvDialogTitle).text = title
+        view.findViewById<TextView>(R.id.tvDialogMessage).text = message
+
+        val btnPos = view.findViewById<MaterialButton>(R.id.btnDialogPositive)
+        val btnNeg = view.findViewById<MaterialButton>(R.id.btnDialogNegative)
+        btnPos.text = positiveLabel
+        if (negativeLabel.isNullOrBlank()) {
+            btnNeg.visibility = View.GONE
+        } else {
+            btnNeg.text = negativeLabel
+        }
+
+        val dialog = buildCustomDialog(context, view, bottomAligned = false)
+        btnPos.setOnClickListener {
+            dialog.dismiss()
+            onPositive?.invoke()
+        }
+        btnNeg.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        animateEntrance(view, fromBottom = false)
+    }
+
+    fun showJitterSelector(
+        context: Context,
+        currentMs: Int,
+        onSelected: (Int) -> Unit
+    ) {
+        val options = listOf(
+            JitterOption(35, "Ultra-Low (35 ms)", "Fastest response on close Wi-Fi Direct", R.color.sw_pastel_mint),
+            JitterOption(50, "Balanced (50 ms)", "Recommended for everyday group sync", R.color.sw_pastel_sky),
+            JitterOption(80, "Stable (80 ms)", "Extra buffer for crowded or weak RF", R.color.sw_pastel_amber)
+        )
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = "Live Audio Jitter Buffer"
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = "Applies on next live playback session"
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        options.forEach { opt ->
+            val selected = opt.valueMs == currentMs
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                strokeWidth = (if (selected) 2.5f else 1f).times(dp).toInt()
+                strokeColor = ContextCompat.getColor(
+                    context,
+                    if (selected) R.color.sw_coral_primary else R.color.sw_border_subtle
+                )
+                setCardBackgroundColor(ContextCompat.getColor(context, opt.bgColorRes))
+                cardElevation = 0f
+                val lp = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8f * dp).toInt() }
+                layoutParams = lp
+            }
+
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((14f * dp).toInt(), (12f * dp).toInt(), (14f * dp).toInt(), (12f * dp).toInt())
+            }
+            val textCol = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            textCol.addView(TextView(context).apply {
+                text = opt.title
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                textSize = 15f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            textCol.addView(TextView(context).apply {
+                text = opt.subtitle
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+                textSize = 12f
+            })
+
+            val checkBadge = View(context).apply {
+                val sz = (18f * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
+                setBackgroundResource(
+                    if (selected) R.drawable.bg_avatar_ring_selected else R.drawable.bg_avatar_ring_unselected
+                )
+            }
+
+            row.addView(textCol)
+            row.addView(checkBadge)
+            card.addView(row)
+            card.setOnClickListener {
+                dialog.dismiss()
+                onSelected(opt.valueMs)
+            }
+            container.addView(card)
+        }
+
+        view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    class ProfileEditorSession(
+        val dialog: Dialog,
+        private val previewView: ImageView,
+        private val refreshRings: (String) -> Unit
+    ) {
+        var selectedAvatarId: String = ProfileAvatarHelper.AVATAR_CORAL
+            private set
+
+        fun selectAvatar(avatarId: String, context: Context) {
+            selectedAvatarId = avatarId
+            ProfileAvatarHelper.bindAvatar(context, previewView, avatarId)
+            refreshRings(avatarId)
+        }
+    }
+
+    fun showProfileEditor(
+        context: Context,
+        currentName: String,
+        currentAvatarId: String,
+        onPickGalleryClicked: (ProfileEditorSession) -> Unit,
+        onSave: (newName: String, newAvatarId: String) -> Unit
+    ): ProfileEditorSession {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_profile_editor, null)
+        val preview = view.findViewById<ImageView>(R.id.ivEditorAvatarPreview)
+        val grid = view.findViewById<GridLayout>(R.id.gridAvatars)
+        val nameBox = view.findViewById<LinearLayout>(R.id.customNameBox)
+        val etName = view.findViewById<EditText>(R.id.etCustomProfileName)
+        val btnClear = view.findViewById<TextView>(R.id.btnClearName)
+        val tvCount = view.findViewById<TextView>(R.id.tvNameCharCount)
+        val btnCancel = view.findViewById<MaterialButton>(R.id.btnCancelProfile)
+        val btnSave = view.findViewById<MaterialButton>(R.id.btnSaveProfile)
+
+        etName.setText(currentName)
+        etName.setSelection(currentName.length)
+        tvCount.text = "${currentName.length}/24"
+        btnClear.visibility = if (currentName.isEmpty()) View.GONE else View.VISIBLE
+
+        etName.setOnFocusChangeListener { _, hasFocus ->
+            nameBox.isSelected = hasFocus
+            nameBox.isActivated = hasFocus
+            if (hasFocus) nameBox.setBackgroundResource(R.drawable.bg_custom_input_box)
+        }
+        etName.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val len = s?.length ?: 0
+                tvCount.text = "$len/24"
+                btnClear.visibility = if (len == 0) View.GONE else View.VISIBLE
+            }
+        })
+        btnClear.setOnClickListener {
+            etName.setText("")
+            etName.requestFocus()
+        }
+
+        val ringViews = mutableMapOf<String, FrameLayout>()
+        val refreshRings: (String) -> Unit = { activeId ->
+            ringViews.forEach { (id, ring) ->
+                ring.setBackgroundResource(
+                    if (id == activeId) R.drawable.bg_avatar_ring_selected else R.drawable.bg_avatar_ring_unselected
+                )
+                ring.animate().scaleX(if (id == activeId) 1.07f else 1f)
+                    .scaleY(if (id == activeId) 1.07f else 1f)
+                    .setDuration(140L).start()
+            }
+        }
+
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val session = ProfileEditorSession(dialog, preview, refreshRings)
+        session.selectAvatar(currentAvatarId, context)
+
+        val dp = context.resources.displayMetrics.density
+        val addAvatarCell: (String, String, Int, () -> Unit) -> Unit = { id, label, resId, onClick ->
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                val lp = GridLayout.LayoutParams().apply {
+                    width = 0
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    setMargins((4f * dp).toInt(), (4f * dp).toInt(), (4f * dp).toInt(), (6f * dp).toInt())
+                }
+                layoutParams = lp
+            }
+
+            val ring = FrameLayout(context).apply {
+                val sz = (58f * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
+                val pad = (4f * dp).toInt()
+                setPadding(pad, pad, pad, pad)
+                setBackgroundResource(
+                    if (id == session.selectedAvatarId) R.drawable.bg_avatar_ring_selected else R.drawable.bg_avatar_ring_unselected
+                )
+            }
+            val img = ImageView(context).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                if (id == ProfileAvatarHelper.AVATAR_GALLERY) {
+                    setPadding((10f * dp).toInt(), (10f * dp).toInt(), (10f * dp).toInt(), (10f * dp).toInt())
+                }
+                setImageResource(resId)
+            }
+            ProfileAvatarHelper.applyCircularClip(img)
+            ring.addView(img)
+            ringViews[id] = ring
+
+            val tv = TextView(context).apply {
+                text = label
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+                textSize = 11f
+                gravity = Gravity.CENTER
+                val lp = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (3f * dp).toInt() }
+                layoutParams = lp
+            }
+
+            col.addView(ring)
+            col.addView(tv)
+            col.setOnClickListener { onClick() }
+            grid.addView(col)
+        }
+
+        ProfileAvatarHelper.presets.forEach { preset ->
+            addAvatarCell(preset.id, preset.label, preset.drawableRes) {
+                session.selectAvatar(preset.id, context)
+            }
+        }
+        addAvatarCell(
+            ProfileAvatarHelper.AVATAR_GALLERY,
+            context.getString(R.string.gallery_pick_label),
+            R.drawable.ic_gallery_pick
+        ) {
+            onPickGalleryClicked(session)
+        }
+        refreshRings(currentAvatarId)
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnSave.setOnClickListener {
+            val cleaned = etName.text.toString().trim().ifBlank {
+                context.getString(R.string.default_user_name)
+            }
+            dialog.dismiss()
+            onSave(cleaned, session.selectedAvatarId)
+        }
+
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+        return session
+    }
+
+    private fun buildCustomDialog(context: Context, view: View, bottomAligned: Boolean): Dialog {
+        return Dialog(context).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(view)
+            window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                val lp = attributes
+                lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+                lp.gravity = if (bottomAligned) Gravity.BOTTOM else Gravity.CENTER
+                lp.dimAmount = 0.45f
+                attributes = lp
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
+        }
+    }
+
+    private fun animateEntrance(view: View, fromBottom: Boolean) {
+        view.alpha = 0f
+        view.translationY = if (fromBottom) 90f else 36f
+        view.scaleX = if (fromBottom) 0.98f else 0.93f
+        view.scaleY = if (fromBottom) 0.98f else 0.93f
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(240L)
+            .setInterpolator(DecelerateInterpolator(1.6f))
+            .start()
+    }
+}

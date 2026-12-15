@@ -7,12 +7,19 @@ import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.syncwave.app.R
-import kotlin.math.sin
 
+/**
+ * Renders either:
+ * - IDLE: flat quiet baseline when no audio track or live video stream is active.
+ * - STATIC: real amplitude peaks extracted from a chosen local track.
+ * - LIVE: live RMS bars computed directly from active system/video playback PCM frames.
+ */
 class WaveformView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
+
+    private val density = resources.displayMetrics.density
 
     private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.sw_coral_primary)
@@ -22,59 +29,103 @@ class WaveformView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.sw_border_subtle)
         style = Paint.Style.FILL
     }
-
-    private var staticPeaks: FloatArray = FloatArray(64) { i ->
-        (0.25f + 0.55f * kotlin.math.abs(sin(i * 0.32f)))
+    private val idleLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.sw_border_subtle)
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density
+        strokeCap = Paint.Cap.ROUND
     }
-    private var progressRatio: Float = 0.35f
-    private var liveLevel: Float = 0f
-    private var liveHistory = FloatArray(48) { 0.15f }
-    private var isLiveMode = false
+    private val idleHintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.sw_text_secondary)
+        textAlign = Paint.Align.CENTER
+        textSize = 12f * resources.displayMetrics.scaledDensity
+    }
+
+    private enum class Mode { IDLE, STATIC, LIVE }
+
+    private var mode = Mode.IDLE
+    private var staticPeaks: FloatArray = FloatArray(0)
+    private var progressRatio: Float = 0f
+    private val liveHistory = FloatArray(48) { 0f }
+
+    fun clearSignal() {
+        if (mode == Mode.IDLE) return
+        mode = Mode.IDLE
+        staticPeaks = FloatArray(0)
+        progressRatio = 0f
+        liveHistory.fill(0f)
+        invalidate()
+    }
 
     fun setStaticPeaks(peaks: FloatArray) {
-        isLiveMode = false
+        if (peaks.isEmpty()) {
+            clearSignal()
+            return
+        }
+        mode = Mode.STATIC
         staticPeaks = if (peaks.size >= 64) {
             FloatArray(64) { idx -> peaks[(idx * peaks.size) / 64] }
         } else {
-            peaks
+            peaks.copyOf()
         }
         invalidate()
     }
 
     fun setProgressRatio(ratio: Float) {
-        isLiveMode = false
+        if (staticPeaks.isEmpty()) return
+        mode = Mode.STATIC
         progressRatio = ratio.coerceIn(0f, 1f)
         invalidate()
     }
 
     fun pushLivePeakRms(rmsValue: Int) {
-        isLiveMode = true
-        liveLevel = (rmsValue / 32767f).coerceIn(0.08f, 1f)
+        mode = Mode.LIVE
+        val norm = if (rmsValue <= 16) 0f else (rmsValue / 32767f).coerceIn(0.06f, 1f)
         for (i in 0 until liveHistory.size - 1) {
             liveHistory[i] = liveHistory[i + 1]
         }
-        liveHistory[liveHistory.size - 1] = liveLevel
+        liveHistory[liveHistory.size - 1] = norm
         postInvalidateOnAnimation()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val bars = if (isLiveMode) liveHistory else staticPeaks
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val centerY = h / 2f
+
+        if (mode == Mode.IDLE) {
+            val pad = 16f * density
+            canvas.drawLine(pad, centerY, w - pad, centerY, idleLinePaint)
+            canvas.drawText(
+                context.getString(R.string.waveform_idle_hint),
+                w / 2f,
+                centerY - 14f * density,
+                idleHintPaint
+            )
+            return
+        }
+
+        val bars = if (mode == Mode.LIVE) liveHistory else staticPeaks
         if (bars.isEmpty()) return
 
         val count = bars.size
-        val w = width.toFloat()
-        val h = height.toFloat()
         val slot = w / count
         val barWidth = maxOf(4f, slot * 0.55f)
-        val centerY = h / 2f
 
         for (i in 0 until count) {
-            val amp = bars[i].coerceIn(0.1f, 1.0f)
-            val barHalfH = (h * 0.44f) * amp
+            val raw = bars[i].coerceIn(0f, 1.0f)
+            val barHalfH = if (raw <= 0.01f) {
+                2f * density
+            } else {
+                (h * 0.44f) * raw.coerceAtLeast(0.08f)
+            }
             val left = i * slot + (slot - barWidth) / 2f
             val right = left + barWidth
-            val paint = if (isLiveMode || i.toFloat() / count <= progressRatio) {
+            val paint = if (mode == Mode.LIVE) {
+                if (raw > 0.01f) activePaint else inactivePaint
+            } else if (i.toFloat() / count <= progressRatio) {
                 activePaint
             } else {
                 inactivePaint

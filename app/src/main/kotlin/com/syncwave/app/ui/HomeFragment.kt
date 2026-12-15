@@ -6,13 +6,17 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncwave.app.R
 import com.syncwave.app.databinding.FragmentHomeBinding
+import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.SessionHistoryAdapter
+import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
+import com.syncwave.app.util.PermissionHelper
+import com.syncwave.app.util.RadioCheckHelper
 import java.util.concurrent.Executors
 
 class HomeFragment : Fragment(), RefreshableTab {
@@ -33,10 +37,6 @@ class HomeFragment : Fragment(), RefreshableTab {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val shell = requireActivity() as MainShellActivity
-        val prefs = shell.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
-        val userName = prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name))
-            ?: getString(R.string.default_user_name)
-        binding.tvHelloUser.text = getString(R.string.hello_user_fmt, userName)
 
         historyAdapter = SessionHistoryAdapter { row ->
             dbExecutor.execute {
@@ -50,6 +50,9 @@ class HomeFragment : Fragment(), RefreshableTab {
         binding.btnBellSetup.setOnClickListener {
             startActivity(Intent(requireContext(), SetupActivity::class.java))
         }
+        binding.ivHomeAvatar.setOnClickListener {
+            shell.switchTab(R.id.nav_profile)
+        }
         binding.cardHostRoom.setOnClickListener { shell.startHostSession() }
         binding.cardJoinMesh.setOnClickListener {
             startActivity(Intent(requireContext(), MemberJoinActivity::class.java))
@@ -60,21 +63,22 @@ class HomeFragment : Fragment(), RefreshableTab {
             binding.rvSessionHistory.requestFocus()
             binding.root.smoothScrollTo(0, binding.rvSessionHistory.top)
             if (historyAdapter.itemCount == 0) {
-                android.widget.Toast.makeText(requireContext(), R.string.no_history, android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.no_history, Toast.LENGTH_SHORT).show()
             }
         }
         binding.tvClearHistory.setOnClickListener {
-            AlertDialog.Builder(requireContext())
-                .setTitle("Clear History")
-                .setMessage("Delete all saved session and track logs?")
-                .setPositiveButton("Clear") { _, _ ->
-                    dbExecutor.execute {
-                        shell.app.sessionDao.clearAllHistory()
-                        loadHistory()
-                    }
+            WaveyDialogs.showAction(
+                context = requireContext(),
+                title = "Clear History",
+                message = "Delete all saved session and track logs from this device?",
+                positiveLabel = "Clear",
+                negativeLabel = "Cancel"
+            ) {
+                dbExecutor.execute {
+                    shell.app.sessionDao.clearAllHistory()
+                    loadHistory()
                 }
-                .setNegativeButton("Cancel", null)
-                .show()
+            }
         }
 
         refreshUi()
@@ -82,11 +86,46 @@ class HomeFragment : Fragment(), RefreshableTab {
 
     override fun onResume() {
         super.onResume()
-        loadHistory()
+        refreshUi()
     }
 
     override fun refreshUi() {
-        if (_binding == null) return
+        val b = _binding ?: return
+        val shell = activity as? MainShellActivity ?: return
+        val ctx = context ?: return
+
+        val prefs = shell.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        val userName = prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name))
+            ?: getString(R.string.default_user_name)
+        b.tvHelloUser.text = getString(R.string.hello_user_fmt, userName)
+        ProfileAvatarHelper.bindAvatar(ctx, b.ivHomeAvatar)
+
+        // Real hardware & permission readiness (zero hardcoded 100%)
+        val permsOk = PermissionHelper.hasAllMandatoryPermissions(ctx)
+        val radios = RadioCheckHelper.checkRadios(ctx)
+        var pct = 0
+        if (permsOk) pct += 34
+        if (radios.wifiEnabled) pct += 33
+        if (radios.locationReady) pct += 33
+
+        val teamCode = shell.app.meshManager.currentTeamCode
+        val peerCount = shell.latestPeers.size
+        b.pbReadiness.progress = pct
+        b.tvReadinessLabel.text = when {
+            teamCode.isNotBlank() && peerCount > 0 ->
+                "Active: TEAM-$teamCode • $peerCount peer(s) synced"
+            teamCode.isNotBlank() ->
+                "TEAM-$teamCode open • Waiting for peers"
+            !radios.wifiEnabled ->
+                "$pct% Ready • Enable Wi-Fi to host or join"
+            !permsOk ->
+                "$pct% Ready • Grant missing permissions"
+            !radios.locationReady ->
+                "$pct% Ready • Enable Location for Wi-Fi P2P"
+            else ->
+                "100% Hardware Ready • Offline Mesh Idle"
+        }
+
         loadHistory()
     }
 

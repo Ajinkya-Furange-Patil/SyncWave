@@ -22,18 +22,22 @@
             android:textStyle="bold" />
 
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardProfileAvatar"
             style="@style/SyncWave.Card"
-            android:layout_width="88dp"
-            android:layout_height="88dp"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
             android:layout_marginTop="16dp"
-            app:cardBackgroundColor="@color/sw_pastel_pink"
-            app:cardCornerRadius="44dp">
+            app:cardBackgroundColor="@color/sw_surface_white"
+            app:cardCornerRadius="48dp"
+            app:strokeColor="@color/sw_coral_primary"
+            app:strokeWidth="2dp">
 
             <ImageView
+                android:id="@+id/ivProfileAvatar"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:padding="12dp"
-                android:src="@drawable/ic_wavey_mascot" />
+                android:padding="6dp"
+                android:src="@drawable/ic_avatar_wavey_coral" />
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
@@ -41,10 +45,19 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Ajinkya • Anchor Host"
+            android:text="@string/default_user_name"
             android:textColor="@color/sw_text_primary"
-            android:textSize="18sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvProfileSessionState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/profile_offline_status"
+            android:textColor="@color/sw_text_secondary"
+            android:textSize="13sp" />
 
         <!-- 3 Stat Pills -->
         <LinearLayout
@@ -141,7 +154,7 @@
                         android:id="@+id/tvStatSyncMs"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2ms"
+                        android:text="--"
                         android:textColor="@color/sw_text_primary"
                         android:textSize="18sp"
                         android:textStyle="bold" />

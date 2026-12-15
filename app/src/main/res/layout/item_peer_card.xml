@@ -33,7 +33,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Sneha"
+                android:text=""
                 android:textColor="@color/sw_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />

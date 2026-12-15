@@ -8,7 +8,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.syncwave.app.R
 import com.syncwave.app.SyncWaveApplication
@@ -16,6 +15,7 @@ import com.syncwave.app.databinding.ActivityMemberJoinBinding
 import com.syncwave.app.mesh.SyncWaveMeshManager
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.TrackMetadata
+import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.RadioCheckHelper
 import java.io.File
@@ -93,21 +93,27 @@ class MemberJoinActivity : AppCompatActivity() {
     private fun ensureRadiosReady(): Boolean {
         val status = RadioCheckHelper.checkRadios(this)
         if (!status.wifiEnabled) {
-            AlertDialog.Builder(this)
-                .setTitle("Enable Wi-Fi")
-                .setMessage("Wi-Fi must be enabled for offline Wi-Fi Direct sync.")
-                .setPositiveButton("Open Wi-Fi") { _, _ -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-                .setNegativeButton("Cancel", null)
-                .show()
+            WaveyDialogs.showAction(
+                context = this,
+                title = "Enable Wi-Fi",
+                message = "Wi-Fi must be enabled for offline Wi-Fi Direct sync.",
+                positiveLabel = "Open Wi-Fi",
+                negativeLabel = "Cancel"
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+            }
             return false
         }
         if (!status.locationReady) {
-            AlertDialog.Builder(this)
-                .setTitle("Enable Location")
-                .setMessage("Android requires Location enabled for Wi-Fi Direct peer discovery on this OS version.")
-                .setPositiveButton("Settings") { _, _ -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
-                .setNegativeButton("Cancel", null)
-                .show()
+            WaveyDialogs.showAction(
+                context = this,
+                title = "Enable Location",
+                message = "Android requires Location enabled for Wi-Fi Direct peer discovery on this OS version.",
+                positiveLabel = "Settings",
+                negativeLabel = "Cancel"
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            }
             return false
         }
         return true

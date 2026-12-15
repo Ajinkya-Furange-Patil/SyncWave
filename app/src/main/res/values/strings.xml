@@ -31,8 +31,8 @@
 
     <!-- Screen 05: Home Dashboard -->
     <string name="hello_user_fmt">Hello %1$s</string>
-    <string name="default_user_name">Ajinkya</string>
-    <string name="sync_ready_pct" formatted="false">100% Sync Ready</string>
+    <string name="default_user_name">SyncWave User</string>
+    <string name="home_checking_readiness">Checking device readiness…</string>
     <string name="host_room">Host Room</string>
     <string name="join_mesh">Join Mesh</string>
     <string name="pick_track">Pick Track</string>
@@ -48,6 +48,10 @@
 
     <!-- Screen 06: Team & DJ Control -->
     <string name="team_header_fmt">Team: TEAM-%1$s</string>
+    <string name="team_no_active_session">No Active Team</string>
+    <string name="team_empty_idle">No active session. Tap Host Room or Join Mesh on Home to connect devices.</string>
+    <string name="team_waiting_peers_fmt">TEAM-%1$s is open. Waiting for nearby peers to join…</string>
+    <string name="team_no_search_match">No connected peers match your search.</string>
     <string name="search_peers_hint">Search peers…</string>
     <string name="require_dj_approval">Require DJ Approval</string>
     <string name="dj_request_fmt">%1$s requests DJ</string>
@@ -66,8 +70,15 @@
     <string name="ready_to_sync_playback">READY TO SYNC PLAYBACK</string>
 
     <!-- Screen 08: Synced Studio -->
+    <string name="studio_no_session">No Active Session • Host or join a team</string>
+    <string name="studio_waiting_peers_fmt">TEAM-%1$s • Waiting for peers to connect</string>
+    <string name="studio_measuring_fmt">%1$d Devices Connected • Measuring sync delay…</string>
     <string name="studio_status_fmt">%1$d Devices Synced • %2$dms Delay</string>
+    <string name="studio_idle_source">No active DJ or audio stream</string>
+    <string name="studio_waiting_audio_fmt">DJ: %1$s • Pick a track or start live audio</string>
     <string name="active_dj_fmt">Active DJ: %1$s • %2$s</string>
+    <string name="studio_no_audio_title">No audio selected</string>
+    <string name="waveform_idle_hint">No audio playing • Waveform appears automatically during playback</string>
     <string name="sync_slider_title">Sync Slider</string>
     <string name="sync_min_label">-10ms</string>
     <string name="sync_max_label">+10ms</string>
@@ -78,13 +89,19 @@
 
     <!-- Screen 09: Profile & Settings -->
     <string name="profile_title">Profile</string>
-    <string name="role_anchor_host">Anchor Host</string>
-    <string name="role_member">Member</string>
+    <string name="profile_offline_status">Offline • No active room</string>
+    <string name="profile_active_team_fmt">Active in TEAM-%1$s</string>
     <string name="sessions_label">Sessions</string>
     <string name="peers_label">Peers</string>
     <string name="sync_label">Sync</string>
-    <string name="badges_title">Badges</string>
     <string name="edit_profile">Edit profile</string>
+    <string name="customize_profile">Customize Profile</string>
+    <string name="choose_avatar_label">Choose Wavey Avatar or Gallery</string>
+    <string name="gallery_pick_label">Gallery</string>
+    <string name="display_name_label">Display Name</string>
+    <string name="display_name_hint">Enter your name…</string>
+    <string name="save_profile">Save Profile</string>
+    <string name="cancel">Cancel</string>
     <string name="mesh_settings">Mesh settings</string>
     <string name="device_settings">Device settings</string>
     <string name="notifications_setting">Notifications</string>

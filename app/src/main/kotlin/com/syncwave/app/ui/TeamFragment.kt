@@ -80,13 +80,19 @@ class TeamFragment : Fragment(), RefreshableTab {
     override fun refreshUi() {
         val b = _binding ?: return
         val shell = activity as? MainShellActivity ?: return
-        val code = shell.app.meshManager.currentTeamCode.ifBlank { "----" }
-        b.tvTeamHeader.text = getString(R.string.team_header_fmt, code)
+        val code = shell.app.meshManager.currentTeamCode
+        val inSession = code.isNotBlank()
 
-        b.cardDjPolicy.visibility = if (shell.app.meshManager.isHost) View.VISIBLE else View.GONE
+        b.tvTeamHeader.text = if (inSession) {
+            getString(R.string.team_header_fmt, code)
+        } else {
+            getString(R.string.team_no_active_session)
+        }
+        b.btnEndSession.visibility = if (inSession) View.VISIBLE else View.GONE
+        b.cardDjPolicy.visibility = if (inSession && shell.app.meshManager.isHost) View.VISIBLE else View.GONE
 
         val pending = shell.pendingDjRequest
-        if (shell.app.meshManager.isHost && pending != null) {
+        if (inSession && shell.app.meshManager.isHost && pending != null) {
             b.cardIncomingDjRequest.visibility = View.VISIBLE
             b.tvIncomingDjName.text = getString(R.string.dj_request_fmt, pending.deviceName)
         } else {
@@ -100,14 +106,22 @@ class TeamFragment : Fragment(), RefreshableTab {
         }
         peerAdapter.submitList(filtered)
 
-        b.audioBufferSection.visibility =
-            if (shell.currentShareMode == ShareMode.LOCAL_FILE) View.VISIBLE else View.GONE
-        b.tvBufferTrackTitle.text = shell.activeTrackTitle
-        b.tvBufferTrackPct.text = getString(R.string.buffered_pct_fmt, shell.currentBufferPct)
-        bufferAdapter.submitList(shell.latestPeers)
+        b.tvTeamEmptyHint.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        b.tvTeamEmptyHint.text = when {
+            !inSession -> getString(R.string.team_empty_idle)
+            queryFilter.isNotBlank() -> getString(R.string.team_no_search_match)
+            else -> getString(R.string.team_waiting_peers_fmt, code)
+        }
 
-        val allBuffered = shell.latestPeers.isNotEmpty() && shell.latestPeers.all { it.bufferedReady }
-        b.btnReadyToSync.isEnabled = allBuffered
+        val showBuffer = inSession && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LOCAL_FILE
+        b.audioBufferSection.visibility = if (showBuffer) View.VISIBLE else View.GONE
+        if (showBuffer) {
+            b.tvBufferTrackTitle.text = shell.activeTrackTitle.ifBlank { getString(R.string.studio_no_audio_title) }
+            b.tvBufferTrackPct.text = getString(R.string.buffered_pct_fmt, shell.currentBufferPct)
+            bufferAdapter.submitList(shell.latestPeers)
+            val allBuffered = shell.latestPeers.isNotEmpty() && shell.latestPeers.all { it.bufferedReady }
+            b.btnReadyToSync.isEnabled = allBuffered
+        }
     }
 
     override fun onDestroyView() {

@@ -7,12 +7,14 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import com.syncwave.app.R
 import com.syncwave.app.databinding.FragmentProfileBinding
+import com.syncwave.app.ui.widget.ProfileAvatarHelper
+import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import java.util.concurrent.Executors
 
@@ -21,6 +23,24 @@ class ProfileFragment : Fragment(), RefreshableTab {
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
     private val dbExecutor = Executors.newSingleThreadExecutor()
+    private var activeEditorSession: WaveyDialogs.ProfileEditorSession? = null
+
+    private val pickGalleryPhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = context ?: return@registerForActivityResult
+        dbExecutor.execute {
+            val saved = ProfileAvatarHelper.saveGalleryPhoto(ctx, uri)
+            activity?.runOnUiThread {
+                if (saved) {
+                    activeEditorSession?.selectAvatar(ProfileAvatarHelper.AVATAR_GALLERY, ctx)
+                } else {
+                    Toast.makeText(ctx, "Unable to load selected photo", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -35,36 +55,42 @@ class ProfileFragment : Fragment(), RefreshableTab {
         val shell = requireActivity() as MainShellActivity
         val prefs = shell.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
 
-        binding.rowEditProfile.setOnClickListener {
-            val input = EditText(requireContext()).apply {
-                setText(prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name)))
-            }
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.edit_profile)
-                .setView(input)
-                .setPositiveButton("Save") { _, _ ->
-                    val name = input.text.toString().trim().ifBlank { "Ajinkya" }
-                    prefs.edit().putString(Constants.PREF_USER_NAME, name).apply()
+        val openProfileEditor = {
+            val currentName = prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name))
+                ?: getString(R.string.default_user_name)
+            val currentAvatar = ProfileAvatarHelper.getSelectedAvatarId(requireContext())
+            activeEditorSession = WaveyDialogs.showProfileEditor(
+                context = requireContext(),
+                currentName = currentName,
+                currentAvatarId = currentAvatar,
+                onPickGalleryClicked = { session ->
+                    activeEditorSession = session
+                    runCatching {
+                        pickGalleryPhotoLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }.onFailure {
+                        Toast.makeText(requireContext(), "Photo picker unavailable", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onSave = { newName, newAvatarId ->
+                    prefs.edit().putString(Constants.PREF_USER_NAME, newName).apply()
+                    ProfileAvatarHelper.setSelectedAvatarId(requireContext(), newAvatarId)
+                    activeEditorSession = null
                     refreshUi()
                 }
-                .setNegativeButton("Cancel", null)
-                .show()
+            )
         }
 
-        binding.rowMeshSettings.setOnClickListener {
-            val presets = arrayOf("Ultra-Low (35 ms)", "Balanced (50 ms)", "Stable (80 ms)")
-            val values = intArrayOf(35, 50, 80)
-            val current = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-            val checkedIdx = values.indexOf(current).coerceAtLeast(1)
+        binding.cardProfileAvatar.setOnClickListener { openProfileEditor() }
+        binding.rowEditProfile.setOnClickListener { openProfileEditor() }
 
-            AlertDialog.Builder(requireContext())
-                .setTitle("Live Audio Jitter Buffer")
-                .setSingleChoiceItems(presets, checkedIdx) { dlg, which ->
-                    prefs.edit().putInt(Constants.PREF_JITTER_MS, values[which]).apply()
-                    Toast.makeText(requireContext(), "Jitter set to ${values[which]} ms", Toast.LENGTH_SHORT).show()
-                    dlg.dismiss()
-                }
-                .show()
+        binding.rowMeshSettings.setOnClickListener {
+            val current = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+            WaveyDialogs.showJitterSelector(requireContext(), current) { chosenMs ->
+                prefs.edit().putInt(Constants.PREF_JITTER_MS, chosenMs).apply()
+                Toast.makeText(requireContext(), "Jitter buffer set to $chosenMs ms", Toast.LENGTH_SHORT).show()
+            }
         }
 
         binding.rowDeviceSettings.setOnClickListener {
@@ -94,11 +120,26 @@ class ProfileFragment : Fragment(), RefreshableTab {
         val shell = activity as? MainShellActivity ?: return
         val prefs = shell.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
         val name = prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name))
-        val role = if (shell.app.meshManager.isHost) getString(R.string.role_anchor_host) else getString(R.string.role_member)
-        b.tvProfileNameRole.text = "$name • $role"
-        b.tvStatPeers.text = shell.latestPeers.size.toString()
-        val rtt = shell.app.meshManager.clockSync.lastRttMs
-        b.tvStatSyncMs.text = "${if (rtt > 0) rtt else 2}ms"
+            ?: getString(R.string.default_user_name)
+
+        // Strictly display ONLY the user's real name (removed hardcoded "Anchor Host")
+        b.tvProfileNameRole.text = name
+
+        val code = shell.app.meshManager.currentTeamCode
+        b.tvProfileSessionState.text = if (code.isNotBlank()) {
+            getString(R.string.profile_active_team_fmt, code)
+        } else {
+            getString(R.string.profile_offline_status)
+        }
+
+        ProfileAvatarHelper.bindAvatar(requireContext(), b.ivProfileAvatar)
+
+        val peerCount = shell.latestPeers.size
+        b.tvStatPeers.text = peerCount.toString()
+
+        val measuredRtt = shell.latestPeers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+            ?: shell.app.meshManager.clockSync.lastRttMs
+        b.tvStatSyncMs.text = if (peerCount > 0 && measuredRtt > 0L) "${measuredRtt}ms" else "--"
 
         dbExecutor.execute {
             val count = shell.app.sessionDao.getAllSessionsNewestFirst().size
@@ -109,6 +150,8 @@ class ProfileFragment : Fragment(), RefreshableTab {
     }
 
     override fun onDestroyView() {
+        activeEditorSession?.dialog?.dismiss()
+        activeEditorSession = null
         _binding = null
         super.onDestroyView()
     }

@@ -61,6 +61,7 @@ object Constants {
     // Preferences
     const val PREFS_NAME = "syncwave_prefs"
     const val PREF_USER_NAME = "user_name"
+    const val PREF_AVATAR_ID = "profile_avatar_id"
     const val PREF_ONBOARDED = "onboarded"
     const val PREF_REQUIRE_DJ_APPROVAL = "require_dj_approval"
     const val PREF_JITTER_MS = "jitter_ms"
