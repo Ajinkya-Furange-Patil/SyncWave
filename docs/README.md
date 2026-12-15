@@ -2,20 +2,23 @@
 
 **Project:** SyncWave — Offline Mesh Multi-Device Synchronized Audio System  
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
-**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-005`)  
+**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-006`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
-**Document Version:** `2.3.0`  
-**Last Updated:** `2026-12-15`  
+**Document & Release Version:** `2.4.2`  
+**Last Updated:** `2026-12-16`  
+
+> **Ready-to-Use Android APK:** Download the latest signed, R8-minified APK (`arm64-v8a` / `armeabi-v7a`) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.
 
 ---
 
 ## 1. Document Suite Overview
 
-This folder contains the product, technical, and traceability specifications for **SyncWave**. Version `2.1.0` defines a **Fixed-Anchor P2P Star architecture with Dynamic `DJ_TOKEN` Broadcaster Handoff** on top of the minimal-footprint Android native stack (`Kotlin + C++17 NDK`):
+This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.4.2`, built with Kotlin + C++17 NDK + Oboe + Wi-Fi Direct UDP/TCP):
 
 1. **Fixed Network Anchor (`192.168.49.1`) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable Wi-Fi Direct Group Owner and Master Clock while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the Wi-Fi Direct network. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
-2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations.
-3. **Local File Pre-Buffer Mode (`SRS` Baseline):** Pre-buffers local `.mp3`/`.wav` tracks for exact zero-echo `<= 20 ms` synchronized playback.
+2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations or Play Protect restricted permissions (`AudioManager.activePlaybackConfigurations`, zero `NotificationListenerService`).
+3. **Local File Pre-Buffer Mode (`SRS` Baseline):** Pre-buffers local `.mp3`/`.wav` files across peers and schedules exact `MediaPlayer.start()` triggers achieving `<= 20 ms` target (`<= 25 ms` SLA) skew across **both Host and Members**.
+4. **Custom Wavey UI & Zero-Implicit-State Experience:** Features infinite left-to-right `AnimatedCoralWaveView`, own-developed `WaveyDialogs` smooth modals & custom capsule inputs, 6 Wavey-themed avatars + circular Gallery photo picker (`ProfileAvatarHelper`), real hardware readiness & signal-driven `WaveformView`, and clean session teardown when deleting active logs.
 
 | Document | File | Purpose | Primary Audience |
 | :--- | :--- | :--- | :--- |
@@ -30,13 +33,13 @@ This folder contains the product, technical, and traceability specifications for
 
 ## 2. Quality Standard Compliance (IEEE Std 830-1998)
 
-All documents in `docs/` satisfy the eight requirements engineering criteria:
+All documents in `docs/` satisfy the seven requirements engineering criteria:
 
-1. **Correct:** Every specification adheres strictly to verified Android platform rules (including `AudioPlaybackCapture` API 29+ rules, Android 14 Foreground Service type ordering, and OS DRM/VoIP exclusions).
+1. **Correct:** Every specification adheres strictly to verified Android platform rules (including `AudioPlaybackCapture` API 29+ rules, Android 14 Foreground Service type ordering, Google Play Protect Enhanced Fraud Protection compliance, and OS DRM/VoIP exclusions).
 2. **Unambiguous:** Normative statements use RFC 2119 keywords (`MUST`/`SHALL`, `SHOULD`, `MAY`), explicit byte/bit packet layouts, exact mathematical equations, and deterministic state transitions.
 3. **Complete:** Covers both live universal audio capture and local file sync, background OS survival (`WakeLock`, `WifiLock`, battery optimization), edge cases, and quantitative compute/storage ceilings.
 4. **Consistent:** Shared glossary, unified IDs, harmonized latency tiers (Member-to-Member live sync vs Local File Host+Member sync), and aligned sign conventions across all files.
-5. **Verifiable:** Every requirement maps to an objective test (`TC-*`), including APK size, RAM/CPU profiling, live YouTube/Instagram/WhatsApp capture detection, and dual-device skew checks.
+5. **Verifiable:** Every requirement maps to an objective test (`TC-*`), including APK size, RAM/CPU profiling, live YouTube/Instagram/WhatsApp capture detection, Robolectric UI/navigation regression tests, and dual-device skew checks.
 6. **Modifiable:** Clean separation of Kotlin UI/Service shell, C++17 DSP/socket core, and `MeshTransport` interface; governed by `CR-YYYY-NNN` change logs.
 7. **Traceable:** Bidirectional links across `SRS-*`, `STK-*`, `PRD-*`, `TRD-*`, source modules, and `TC-*`.
 
@@ -49,7 +52,7 @@ Deprecated IDs **MUST NOT** be reused; mark them `[DEPRECATED]` and link to thei
 | Prefix | Document | Meaning | Example |
 | :--- | :--- | :--- | :--- |
 | `SRS-*` | [SRS.md](./SRS.md) | Baseline IEEE 830 requirement | `SRS-FR-5.1`, `SRS-NFR-1.1` |
-| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`) | `STK-01`, `STK-02` |
+| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`006`) | `STK-01`, `STK-05` |
 | `PRD-OBJ-*` / `PRD-FR-*` / `PRD-UX-*` / `PRD-NFR-*` | [PRD.md](./PRD.md) | Product objectives, functional specs, UX, and SLAs | `PRD-FR-09.1`, `PRD-NFR-09` |
 | `TRD-ARCH-*` / `TRD-BG-*` / `TRD-CAP-*` | [TRD.md](./TRD.md) | Architecture, background service, and universal OS capture specs | `TRD-CAP-01`, `TRD-BG-02` |
 | `TRD-MESH-*` / `TRD-DJ-*` / `TRD-SYNC-*` / `TRD-AUDIO-*` / `TRD-PROT-*` | [TRD.md](./TRD.md) | Transport, `DJ_TOKEN` handoff & C++ UDP relay, clock sync, audio DSP, wire formats | `TRD-DJ-01`, `TRD-PROT-07` |

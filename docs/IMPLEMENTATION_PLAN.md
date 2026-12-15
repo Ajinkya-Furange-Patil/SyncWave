@@ -5,9 +5,9 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PLAN-001` |
-| **Version** | `1.2.0` |
-| **Effective Date** | `2026-12-15` |
-| **Target Specification** | [PRD.md](./PRD.md) (`v2.3.0`), [TRD.md](./TRD.md) (`v2.3.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.3.0`), [image.png](./image.png) |
+| **Version** | `1.3.0` |
+| **Effective Date** | `2026-12-16` |
+| **Target Specification** | [PRD.md](./PRD.md) (`v2.4.2`), [TRD.md](./TRD.md) (`v2.4.2`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.4.2`), [image.png](./image.png) |
 | **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Wi-Fi Direct UDP/TCP |
 | **Delivery Target** | Signed, R8-Minified Production `.apk` (`<= 5.0 MB` `arm64-v8a`) built & released via **GitHub Actions CI/CD** |
 
@@ -18,7 +18,7 @@
 All development proceeds incrementally through **9 gated phases (`Phase 0` → `Phase 8`)**, ensuring every layer is unit-tested and physically verified before adding higher-level complexity.
 
 ### 1.1 GitHub Repository & Branch Workflow
-- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.3.0`) trigger automated signed `.apk` publishing.
+- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.4.2`) trigger automated signed `.apk` publishing.
 - **`develop`:** Integration branch for completed phases.
 - **`feat/phase-<N>-<slug>`:** Short-lived phase/feature branches (e.g., `feat/phase-2-cpp-audio-core`, `feat/phase-6-dj-token`).
 - **Rule of Done per Phase:** Code compiles without warnings, all phase `TC-*` tests pass, R8/footprint check shows no regression, and PR links back to `PRD-*` / `TRD-*` IDs.
@@ -112,7 +112,7 @@ flowchart LR
 
 - **Key Tasks:**
   1. Implement `cap/UniversalCaptureEngine.kt` (`MediaProjection` + `AudioPlaybackCaptureConfiguration` for `USAGE_MEDIA`, `USAGE_GAME`, `USAGE_UNKNOWN`, `excludeUid(Process.myUid())`, enforcing Android 14 `startForeground(MEDIA_PROJECTION)` order prior to `getMediaProjection()`).
-  2. Implement `cap/AudioSourceMonitor.kt` (`AudioPlaybackCallback` universal detector, `1,500 ms` silence standby `STREAM_SILENCE`, `2,000 ms` all-zero PCM detector `ERR_CAPTURE_BLOCKED_OS` for DRM/VoIP calls) + optional `service/MediaSessionTrackerService.kt` (`NotificationListenerService` resolving `"YouTube"` / `"Instagram"` / `"WhatsApp"` titles).
+  2. Implement `cap/AudioSourceMonitor.kt` (`AudioPlaybackCallback` universal detector, `1,500 ms` silence standby `STREAM_SILENCE`, `2,000 ms` all-zero PCM detector `ERR_CAPTURE_BLOCKED_OS` for DRM/VoIP calls) + permission-free `service/MediaSessionTrackerService.kt` (`AudioManager.activePlaybackConfigurations` content classifier — zero `NotificationListenerService` for Google Play Protect compliance).
   3. Integrate non-focus-stealing Host capture in `SyncWaveCoreService.kt`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` onboarding prompt (`TRD-BG-04`), and live `rms_meta` waveform rendering in `WaveformView`.
 - **Traces To:** `PRD-FR-09.*`, `PRD-FR-10.*`, `TRD-CAP-01..04`, `TRD-BG-01..04`
 - **Exit Gate:** Pass `TC-LIVE-01` (YouTube → Instagram → WhatsApp sequential detection), `TC-LIVE-02` (`<= 25 ms` Member-to-Member skew), `TC-LIVE-03`, `TC-LIVE-04`.
@@ -312,11 +312,13 @@ jobs:
           generate_release_notes: true
 ```
 
-#### 8.4 Final Release & MSBTE Verification Checklist
-1. Tag and push release commit: `git tag -a v2.3.0 -m "SyncWave v2.3.0 Release" && git push origin v2.3.0`.
-2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` both turn green, verify `arm64-v8a` APK size `<= 5.0 MB` (`<= 5,242,880 bytes`), and download the signed `.apk` from **GitHub Releases**.
-3. Sideload onto >= 2 physical Android phones (`adb install syncwave-arm64-v8a-release.apk`) and run final smoke checks:
-   - Offline Wi-Fi Direct join (`TEAM-XXXX`),
-   - Live YouTube/Instagram/WhatsApp playback with screen off (`SyncWaveCoreService`),
+#### 8.4 Final Release & MSBTE Verification Checklist (Completed in `v2.4.2`)
+1. Tag and push release commit: `git tag -a v2.4.2 -m "SyncWave v2.4.2 Final Release" && git push origin v2.4.2`.
+2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` both turn green, verify `arm64-v8a` APK size `<= 5.0 MB` (`~3.69 MB`), and download the signed `.apk` from **GitHub Releases**.
+3. Sideload onto `>= 2` physical Android phones (`app-arm64-v8a-release.apk`) and run final smoke checks:
+   - Google Play Protect clean install (no `NotificationListenerService` fraud block),
+   - Smooth `AnimatedCoralWaveView` onboarding + custom `WaveyDialogs` Profile & Avatar Editor (6 Wavey avatars + Gallery picker),
+   - Offline Wi-Fi Direct join (`TEAM-XXXX`), honest idle/active states across Home, Team, Studio, Profile, and automatic active-room cleanup on log delete,
+   - Live YouTube/Instagram/WhatsApp playback with screen off (`SyncWaveCoreService`), real-time `WaveformView` tracking, and `Standby • Silence detected` peer broadcast,
    - Member `DJ_TOKEN` Tap-to-Approve handoff & Anchor exit clean stop,
    - Local `.mp3`/`.wav` pre-buffer sync + SQLite history inspection.

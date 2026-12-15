@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -58,7 +59,7 @@ class NearbyConnectionsTransport(
             if (update.status == PayloadTransferUpdate.Status.SUCCESS) {
                 val payload = pendingFilePayloads.remove(update.payloadId) ?: return
                 val stream = payload.asFile()?.asUri()?.let { context.contentResolver.openInputStream(it) }
-                    ?: payload.asFile()?.asJavaFile()?.inputStream()
+                    ?: payload.asFile()?.asParcelFileDescriptor()?.let { ParcelFileDescriptor.AutoCloseInputStream(it) }
                 stream?.use { input ->
                     val cached = cacheManager.writeAndVerify(meta.trackUuid, meta.mimeType, meta.sha256, input)
                     if (cached != null) {

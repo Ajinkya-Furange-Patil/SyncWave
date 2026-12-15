@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-TRD-001` |
-| **Version** | `2.3.0` |
-| **Effective Date** | `2026-12-15` |
-| **Status** | `Approved Baseline` |
-| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-005`), [image.png](./image.png) |
+| **Version** | `2.4.2` |
+| **Effective Date** | `2026-12-16` |
+| **Status** | `Released & Verified` |
+| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-006`), [image.png](./image.png) |
 | **Companion Documents** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
 | **Target Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), `minSdk=26` (`API 29+` Live Host), `targetSdk=34`, AGP `8.x` |
 
@@ -23,6 +23,7 @@
 | `2.1.0` | `2026-12-15` | `CR-2026-003` | Added Fixed-Anchor Star P2P + Dynamic `DJ_TOKEN` Broadcaster Handoff (`TRD-DJ-01..05`), C++ zero-decode UDP relay, Host Tap-to-Approve default (`TRD-PROT-07`), Anchor-exit stop (`PARKED-01` failover parked), and `TC-DJ-01..04`. | SyncWave Systems Architecture |
 | `2.2.0` | `2026-12-15` | `CR-2026-004` | Added Wavey Coral & Cream Pastel Design System (`TRD-THEME-01`), exact hex color/radius/VectorDrawable tokens from [image.png](./image.png), `TRD-UI-01..08` contracts, and `TC-UI-04`. | SyncWave Systems Architecture |
 | `2.3.0` | `2026-12-15` | `CR-2026-005` | PM & Systems Audit upgrades: Single-Shell Fragment navigation (`TRD-ARCH-05`), Android 14 `RECEIVER_EXPORTED` (`TRD-PERM-04`) & single-use `MediaProjection` fix (`TRD-DJ-04`), 3-stage Wi-Fi Direct discovery (`TRD-MESH-01`), `Oboe` 44.1/48 kHz SRC (`TRD-AUDIO-10`), UDP `stream_id` stale-DJ guard (`TRD-DJ-02`), crash-safe DB & 200-row prune (`TRD-DB-02..03`), and `TC-ARCH-01` / `TC-AUDIO-03`. | SyncWave Systems Architecture |
+| `2.4.2` | `2026-12-16` | `CR-2026-006` | Play Protect compliance (`BIND_NOTIFICATION_LISTENER_SERVICE` removed; standard `AudioManager.activePlaybackConfigurations`), `BottomNavigationView` recursion fix & symmetric `SyncWave.NavIndicator`, infinite `AnimatedCoralWaveView`, zero-fake-state UI, `WaveyDialogs` custom modals/sliders, 6 Wavey avatars + Gallery photo picker, and real-time `latestLivePeakRms()` / `STREAM_SILENCE` sync. | SyncWave Systems Architecture |
 
 ---
 
@@ -144,10 +145,11 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | None | Install-time (`API 34+`) | Host `AudioPlaybackCapture` FGS type |
 | `WAKE_LOCK` | None | Install-time | `PARTIAL_WAKE_LOCK` + `WifiLock` during screen-off streaming |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | None | User Settings Intent (Optional P1) | Prevents OEM Doze/App-Standby killing background UDP sockets |
-| `BIND_NOTIFICATION_LISTENER_SERVICE` (`MediaSessionTrackerService`) | Service permission | User Settings Opt-In (Optional P1) | Reads active app label (`YouTube`/`Instagram`/`WhatsApp`) via `MediaSessionManager` |
+
+> **Google Play Protect Compliance (`v2.3.1+`):** `AndroidManifest.xml` deliberately omits `BIND_NOTIFICATION_LISTENER_SERVICE`, `RECEIVE_SMS`, `READ_SMS`, and `BIND_ACCESSIBILITY_SERVICE` so sideloaded release APKs clear Google Play Protect Enhanced Fraud Protection (`answer/2812853`).
 
 ### 3.2 Runtime Permission Flow (`TRD-PERM-02`)
-1. `PermissionHelper.getMissingMandatoryPermissions(Context, sdkInt)` returns only missing runtime permissions from `TRD-PERM-01` (excluding optional `MediaSessionTrackerService` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
+1. `PermissionHelper.getMissingMandatoryPermissions(Context, sdkInt)` returns only missing runtime permissions from `TRD-PERM-01` (excluding optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
 2. `SplashActivity` requests missing permissions via `RequestMultiplePermissions`; permanent denial routes to `"Open App Settings"`.
 3. `MediaProjection` system consent (`MediaProjectionManager.createScreenCaptureIntent()`) is requested **only** when Host activates `"Live Any-App Audio"` on `HostDashboardActivity`.
 
@@ -214,7 +216,7 @@ val audioRecord = AudioRecord.Builder()
 
 ### 5.2 Universal Active Software Detection (`TRD-CAP-02`)
 1. **Primary Stream Detector (Zero Special Permission):** `AudioManager.registerAudioPlaybackCallback(AudioPlaybackCallback, handler)` (`API 26+`) notifies `AudioSourceMonitor` whenever **any** app begins or pauses audio playback with `USAGE_MEDIA`, `USAGE_GAME`, or `USAGE_UNKNOWN`.
-2. **Optional App Identity Resolver (`MediaSessionTrackerService`):** If `NotificationListenerService` permission is granted, `MediaSessionManager.getActiveSessions(componentName)` queries active `PlaybackState.STATE_PLAYING` sessions to extract human-readable app labels (`PackageManager.getApplicationLabel`) and `METADATA_KEY_TITLE` (e.g., `"YouTube • Lo-Fi Beats"`, `"Instagram"`, `"WhatsApp"`), updating Host/Member UI and SQLite `track_history`. Without listener permission, source defaults seamlessly to `"System Audio (Live)"`.
+2. **Play-Protect-Clean Content Classifier (`MediaSessionTrackerService` Helper):** Inspects standard `AudioManager.activePlaybackConfigurations` (requires zero special or fraud-flagged permissions) to classify active playback (`Live: Music Stream`, `Live: Video / Movie Audio`, `Live: Game Audio`, `Live: Speech / Podcast`, or `System Audio (Live)`), updating notifications, `StudioFragment` UI via `LiveCaptureUiListener`, and peer `STREAM_START`/`STREAM_SILENCE` broadcasts.
 
 ### 5.3 Silence Gating & Power Conservation (`TRD-CAP-03`)
 - C++ capture loop calculates block peak/RMS energy per `20 ms` frame (`int32 absMax`).
@@ -451,19 +453,19 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 - **Geometry & Typography (`res/values/dimens.xml`, `themes.xml`):**
   - Card corner radius: `20dp` (`1dp` `#E6DFD3` stroke, `0dp` heavy shadow); Pill buttons & inputs: `28dp`; Stat pills: `14dp`; Bottom nav shell: `24dp`.
   - System `sans-serif-medium` / `sans-serif` (`0 KB` font overhead; optional `< 80 KB` subsetted rounded display font if APK stays `<= 5.0 MB`).
-- **Mascot & Asset Footprint:** Wavey mascot (`ic_wavey_mascot.xml`), onboarding wave (`bg_wavey_onboarding.xml`), eye headers (`ic_card_eyes.xml`), output badges (`ic_speaker.xml`, `ic_headset.xml`), and `ic_dj_crown.xml` **MUST** be Android XML `VectorDrawable`s totaling `<= 15 KB` (zero raster PNGs, zero Lottie).
+- **Mascot & Custom Component Assets:** Wavey mascot (`ic_wavey_mascot.xml`), 6 built-in Wavey profile avatars (`ic_avatar_wavey_*.xml`), eye headers, output badges, custom SeekBar/ProgressBar drawables (`seekbar_wavey_*.xml`, `progressbar_wavey.xml`), and infinite left-to-right `AnimatedCoralWaveView` custom canvas are lightweight Android XML/Canvas assets (`~23 KB` total drawables), complemented by minimal raster `mipmap-mdpi..xxxhdpi/ic_launcher.png` fallbacks (`~22 KB` total) for PackageInstaller/launcher rendering. All modal popups use custom `WaveyDialogs` (`dialog_wavey_action.xml`, `dialog_wavey_choice.xml`, `dialog_profile_editor.xml`).
 
 ### 11.2 Presentation Contracts (`TRD-UI-01..08`)
 | ID | Activity / Fragment | State & Gating Behavior |
 | :--- | :--- | :--- |
 | `TRD-UI-01` | `SplashActivity` (`01`) | Full `#EB5A47` coral canvas; Wavey vector mascot; runs `PermissionHelper`; shows `"Grant Permissions"` pill when missing; transitions to Welcome/Home |
-| `TRD-UI-02` | `MainShellActivity` / `HomeFragment` (`05`) | `#FAF5EC` canvas; `"Hello <Name>"`, `"100% Sync Ready"` bar, 2×2 eye-styled pastel cards (`Host Room`, `Join Mesh`, `Pick Track`, `Saved Logs` binding `SessionDao`), coral `"Share Any App Live"` card, persistent 4-tab bottom nav (`Home \| Team \| Studio \| Profile` per `TRD-ARCH-05`) |
-| `TRD-UI-03` | `TeamFragment` (`06`) | `"Team: TEAM-XXXX"`, `"Search peers..."`, `"Require DJ Approval"` toggle (default `ON`), incoming `"<Peer> requests DJ [Accept] [Decline]"` banner, 2×3 pastel eye `PeerListAdapter` (`Speaker`/`Headset` + `DJ` crown) |
+| `TRD-UI-02` | `MainShellActivity` / `HomeFragment` (`05`) | `#FAF5EC` canvas; `"Hello <Name>"` + circular Wavey/Gallery avatar, live readiness bar computed from `PermissionHelper` + `RadioCheckHelper`, 2×2 eye-styled pastel cards (`Host Room`, `Join Mesh`, `Pick Track`, `Saved Logs` binding `SessionDao` and clearing active room if deleted), coral `"Share Any App Live"` card, shared 4-tab bottom nav (`SyncWave.NavIndicator` `64dp × 34dp`, `minHeight="76dp"` per `TRD-ARCH-05`) |
+| `TRD-UI-03` | `TeamFragment` (`06`) | `"No Active Team"` or `"Team: TEAM-XXXX"`, `"Search peers..."`, `"Require DJ Approval"` toggle (default `ON`), incoming `"<Peer> requests DJ [Accept] [Decline]"` banner, 2×3 pastel eye `PeerListAdapter` (`Speaker`/`Headset` + `DJ` crown) or honest empty/waiting hint |
 | `TRD-UI-04` | `MemberJoinActivity` (`03`) | `#FAF5EC` canvas; Wavey vector; 4-digit numeric `EditText` (`TEAM-XXXX`); disables `"Connect Mesh"` until 4 digits; shows discovery status & 1-tap retry |
-| `TRD-UI-05` | `StudioFragment` (`08`) | Top `#EB5A47` delay bar (`"4 Devices Synced • 3ms Delay"`), `"Active DJ: <Name> • Live: <App>"`, `WaveformView`, transport + volume, `[-10, +10 ms]` slider + `"±200ms BT"` chip, `"Request DJ"` (Member) / `"Reclaim DJ"` (Anchor) |
-| `TRD-UI-06` | `SetupActivity` / Onboarding (`02`, `04`) | Screen `02` Wavey coral wave onboarding (`"What's your Team ID?"` + `"Next"`); Screen `04` `"Pick your setup"` 2×3 pastel grid + `"Start Syncing"` CTA |
-| `TRD-UI-07` | `AudioBufferFragment` (`07`) | Sky-blue track progress card (`100% Buffered`), `"Connected Peers"` readiness rows (`Ready ✓`), gates `"READY TO SYNC PLAYBACK"` until all peers report `BUFFERED_READY` |
-| `TRD-UI-08` | `ProfileFragment` (`09`) | Pink Wavey avatar, `"<Name> • Anchor Host"`, 3 stat pills (`Sessions`, `Peers`, `Sync ms`), `Badges`, `"Edit profile"`, `"Mesh settings"` (DJ Approval & Jitter), `"Device settings"` (Battery/FGS), `"Notifications"` (`MediaSession` opt-in) |
+| `TRD-UI-05` | `StudioFragment` (`08`) | Top `#EB5A47` delay bar (`"No Active Session"` / real `"N Devices Synced • Xms Delay"`), real `"Active DJ • Source"` synced with `LiveCaptureUiListener`, signal-driven `WaveformView` (flat idle baseline when silent; live RMS or extracted peaks during playback), custom Wavey SeekBar + `[-10, +10 ms]` slider + `"±200ms BT"` chip, `"Request DJ"` (Member) / `"Reclaim DJ"` (Anchor) |
+| `TRD-UI-06` | `SplashActivity` / `SetupActivity` (`02`, `04`) | Screen `02` `AnimatedCoralWaveView` gliding left-to-right infinitely (`"Hi I'm Wavey! What's your Team ID?"` + quick ID pill + `"Next"` / `"Skip"`); Screen `04` `"Pick your setup"` 2×3 pastel grid + `"Start Syncing"` CTA |
+| `TRD-UI-07` | `TeamFragment` Buffer Section (`07`) | Revealed inside Team tab when Local Track is buffered; sky-blue track progress card (`"<Track> • X% Buffered"`), `"Connected Peers"` readiness rows (`Ready ✓`) with custom `progressbar_wavey`, gates `"READY TO SYNC PLAYBACK"` until all peers report `BUFFERED_READY` |
+| `TRD-UI-08` | `ProfileFragment` (`09`) | Circular customizable avatar (`ProfileAvatarHelper`: 6 Wavey themes or square-cropped Gallery photo), clean `"<Name>"` header (no role word) + live session status subtitle, 3 real stat pills (`Sessions`, `Peers`, `Sync ms` or `--`), smooth `WaveyDialogs` modals (`"Edit profile"` with capsule input, `"Mesh settings"` jitter selector, `"Device settings"` battery opt-in, `"Notifications"` app channel settings) |
 
 ### 11.3 Security & Isolation (`TRD-SEC-01..03`)
 - **`TRD-SEC-01` (Room & Token Auth):** Discovery scoped to `sw_team=XXXX`; `HANDSHAKE` verifies SHA-256 token before opening UDP stream or accepting control frames.
