@@ -76,7 +76,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     private val serviceConn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            coreService = (service as SyncWaveCoreService.LocalBinder).getService()
+            val localBinder = service as? SyncWaveCoreService.LocalBinder ?: return
+            coreService = localBinder.getService()
             serviceBound = true
             if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isNotEmpty()) {
                 val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
