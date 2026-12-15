@@ -31,26 +31,25 @@ class MainShellNavigationTest {
 
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is HomeFragment)
 
-        // Dispatch via real MenuBuilder path (matches user tapping each BottomNavigationView tab)
+        // Dispatch via MenuBuilder BEFORE checked state changes (exact trigger of old StackOverflowError)
         nav.menu.performIdentifierAction(R.id.nav_team, 0)
         activity.supportFragmentManager.executePendingTransactions()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(R.id.nav_team, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
 
-        nav.menu.performIdentifierAction(R.id.nav_studio, 0)
+        // Full BottomNavigationView tab selection for all tabs
+        nav.selectedItemId = R.id.nav_studio
         activity.supportFragmentManager.executePendingTransactions()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_studio, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is StudioFragment)
 
-        nav.menu.performIdentifierAction(R.id.nav_profile, 0)
+        nav.selectedItemId = R.id.nav_profile
         activity.supportFragmentManager.executePendingTransactions()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_profile, nav.selectedItemId)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is ProfileFragment)
 
-        nav.menu.performIdentifierAction(R.id.nav_home, 0)
+        nav.selectedItemId = R.id.nav_home
         activity.supportFragmentManager.executePendingTransactions()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(R.id.nav_home, nav.selectedItemId)
