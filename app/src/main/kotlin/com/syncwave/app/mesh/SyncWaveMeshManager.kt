@@ -130,11 +130,17 @@ class SyncWaveMeshManager(
         }
 
         activeTransport.stopAll()
-        NativeAudioBridge.nativeStopPlayback()
-        NativeAudioBridge.nativeStopSocket()
+        runCatching {
+            NativeAudioBridge.nativeStopPlayback()
+            NativeAudioBridge.nativeStopSocket()
+        }
         verifiedPeers.clear()
         pingSamples.clear()
         activeTrackMeta = null
+        currentTeamCode = ""
+        currentSessionId = -1L
+        isHost = false
+        clockSync.reset()
         cacheManager.clearAll()
         notifyPeers()
     }
@@ -195,6 +201,16 @@ class SyncWaveMeshManager(
             }
         )
         activeTransport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+    }
+
+    fun broadcastStreamSilence(sourceApp: String) {
+        val targets = verifiedPeers.keys.toList()
+        if (targets.isEmpty()) return
+        val pkt = buildPacket(
+            ControlPacket.TYPE_STREAM_SILENCE,
+            JSONObject().put("source_app", sourceApp)
+        )
+        activeTransport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
     }
 
     fun sendOutputUpdate(type: AudioOutputType, label: String) {
@@ -268,7 +284,7 @@ class SyncWaveMeshManager(
             // PARKED-01: Stop cleanly when Anchor disconnects
             StopSessionOnAnchorExit {
                 stopSession(broadcastEnd = false)
-                listener?.onSessionEnded("ANCHOR_DISCONNECTED")
+                mainHandler.post { listener?.onSessionEnded("ANCHOR_DISCONNECTED") }
             }.onAnchorDisconnected()
             return
         }
@@ -313,7 +329,7 @@ class SyncWaveMeshManager(
                     sha256 = packet.payload.optString("sha256")
                 )
                 activeTrackMeta = meta
-                listener?.onTrackMetadataReceived(meta)
+                mainHandler.post { listener?.onTrackMetadataReceived(meta) }
             }
             ControlPacket.TYPE_BUFFERED_READY -> {
                 val ready = packet.payload.optString("status") == "READY"
@@ -326,11 +342,10 @@ class SyncWaveMeshManager(
                 }
             }
             ControlPacket.TYPE_PLAYBACK_CMD -> {
-                listener?.onPlaybackCommandReceived(
-                    packet.payload.optString("command"),
-                    packet.payload.optLong("target_time"),
-                    packet.payload.optLong("position_ms")
-                )
+                val cmd = packet.payload.optString("command")
+                val targetTime = packet.payload.optLong("target_time")
+                val posMs = packet.payload.optLong("position_ms")
+                mainHandler.post { listener?.onPlaybackCommandReceived(cmd, targetTime, posMs) }
             }
             ControlPacket.TYPE_STREAM_START -> {
                 val streamId = packet.payload.optInt("stream_id", 1)
@@ -338,10 +353,11 @@ class SyncWaveMeshManager(
                 val jitter = packet.payload.optInt("jitter_ms", Constants.DEFAULT_JITTER_MS)
                 val source = packet.payload.optString("source_app", "System Audio")
                 NativeAudioBridge.nativeSetExpectedStreamId(streamId)
-                listener?.onStreamStarted(streamId, djId, jitter, source)
+                mainHandler.post { listener?.onStreamStarted(streamId, djId, jitter, source) }
             }
             ControlPacket.TYPE_STREAM_SILENCE -> {
-                listener?.onStreamSilence(packet.payload.optString("source_app", "Standby"))
+                val src = packet.payload.optString("source_app", "Standby")
+                mainHandler.post { listener?.onStreamSilence(src) }
             }
             ControlPacket.TYPE_DJ_REQUEST -> {
                 if (isHost) {
@@ -354,25 +370,25 @@ class SyncWaveMeshManager(
                 }
             }
             ControlPacket.TYPE_DJ_DECISION -> {
-                listener?.onDjDecisionReceived(
-                    packet.payload.optBoolean("approved", false),
-                    packet.payload.optString("reason", "")
-                )
+                val approved = packet.payload.optBoolean("approved", false)
+                val reason = packet.payload.optString("reason", "")
+                mainHandler.post { listener?.onDjDecisionReceived(approved, reason) }
             }
             ControlPacket.TYPE_DJ_CHANGED -> {
                 val djId = packet.payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
                 val streamId = packet.payload.optInt("stream_id", 1)
                 NativeAudioBridge.nativeSetExpectedStreamId(streamId)
-                listener?.onActiveDjUpdated(djId, streamId)
+                mainHandler.post { listener?.onActiveDjUpdated(djId, streamId) }
             }
             ControlPacket.TYPE_SESSION_ENDED -> {
                 val reason = packet.payload.optString("reason", "HOST_CLOSED")
                 stopSession(broadcastEnd = false)
-                listener?.onSessionEnded(reason)
+                mainHandler.post { listener?.onSessionEnded(reason) }
             }
             ControlPacket.TYPE_ERROR_REJECT -> {
-                listener?.onError(packet.payload.optString("message", "Connection rejected"))
+                val msg = packet.payload.optString("message", "Connection rejected")
                 stopSession(broadcastEnd = false)
+                mainHandler.post { listener?.onError(msg) }
             }
         }
     }
@@ -531,11 +547,11 @@ class SyncWaveMeshManager(
                 .put("status", "READY")
         )
         activeTransport.sendControlPacket(endpointId, ack.toUtf8Bytes())
-        listener?.onTrackReadyForPlayback(meta, file)
+        mainHandler.post { listener?.onTrackReadyForPlayback(meta, file) }
     }
 
     override fun onDiscoveryTimedOut() {
-        listener?.onDiscoveryTimedOut()
+        mainHandler.post { listener?.onDiscoveryTimedOut() }
     }
 
     override fun onTransportFailed(reason: String) {
@@ -549,12 +565,12 @@ class SyncWaveMeshManager(
                 activeTransport.startJoining(currentTeamCode, Build.MODEL, this)
             }
         } else {
-            listener?.onError(reason)
+            mainHandler.post { listener?.onError(reason) }
         }
     }
 
     override fun onPendingApprovalPrompt(request: PendingDjRequest) {
-        listener?.onDjApprovalPrompt(request)
+        mainHandler.post { listener?.onDjApprovalPrompt(request) }
     }
 
     override fun onDjDecision(requesterId: String, approved: Boolean, reason: String) {
@@ -578,7 +594,7 @@ class SyncWaveMeshManager(
             JSONObject().put("active_dj_id", newDjId).put("stream_id", newStreamId)
         )
         activeTransport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
-        listener?.onActiveDjUpdated(newDjId, newStreamId)
+        mainHandler.post { listener?.onActiveDjUpdated(newDjId, newStreamId) }
     }
 
     private fun notifyPeers() {

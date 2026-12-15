@@ -79,16 +79,28 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     private val serviceConn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val localBinder = service as? SyncWaveCoreService.LocalBinder ?: return
-            coreService = localBinder.getService()
+            val bound = localBinder.getService()
+            coreService = bound
             serviceBound = true
+            bound.liveUiListener = object : SyncWaveCoreService.LiveCaptureUiListener {
+                override fun onLiveCaptureStateChanged(isActive: Boolean, sourceLabel: String) {
+                    if (currentShareMode != ShareMode.LIVE_ANY_APP) return
+                    activeSourceLabel = sourceLabel
+                    if (isActive) {
+                        activeTrackTitle = sourceLabel
+                    }
+                    refreshVisibleFragment()
+                }
+            }
             if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isNotEmpty()) {
                 val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
                     .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-                coreService?.startMemberLiveListening(jitter)
+                bound.startMemberLiveListening(jitter)
             }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            coreService?.liveUiListener = null
             serviceBound = false
             coreService = null
         }
@@ -264,10 +276,16 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     fun endCurrentSession() {
-        coreService?.stopAllAndSelf()
+        coreService?.stopAllAndSelf(notifyUi = false)
         clearSessionUiState()
         refreshVisibleFragment()
         switchTab(R.id.nav_home)
+    }
+
+    fun endActiveSessionKeepingTab() {
+        coreService?.stopAllAndSelf(notifyUi = false)
+        clearSessionUiState()
+        refreshVisibleFragment()
     }
 
     private fun clearSessionUiState() {

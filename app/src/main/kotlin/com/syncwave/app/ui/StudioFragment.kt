@@ -31,7 +31,9 @@ class StudioFragment : Fragment(), RefreshableTab {
                 b.seekTrackProgress.progress = 0
                 b.seekTrackProgress.max = 100
             } else if (shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
-                b.waveformView.pushLivePeakRms(NativeAudioBridge.nativeGetLatestPeakRms())
+                val peak = shell.coreService?.latestLivePeakRms()
+                    ?: NativeAudioBridge.nativeGetLatestPeakRms()
+                b.waveformView.pushLivePeakRms(peak)
             } else {
                 val player = shell.coreService?.localPlayer
                 val dur = player?.durationMs() ?: 0

@@ -16,6 +16,7 @@ import com.syncwave.app.util.Constants
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 @RequiresApi(Build.VERSION_CODES.Q)
 class UniversalCaptureEngine(
@@ -30,6 +31,10 @@ class UniversalCaptureEngine(
     private var activeStreamId = 1
     private var targetIpv4NetOrder = 0
     private var isAnchorBroadcaster = true
+
+    @Volatile
+    var latestCapturedPeakRms: Int = 0
+        private set
 
     @SuppressLint("MissingPermission")
     fun startCapture(
@@ -78,6 +83,7 @@ class UniversalCaptureEngine(
         activeStreamId = streamId
         isAnchorBroadcaster = isAnchor
         targetIpv4NetOrder = if (isAnchor) 0 else relayAnchorIpv4NetOrder
+        latestCapturedPeakRms = 0
 
         sourceMonitor.resetCounters()
         capturing.set(true)
@@ -88,6 +94,7 @@ class UniversalCaptureEngine(
             val directBuf = ByteBuffer.allocateDirect(frameBytes).order(ByteOrder.nativeOrder())
             val scratchBytes = ByteArray(frameBytes)
             var frameSeq = 0
+            var announcedInitialActive = false
 
             while (capturing.get()) {
                 directBuf.clear()
@@ -97,11 +104,24 @@ class UniversalCaptureEngine(
                 directBuf.rewind()
                 directBuf.get(scratchBytes, 0, frameBytes)
 
+                val framePeak = computePeakSample(scratchBytes, frameBytes)
                 val decision = sourceMonitor.inspectFrame(scratchBytes, frameBytes)
                 if (decision == AudioSourceMonitor.FrameDecision.STANDBY_SKIP) {
+                    latestCapturedPeakRms = 0
                     continue
                 }
-                if (decision == AudioSourceMonitor.FrameDecision.RESUMED_ACTIVE) {
+                if (decision == AudioSourceMonitor.FrameDecision.EMIT_SILENCE_MARKER) {
+                    latestCapturedPeakRms = 0
+                } else {
+                    latestCapturedPeakRms = framePeak
+                }
+
+                val isFirstActiveFrame = !announcedInitialActive &&
+                    framePeak > Constants.SILENCE_THRESHOLD_PCM &&
+                    decision != AudioSourceMonitor.FrameDecision.EMIT_SILENCE_MARKER
+
+                if (decision == AudioSourceMonitor.FrameDecision.RESUMED_ACTIVE || isFirstActiveFrame) {
+                    announcedInitialActive = true
                     onStreamResumed()
                 }
 
@@ -111,7 +131,7 @@ class UniversalCaptureEngine(
                         0x02 // kFlagSilence
                     }
                     AudioSourceMonitor.FrameDecision.RESUMED_ACTIVE -> 0x01 // kFlagStreamStart
-                    else -> 0x00
+                    else -> if (isFirstActiveFrame) 0x01 else 0x00
                 }
 
                 val nowElapsed = SystemClock.elapsedRealtime()
@@ -139,6 +159,7 @@ class UniversalCaptureEngine(
 
     fun stopCapture() {
         capturing.set(false)
+        latestCapturedPeakRms = 0
         captureThread?.join(500)
         captureThread = null
 
@@ -158,5 +179,19 @@ class UniversalCaptureEngine(
         } catch (_: Exception) {
         }
         mediaProjection = null
+    }
+
+    private fun computePeakSample(pcmBytes: ByteArray, lengthBytes: Int): Int {
+        var maxSample = 0
+        var idx = 0
+        while (idx + 1 < lengthBytes) {
+            val lo = pcmBytes[idx].toInt() and 0xFF
+            val hi = pcmBytes[idx + 1].toInt()
+            val sample = (hi shl 8) or lo
+            val a = abs(sample)
+            if (a > maxSample) maxSample = a
+            idx += 2
+        }
+        return maxSample
     }
 }

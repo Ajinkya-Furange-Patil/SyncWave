@@ -13,7 +13,9 @@ import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
 import android.os.Binder
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.syncwave.app.R
@@ -34,17 +36,25 @@ class SyncWaveCoreService : Service() {
         const val ACTION_STOP_SYNC = "com.syncwave.app.ACTION_STOP_SYNC"
     }
 
+    interface LiveCaptureUiListener {
+        fun onLiveCaptureStateChanged(isActive: Boolean, sourceLabel: String)
+    }
+
     inner class LocalBinder : Binder() {
         fun getService(): SyncWaveCoreService = this@SyncWaveCoreService
     }
 
     private val binder = LocalBinder()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var app: SyncWaveApplication
     private lateinit var headsetReceiver: HeadsetStateReceiver
     private lateinit var sourceMonitor: AudioSourceMonitor
     lateinit var localPlayer: LocalPlayerController
         private set
 
+    var liveUiListener: LiveCaptureUiListener? = null
+    private var activeLiveStreamId: Int = 1
+    private var activeLiveJitterMs: Int = Constants.DEFAULT_JITTER_MS
     private var captureEngine: UniversalCaptureEngine? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
@@ -68,15 +78,25 @@ class SyncWaveCoreService : Service() {
                     val label = MediaSessionTrackerService.refreshActiveMediaLabel(this@SyncWaveCoreService)
                     sourceMonitor.currentSourceLabel = label
                     updateNotification("Syncing: $label")
+                    if (captureEngine != null) {
+                        app.meshManager.broadcastStreamStart(activeLiveStreamId, activeLiveJitterMs, label)
+                        mainHandler.post { liveUiListener?.onLiveCaptureStateChanged(true, label) }
+                    }
                 }
             }
 
             override fun onSilenceStandbyEntered() {
-                updateNotification("Standby (waiting for audio)")
+                updateNotification("Standby • Silence detected")
+                app.meshManager.broadcastStreamSilence(sourceMonitor.currentSourceLabel)
+                mainHandler.post {
+                    liveUiListener?.onLiveCaptureStateChanged(false, "Standby • Silence detected")
+                }
             }
 
             override fun onCaptureBlockedByOsPolicy() {
-                updateNotification(getString(R.string.capture_blocked_os))
+                val msg = getString(R.string.capture_blocked_os)
+                updateNotification(msg)
+                mainHandler.post { liveUiListener?.onLiveCaptureStateChanged(false, msg) }
             }
         })
 
@@ -89,7 +109,7 @@ class SyncWaveCoreService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_SYNC) {
-            stopAllAndSelf()
+            stopAllAndSelf(notifyUi = true)
             return START_NOT_STICKY
         }
         promoteForeground(withMediaProjection = false, statusText = currentStatusText)
@@ -129,6 +149,8 @@ class SyncWaveCoreService : Service() {
         val projection = mpm.getMediaProjection(resultCode, projectionData) ?: return false
 
         sourceMonitor.start()
+        activeLiveStreamId = streamId
+        activeLiveJitterMs = jitterMs
         val anchorInt = NativeAudioBridge.inetToNetworkInt(InetAddress.getByName(Constants.ANCHOR_GO_IP))
 
         return captureEngine?.startCapture(
@@ -138,13 +160,29 @@ class SyncWaveCoreService : Service() {
             relayAnchorIpv4NetOrder = anchorInt,
             onStreamResumed = {
                 val srcLabel = MediaSessionTrackerService.refreshActiveMediaLabel(this)
+                sourceMonitor.currentSourceLabel = srcLabel
                 app.meshManager.broadcastStreamStart(streamId, jitterMs, srcLabel)
-                updateNotification("Syncing: $srcLabel")
+                mainHandler.post {
+                    updateNotification("Syncing: $srcLabel")
+                    liveUiListener?.onLiveCaptureStateChanged(true, srcLabel)
+                }
             },
             onStreamSilenced = {
-                updateNotification("Standby • Silence detected")
+                app.meshManager.broadcastStreamSilence(sourceMonitor.currentSourceLabel)
+                mainHandler.post {
+                    updateNotification("Standby • Silence detected")
+                    liveUiListener?.onLiveCaptureStateChanged(false, "Standby • Silence detected")
+                }
             }
         ) == true
+    }
+
+    fun latestLivePeakRms(): Int {
+        val captured = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.latestCapturedPeakRms ?: 0
+        } else 0
+        val socketPeak = runCatching { NativeAudioBridge.nativeGetLatestPeakRms() }.getOrDefault(0)
+        return maxOf(captured, socketPeak)
     }
 
     fun stopLiveCaptureOnly() {
@@ -155,7 +193,7 @@ class SyncWaveCoreService : Service() {
         promoteForeground(withMediaProjection = false, statusText = "Listening • TEAM-${app.meshManager.currentTeamCode}")
     }
 
-    fun stopAllAndSelf() {
+    fun stopAllAndSelf(notifyUi: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
@@ -164,6 +202,9 @@ class SyncWaveCoreService : Service() {
         abandonPlaybackAudioFocus()
         releaseBackgroundLocks()
         app.meshManager.stopSession(broadcastEnd = true)
+        if (notifyUi) {
+            mainHandler.post { app.meshManager.listener?.onSessionEnded("USER_STOPPED") }
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

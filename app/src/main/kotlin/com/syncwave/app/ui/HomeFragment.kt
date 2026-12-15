@@ -39,9 +39,16 @@ class HomeFragment : Fragment(), RefreshableTab {
         val shell = requireActivity() as MainShellActivity
 
         historyAdapter = SessionHistoryAdapter { row ->
+            val isActiveRow = (row.sessionId > 0L && row.sessionId == shell.app.meshManager.currentSessionId) ||
+                (row.teamId.isNotBlank() && row.teamId == shell.app.meshManager.currentTeamCode)
             dbExecutor.execute {
                 shell.app.sessionDao.deleteSession(row.sessionId)
-                loadHistory()
+                shell.runOnUiThread {
+                    if (isActiveRow) {
+                        shell.endActiveSessionKeepingTab()
+                    }
+                    refreshUi()
+                }
             }
         }
         binding.rvSessionHistory.layoutManager = LinearLayoutManager(requireContext())
@@ -74,9 +81,15 @@ class HomeFragment : Fragment(), RefreshableTab {
                 positiveLabel = "Clear",
                 negativeLabel = "Cancel"
             ) {
+                val hasActive = shell.app.meshManager.currentTeamCode.isNotBlank() || shell.hasSelectedAudio
                 dbExecutor.execute {
                     shell.app.sessionDao.clearAllHistory()
-                    loadHistory()
+                    shell.runOnUiThread {
+                        if (hasActive) {
+                            shell.endActiveSessionKeepingTab()
+                        }
+                        refreshUi()
+                    }
                 }
             }
         }

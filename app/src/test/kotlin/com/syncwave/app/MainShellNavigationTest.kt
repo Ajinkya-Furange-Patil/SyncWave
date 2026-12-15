@@ -91,6 +91,19 @@ class MainShellNavigationTest {
     }
 
     @Test
+    fun `Ending active session clears team code across all fragments`() {
+        val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
+        val activity = controller.get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        activity.endActiveSessionKeepingTab()
+        assertEquals("", activity.app.meshManager.currentTeamCode)
+        assertEquals(-1L, activity.app.meshManager.currentSessionId)
+        assertFalse(activity.app.meshManager.isHost)
+        assertFalse(activity.hasSelectedAudio)
+    }
+
+    @Test
     fun `SetupActivity and MemberJoinActivity inflate cleanly`() {
         Robolectric.buildActivity(SetupActivity::class.java).setup()
         Robolectric.buildActivity(MemberJoinActivity::class.java).setup()
