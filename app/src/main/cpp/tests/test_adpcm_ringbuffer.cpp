@@ -53,19 +53,36 @@ int main() {
     std::cout << "TC-ADPCM-01 SNR: " << snrDb << " dB\n";
     assert(snrDb > 36.0);
 
-    // 3. RingBuffer wraparound & JitterClockResampler alignment test (TC-SYNC-03)
+    // 3. RingBuffer prefill (2x 20ms) + steady-state 4x 5ms (240 frames) Oboe callback per 20ms push
     LockFreeRingBuffer ring;
     JitterClockResampler resampler;
     std::vector<int16_t> out(240 * 2);
 
+    ring.push(pcmIn.data(), kFrameStereoSamples * 2, 0);
+    ring.push(pcmIn.data(), kFrameStereoSamples * 2, 20);
     for (int f = 0; f < 100; ++f) {
-        ring.push(pcmIn.data(), kFrameStereoSamples * 2, f * 20LL);
-        resampler.renderAlignedFrames(ring, out.data(), 240, f * 20LL);
+        ring.push(pcmIn.data(), kFrameStereoSamples * 2, (f + 2) * 20LL);
+        for (int sub = 0; sub < 4; ++sub) {
+            const int64_t expectedTs = f * 20LL + sub * 5LL;
+            resampler.renderAlignedFrames(ring, out.data(), 240, expectedTs);
+        }
     }
     assert(ring.availableToRead() > 0);
 
     // Large drift (> 25ms) snap recovery
     resampler.renderAlignedFrames(ring, out.data(), 240, ring.headTimestampMs() + 60);
+
+    // 4. Verify zero truncation drift on odd 128-frame HAL burst sizes (128 * 375 = 48,000 = 1,000 ms)
+    LockFreeRingBuffer oddRing;
+    std::vector<int16_t> oddOut(128 * 2);
+    for (int b = 0; b < 50; ++b) {
+        oddRing.push(pcmIn.data(), kFrameStereoSamples * 2, b * 20LL);
+    }
+    for (int c = 0; c < 375; ++c) {
+        oddRing.pop(oddOut.data(), 128 * 2);
+    }
+    assert(oddRing.headTimestampMs() == 1000);
+
     std::cout << "All C++ SyncWave Core tests passed!\n";
     return 0;
 }

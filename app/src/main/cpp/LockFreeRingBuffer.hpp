@@ -20,7 +20,8 @@ public:
     void reset() noexcept {
         readIdx_.store(0, std::memory_order_release);
         writeIdx_.store(0, std::memory_order_release);
-        headTimestampMs_.store(0, std::memory_order_release);
+        headTimestampUs_.store(0, std::memory_order_release);
+        consumerSubMsMod_ = 0;
     }
 
     size_t availableToRead() const noexcept {
@@ -40,7 +41,8 @@ public:
 
         const size_t w = writeIdx_.load(std::memory_order_relaxed);
         if (availableToRead() == 0) {
-            headTimestampMs_.store(packetStartHostTsMs, std::memory_order_release);
+            headTimestampUs_.store(packetStartHostTsMs * 1000LL, std::memory_order_release);
+            consumerSubMsMod_ = 0;
         }
 
         const size_t firstPart = kCapacitySamples - (w & kMask);
@@ -68,11 +70,7 @@ public:
             std::memcpy(out + firstPart, &buffer_[0], (toRead - firstPart) * sizeof(int16_t));
         }
         readIdx_.store(r + toRead, std::memory_order_release);
-
-        // Advance estimated head timestamp (2 samples = 1 stereo frame @ 48 kHz)
-        const int64_t framesPopped = static_cast<int64_t>(toRead / 2);
-        const int64_t msAdvance = (framesPopped * 1000LL) / 48000LL;
-        headTimestampMs_.fetch_add(msAdvance, std::memory_order_relaxed);
+        advanceHeadTime(toRead / 2);
         return toRead;
     }
 
@@ -80,24 +78,32 @@ public:
         const size_t avail = availableToRead();
         const size_t toSkip = sampleCount < avail ? sampleCount : avail;
         readIdx_.fetch_add(toSkip, std::memory_order_release);
-        const int64_t msAdvance = (static_cast<int64_t>(toSkip / 2) * 1000LL) / 48000LL;
-        headTimestampMs_.fetch_add(msAdvance, std::memory_order_relaxed);
+        advanceHeadTime(toSkip / 2);
         return toSkip;
     }
 
     int64_t headTimestampMs() const noexcept {
-        return headTimestampMs_.load(std::memory_order_acquire);
+        return headTimestampUs_.load(std::memory_order_acquire) / 1000LL;
     }
 
     void setHeadTimestampMs(int64_t tsMs) noexcept {
-        headTimestampMs_.store(tsMs, std::memory_order_release);
+        headTimestampUs_.store(tsMs * 1000LL, std::memory_order_release);
     }
 
 private:
+    // Exact rational microseconds advance: avoids truncation drift on 128/256-frame HAL callbacks
+    void advanceHeadTime(size_t stereoFrames) noexcept {
+        const int64_t numer = static_cast<int64_t>(stereoFrames) * 1000000LL + consumerSubMsMod_;
+        const int64_t usAdvance = numer / 48000LL;
+        consumerSubMsMod_ = numer % 48000LL;
+        headTimestampUs_.fetch_add(usAdvance, std::memory_order_relaxed);
+    }
+
     int16_t buffer_[kCapacitySamples];
     std::atomic<size_t> readIdx_{0};
     std::atomic<size_t> writeIdx_{0};
-    std::atomic<int64_t> headTimestampMs_{0};
+    std::atomic<int64_t> headTimestampUs_{0};
+    int64_t consumerSubMsMod_{0};
 };
 
 } // namespace syncwave
