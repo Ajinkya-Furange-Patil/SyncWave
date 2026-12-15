@@ -75,10 +75,10 @@ class LocalPlayerController(
                 val now = SystemClock.elapsedRealtime()
                 val lateness = now - targetLocalMs
                 if (lateness > 250L) {
-                    mp.seekTo((positionMs + lateness).toInt(), MediaPlayer.SEEK_CLOSEST)
+                    mp.seekTo(positionMs + lateness, MediaPlayer.SEEK_CLOSEST)
                     mp.start()
                 } else {
-                    mp.seekTo(positionMs.toInt(), MediaPlayer.SEEK_CLOSEST)
+                    mp.seekTo(positionMs, MediaPlayer.SEEK_CLOSEST)
                     scheduler.scheduleAtLocalElapsed(targetLocalMs) {
                         if (!mp.isPlaying) mp.start()
                     }
@@ -91,7 +91,7 @@ class LocalPlayerController(
             }
             "SEEK" -> {
                 val wasPlaying = mp.isPlaying
-                mp.seekTo(positionMs.toInt(), MediaPlayer.SEEK_CLOSEST)
+                mp.seekTo(positionMs, MediaPlayer.SEEK_CLOSEST)
                 if (wasPlaying) {
                     scheduler.scheduleAtLocalElapsed(targetLocalMs) {
                         if (!mp.isPlaying) mp.start()
@@ -101,7 +101,7 @@ class LocalPlayerController(
             "STOP" -> {
                 scheduler.scheduleAtLocalElapsed(targetLocalMs) {
                     if (mp.isPlaying) mp.pause()
-                    mp.seekTo(0, MediaPlayer.SEEK_CLOSEST)
+                    mp.seekTo(0L, MediaPlayer.SEEK_CLOSEST)
                 }
             }
         }
