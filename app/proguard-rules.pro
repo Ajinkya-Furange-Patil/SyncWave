@@ -7,7 +7,6 @@
 # Keep Android OS manifest-declared components
 -keep class com.syncwave.app.SyncWaveApplication { *; }
 -keep class com.syncwave.app.service.SyncWaveCoreService { *; }
--keep class com.syncwave.app.service.MediaSessionTrackerService { *; }
 -keep class com.syncwave.app.audio.HeadsetStateReceiver { *; }
 -keep class com.syncwave.app.data.TeamDbHelper { *; }
 

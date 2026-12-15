@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SyncWave</string>
-    <string name="notification_listener_label">SyncWave App Audio Detector</string>
 
     <!-- Screen 01 & 02: Splash & Onboarding -->
     <string name="grant_permissions">Grant Permissions</string>

@@ -72,7 +72,10 @@ class ProfileFragment : Fragment(), RefreshableTab {
         }
 
         binding.rowNotifications.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().packageName)
+            }
+            startActivity(intent)
         }
 
         refreshUi()

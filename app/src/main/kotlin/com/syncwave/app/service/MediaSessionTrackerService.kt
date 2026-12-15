@@ -1,59 +1,53 @@
 package com.syncwave.app.service
 
-import android.content.ComponentName
 import android.content.Context
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
-import android.provider.Settings
-import android.service.notification.NotificationListenerService
+import android.media.AudioAttributes
+import android.media.AudioManager
 
-class MediaSessionTrackerService : NotificationListenerService() {
+/**
+ * Resolves a human-readable live audio source label using standard [AudioManager]
+ * playback configurations without requiring NotificationListenerService or other
+ * Play Protect restricted permissions.
+ */
+object MediaSessionTrackerService {
 
-    companion object {
-        @Volatile
-        var currentActiveAppLabel: String = "System Audio (Live)"
-            private set
+    @Volatile
+    var currentActiveAppLabel: String = "System Audio (Live)"
+        private set
 
-        @Volatile
-        var currentTrackTitle: String = ""
-            private set
+    fun refreshActiveMediaLabel(context: Context): String {
+        val label = runCatching {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                ?: return@runCatching "System Audio (Live)"
+            val configs = audioManager.activePlaybackConfigurations
+            val primary = configs.firstOrNull {
+                val u = it.audioAttributes.usage
+                u == AudioAttributes.USAGE_MEDIA ||
+                    u == AudioAttributes.USAGE_GAME ||
+                    u == AudioAttributes.USAGE_UNKNOWN
+            } ?: configs.firstOrNull()
 
-        fun isListenerEnabled(context: Context): Boolean {
-            val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-                ?: return false
-            val cn = ComponentName(context, MediaSessionTrackerService::class.java).flattenToString()
-            return flat.contains(cn)
-        }
-
-        fun refreshActiveMediaLabel(context: Context): String {
-            if (!isListenerEnabled(context)) return "System Audio (Live)"
-            return try {
-                val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-                val cn = ComponentName(context, MediaSessionTrackerService::class.java)
-                val controllers: List<MediaController> = msm.getActiveSessions(cn)
-                val playing = controllers.firstOrNull {
-                    it.playbackState?.state == PlaybackState.STATE_PLAYING
-                } ?: controllers.firstOrNull()
-
-                if (playing != null) {
-                    val pm = context.packageManager
-                    val appLabel = runCatching {
-                        val ai = pm.getApplicationInfo(playing.packageName, 0)
-                        pm.getApplicationLabel(ai).toString()
-                    }.getOrDefault(playing.packageName)
-
-                    val title = playing.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-                    currentActiveAppLabel = appLabel
-                    currentTrackTitle = title
-                    if (title.isNotBlank()) "Live: $appLabel • $title" else "Live: $appLabel"
-                } else {
-                    "System Audio (Live)"
-                }
-            } catch (_: SecurityException) {
+            if (primary != null) {
+                resolveLabelForAttributes(
+                    usage = primary.audioAttributes.usage,
+                    contentType = primary.audioAttributes.contentType
+                )
+            } else {
                 "System Audio (Live)"
             }
+        }.getOrDefault("System Audio (Live)")
+
+        currentActiveAppLabel = label
+        return label
+    }
+
+    internal fun resolveLabelForAttributes(usage: Int, contentType: Int): String {
+        if (usage == AudioAttributes.USAGE_GAME) return "Live: Game Audio"
+        return when (contentType) {
+            AudioAttributes.CONTENT_TYPE_MUSIC -> "Live: Music Stream"
+            AudioAttributes.CONTENT_TYPE_MOVIE -> "Live: Video / Movie Audio"
+            AudioAttributes.CONTENT_TYPE_SPEECH -> "Live: Speech / Podcast"
+            else -> "System Audio (Live)"
         }
     }
 }

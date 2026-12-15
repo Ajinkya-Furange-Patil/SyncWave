@@ -1,5 +1,7 @@
 package com.syncwave.app
 
+import android.media.AudioAttributes
+import com.syncwave.app.service.MediaSessionTrackerService
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
 import com.syncwave.app.util.PermissionHelper
@@ -32,5 +34,44 @@ class PermissionAndTokenTest {
         assertFalse(Constants.TEAM_CODE_REGEX.matches("ABCD"))
         assertEquals(HashUtils.handshakeToken("4092"), HashUtils.handshakeToken("4092"))
         assertEquals(64, HashUtils.handshakeToken("4092").length)
+    }
+
+    @Test
+    fun `Media label resolver maps standard AudioAttributes without NotificationListenerService`() {
+        assertEquals(
+            "Live: Game Audio",
+            MediaSessionTrackerService.resolveLabelForAttributes(
+                AudioAttributes.USAGE_GAME,
+                AudioAttributes.CONTENT_TYPE_UNKNOWN
+            )
+        )
+        assertEquals(
+            "Live: Music Stream",
+            MediaSessionTrackerService.resolveLabelForAttributes(
+                AudioAttributes.USAGE_MEDIA,
+                AudioAttributes.CONTENT_TYPE_MUSIC
+            )
+        )
+        assertEquals(
+            "Live: Video / Movie Audio",
+            MediaSessionTrackerService.resolveLabelForAttributes(
+                AudioAttributes.USAGE_MEDIA,
+                AudioAttributes.CONTENT_TYPE_MOVIE
+            )
+        )
+        assertEquals(
+            "Live: Speech / Podcast",
+            MediaSessionTrackerService.resolveLabelForAttributes(
+                AudioAttributes.USAGE_MEDIA,
+                AudioAttributes.CONTENT_TYPE_SPEECH
+            )
+        )
+        assertEquals(
+            "System Audio (Live)",
+            MediaSessionTrackerService.resolveLabelForAttributes(
+                AudioAttributes.USAGE_MEDIA,
+                AudioAttributes.CONTENT_TYPE_UNKNOWN
+            )
+        )
     }
 }
