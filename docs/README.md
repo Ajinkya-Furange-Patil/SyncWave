@@ -1,0 +1,67 @@
+# SyncWave Documentation Hub
+
+**Project:** SyncWave — Offline Mesh Multi-Device Synchronized Audio System  
+**Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
+**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-005`)  
+**Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
+**Document Version:** `2.3.0`  
+**Last Updated:** `2026-12-15`  
+
+---
+
+## 1. Document Suite Overview
+
+This folder contains the product, technical, and traceability specifications for **SyncWave**. Version `2.1.0` defines a **Fixed-Anchor P2P Star architecture with Dynamic `DJ_TOKEN` Broadcaster Handoff** on top of the minimal-footprint Android native stack (`Kotlin + C++17 NDK`):
+
+1. **Fixed Network Anchor (`192.168.49.1`) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable Wi-Fi Direct Group Owner and Master Clock while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the Wi-Fi Direct network. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
+2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations.
+3. **Local File Pre-Buffer Mode (`SRS` Baseline):** Pre-buffers local `.mp3`/`.wav` tracks for exact zero-echo `<= 20 ms` synchronized playback.
+
+| Document | File | Purpose | Primary Audience |
+| :--- | :--- | :--- | :--- |
+| **Baseline SRS** | [SRS.md](./SRS.md) | Original academic IEEE 830 specification (`v1.0` local-file baseline) | Evaluators, Product, Engineering |
+| **Product Requirements Document** | [PRD.md](./PRD.md) | Dual-mode product vision, personas, universal app-audio flows, resource budgets, acceptance criteria, and roadmap | Product Owner, UI/UX, Evaluators, QA |
+| **Technical Requirements Document** | [TRD.md](./TRD.md) | Kotlin + C++17 NDK (`AAudio`/Oboe) architecture, `AudioPlaybackCapture` core tap, Wi-Fi Direct UDP/TCP transport, background survival, DB DDL, and test suite | Android/NDK Developers, Systems Engineers, QA |
+| **Traceability & Verification Matrix** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | End-to-end bidirectional mapping (`SRS / STK ↔ PRD ↔ TRD ↔ Kotlin/C++ Modules ↔ Test Cases`) and ambiguity resolutions | All Teams, Evaluators, Maintainers |
+| **Implementation & Release Plan** | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Phase-by-phase build roadmap (Phases 0–8), QA gates, keystore signing, and GitHub Actions CI/CD `.apk` pipeline | Developers, DevOps, QA, Evaluators |
+| **Visual UI Mockup** | [image.png](./image.png) | Canonical 9-screen Wavey coral/cream pastel UI reference (`TRD-THEME-01`) | UI/UX, Android Developers |
+
+---
+
+## 2. Quality Standard Compliance (IEEE Std 830-1998)
+
+All documents in `docs/` satisfy the eight requirements engineering criteria:
+
+1. **Correct:** Every specification adheres strictly to verified Android platform rules (including `AudioPlaybackCapture` API 29+ rules, Android 14 Foreground Service type ordering, and OS DRM/VoIP exclusions).
+2. **Unambiguous:** Normative statements use RFC 2119 keywords (`MUST`/`SHALL`, `SHOULD`, `MAY`), explicit byte/bit packet layouts, exact mathematical equations, and deterministic state transitions.
+3. **Complete:** Covers both live universal audio capture and local file sync, background OS survival (`WakeLock`, `WifiLock`, battery optimization), edge cases, and quantitative compute/storage ceilings.
+4. **Consistent:** Shared glossary, unified IDs, harmonized latency tiers (Member-to-Member live sync vs Local File Host+Member sync), and aligned sign conventions across all files.
+5. **Verifiable:** Every requirement maps to an objective test (`TC-*`), including APK size, RAM/CPU profiling, live YouTube/Instagram/WhatsApp capture detection, and dual-device skew checks.
+6. **Modifiable:** Clean separation of Kotlin UI/Service shell, C++17 DSP/socket core, and `MeshTransport` interface; governed by `CR-YYYY-NNN` change logs.
+7. **Traceable:** Bidirectional links across `SRS-*`, `STK-*`, `PRD-*`, `TRD-*`, source modules, and `TC-*`.
+
+---
+
+## 3. Canonical ID Naming Convention
+
+Deprecated IDs **MUST NOT** be reused; mark them `[DEPRECATED]` and link to their replacement.
+
+| Prefix | Document | Meaning | Example |
+| :--- | :--- | :--- | :--- |
+| `SRS-*` | [SRS.md](./SRS.md) | Baseline IEEE 830 requirement | `SRS-FR-5.1`, `SRS-NFR-1.1` |
+| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`) | `STK-01`, `STK-02` |
+| `PRD-OBJ-*` / `PRD-FR-*` / `PRD-UX-*` / `PRD-NFR-*` | [PRD.md](./PRD.md) | Product objectives, functional specs, UX, and SLAs | `PRD-FR-09.1`, `PRD-NFR-09` |
+| `TRD-ARCH-*` / `TRD-BG-*` / `TRD-CAP-*` | [TRD.md](./TRD.md) | Architecture, background service, and universal OS capture specs | `TRD-CAP-01`, `TRD-BG-02` |
+| `TRD-MESH-*` / `TRD-DJ-*` / `TRD-SYNC-*` / `TRD-AUDIO-*` / `TRD-PROT-*` | [TRD.md](./TRD.md) | Transport, `DJ_TOKEN` handoff & C++ UDP relay, clock sync, audio DSP, wire formats | `TRD-DJ-01`, `TRD-PROT-07` |
+| `TRD-PERM-*` / `TRD-DB-*` / `TRD-UI-*` / `TRD-THEME-*` / `TRD-SEC-*` / `TRD-NFR-*` | [TRD.md](./TRD.md) | Permissions, SQLite DDL, UI binding, Wavey theme tokens, security, and engineering SLAs | `TRD-THEME-01`, `TRD-NFR-07` |
+| `AMB-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Resolved baseline ambiguity or OS boundary trade-off | `AMB-04`, `AMB-09` |
+| `TC-*` | [TRD.md](./TRD.md) / [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Executable verification test case | `TC-LIVE-01`, `TC-RES-01` |
+
+---
+
+## 4. Modification & Change Management Workflow (Future Development)
+
+1. **Log Change Request (`CR-YYYY-NNN`):** Record rationale and impacted IDs in the Revision History table of each modified document.
+2. **Impact Analysis:** Check [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) to trace every impacted requirement, C++/JNI header, wire packet version, DB migration, and `TC-*` test.
+3. **Top-Down Propagation:** Update `PRD.md` → `TRD.md` → `TRACEABILITY_MATRIX.md` → Kotlin/C++ source & tests.
+4. **Protocol & Schema Rules:** Increment `protocol_version` (JSON) or `FRAME_HEADER_VERSION` (UDP binary) on wire changes; increment `DATABASE_VERSION` in `TeamDbHelper` (`TRD-DB-01`) with `onUpgrade()` migration SQL.

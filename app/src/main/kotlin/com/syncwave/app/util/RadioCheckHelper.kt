@@ -1,0 +1,40 @@
+package com.syncwave.app.util
+
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.location.LocationManager
+import android.net.wifi.WifiManager
+import android.os.Build
+import androidx.core.location.LocationManagerCompat
+
+data class RadioStatus(
+    val wifiEnabled: Boolean,
+    val locationReady: Boolean,
+    val bluetoothEnabled: Boolean
+) {
+    val isWifiDirectReady: Boolean get() = wifiEnabled && locationReady
+}
+
+object RadioCheckHelper {
+
+    fun checkRadios(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): RadioStatus {
+        val wifiMgr = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val wifiOk = wifiMgr?.isWifiEnabled == true
+
+        val locationOk = if (sdkInt <= Build.VERSION_CODES.S_V2) {
+            val locMgr = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            locMgr != null && LocationManagerCompat.isLocationEnabled(locMgr)
+        } else {
+            true
+        }
+
+        val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val btOk = btMgr?.adapter?.isEnabled == true
+
+        return RadioStatus(
+            wifiEnabled = wifiOk,
+            locationReady = locationOk,
+            bluetoothEnabled = btOk
+        )
+    }
+}

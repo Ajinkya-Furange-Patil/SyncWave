@@ -1,0 +1,67 @@
+package com.syncwave.app.util
+
+object Constants {
+    const val PROTOCOL_VERSION = 2
+    const val HANDSHAKE_SALT = "SYNCWAVE_V1_"
+
+    val TEAM_CODE_REGEX = Regex("^[0-9]{4}$")
+    const val TEAM_CODE_MIN = 1000
+    const val TEAM_CODE_MAX = 9999
+
+    const val SERVICE_TYPE_DNS_SD = "_syncwave._udp"
+    const val TXT_TEAM_KEY = "sw_team"
+    const val TXT_VERSION_KEY = "v"
+    const val NEARBY_SERVICE_PREFIX = "com.syncwave.mesh.TEAM_"
+    const val PEER_NAME_PREFIX = "SW_"
+
+    const val TCP_CONTROL_PORT = 45455
+    const val UDP_AUDIO_PORT = 45454
+    const val ANCHOR_GO_IP = "192.168.49.1"
+
+    const val MAX_PEERS = 8
+    const val DISCOVERY_DNS_SD_MS = 6_000L
+    const val DISCOVERY_TIMEOUT_MS = 15_000L
+    const val HANDSHAKE_TIMEOUT_MS = 3_000L
+    const val DJ_REQUEST_TIMEOUT_MS = 10_000L
+
+    // Clock sync & Audio scheduling (TRD-SYNC, TRD-AUDIO)
+    const val SYNC_SAMPLES_PER_BURST = 5
+    const val SYNC_BURST_SPACING_MS = 40L
+    const val SYNC_MAX_VALID_RTT_MS = 500L
+    const val SYNC_DEGRADED_RTT_MS = 80L
+    const val SYNC_RECALIBRATE_LIVE_MS = 30_000L
+    const val SYNC_RECALIBRATE_LOCAL_MS = 60_000L
+
+    const val PLAY_LEAD_TIME_MS = 1_200L
+    const val CONTROL_LEAD_TIME_MS = 150L
+    const val SEEK_LEAD_TIME_MS = 300L
+
+    const val MAX_USER_OFFSET_MS = 10
+    const val MAX_EXTENDED_OFFSET_MS = 200
+    const val DEFAULT_JITTER_MS = 50
+
+    // Live Universal Capture (TRD-CAP)
+    const val SAMPLE_RATE_HZ = 48_000
+    const val FRAME_SAMPLES_PER_CHANNEL = 960 // 20ms @ 48kHz
+    const val SILENCE_THRESHOLD_PCM = 16
+    const val SILENCE_STANDBY_MS = 1_500L
+    const val CAPTURE_BLOCKED_ZERO_MS = 2_000L
+
+    // Local Track Constraints
+    const val MIN_TRACK_BYTES = 1_024L
+    const val ADVISORY_TRACK_BYTES = 25L * 1024L * 1024L
+    const val MAX_TRACK_BYTES = 100L * 1024L * 1024L
+    const val TRACK_CACHE_SUBDIR = "syncwave_tracks"
+    const val MAX_HISTORY_ROWS = 200
+
+    // Foreground Notification
+    const val NOTIF_CHANNEL_ID = "syncwave_playback"
+    const val NOTIF_ID = 4092
+
+    // Preferences
+    const val PREFS_NAME = "syncwave_prefs"
+    const val PREF_USER_NAME = "user_name"
+    const val PREF_ONBOARDED = "onboarded"
+    const val PREF_REQUIRE_DJ_APPROVAL = "require_dj_approval"
+    const val PREF_JITTER_MS = "jitter_ms"
+}

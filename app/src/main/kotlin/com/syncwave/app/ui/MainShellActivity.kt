@@ -1,0 +1,437 @@
+package com.syncwave.app.ui
+
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.media.MediaMetadataRetriever
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.OpenableColumns
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import com.syncwave.app.R
+import com.syncwave.app.SyncWaveApplication
+import com.syncwave.app.audio.WaveformExtractor
+import com.syncwave.app.databinding.ActivityMainShellBinding
+import com.syncwave.app.mesh.DjTokenManager
+import com.syncwave.app.mesh.PendingDjRequest
+import com.syncwave.app.mesh.SyncWaveMeshManager
+import com.syncwave.app.model.PeerDevice
+import com.syncwave.app.model.ShareMode
+import com.syncwave.app.model.TrackMetadata
+import com.syncwave.app.service.SyncWaveCoreService
+import com.syncwave.app.util.Constants
+import com.syncwave.app.util.HashUtils
+import com.syncwave.app.util.RadioCheckHelper
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
+
+class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventListener {
+
+    private lateinit var binding: ActivityMainShellBinding
+    lateinit var app: SyncWaveApplication
+        private set
+
+    var coreService: SyncWaveCoreService? = null
+        private set
+    private var serviceBound = false
+    private val bgExecutor = Executors.newFixedThreadPool(2)
+
+    // Shared reactive UI state observed by active fragments
+    var latestPeers: List<PeerDevice> = emptyList()
+        private set
+    var pendingDjRequest: PendingDjRequest? = null
+        private set
+    var activeDjLabel: String = "Anchor"
+        private set
+    var activeSourceLabel: String = "Ready"
+        private set
+    var activeTrackTitle: String = "Aura_Beats.mp3"
+        private set
+    var currentShareMode: ShareMode = ShareMode.LOCAL_FILE
+        private set
+    var currentBufferPct: Int = 0
+        private set
+
+    private val homeFragment = HomeFragment()
+    private val teamFragment = TeamFragment()
+    private val studioFragment = StudioFragment()
+    private val profileFragment = ProfileFragment()
+    private var activeTabId = R.id.nav_home
+
+    private val serviceConn = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            coreService = (service as SyncWaveCoreService.LocalBinder).getService()
+            serviceBound = true
+            if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isNotEmpty()) {
+                val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+                    .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+                coreService?.startMemberLiveListening(jitter)
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            serviceBound = false
+            coreService = null
+        }
+    }
+
+    private val mediaProjectionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+            val jitter = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+            val streamId = app.meshManager.djTokenManager.activeStreamId
+            val ok = coreService?.startLiveCaptureAsDj(
+                resultCode = res.resultCode,
+                projectionData = res.data!!,
+                streamId = streamId,
+                isAnchor = app.meshManager.isHost,
+                jitterMs = jitter
+            ) == true
+            if (ok) {
+                currentShareMode = ShareMode.LIVE_ANY_APP
+                activeSourceLabel = "Live Any-App Audio"
+                activeTrackTitle = "System Audio (Live)"
+                app.meshManager.broadcastStreamStart(streamId, jitter, activeSourceLabel)
+                switchTab(R.id.nav_studio)
+            } else {
+                Toast.makeText(this, "Failed to start Live Audio Capture", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(this, "Screen/Audio capture consent cancelled", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val audioPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            handlePickedAudioFile(uri)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainShellBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        app = application as SyncWaveApplication
+        app.meshManager.listener = this
+
+        startAndBindCoreService()
+
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            switchTab(item.itemId)
+            true
+        }
+
+        val initialTab = when (intent.getStringExtra("tab")) {
+            "TEAM" -> R.id.nav_team
+            "STUDIO" -> R.id.nav_studio
+            "PROFILE" -> R.id.nav_profile
+            else -> R.id.nav_home
+        }
+        switchTab(initialTab)
+
+        when (intent.getStringExtra("action")) {
+            "HOST_ROOM" -> startHostSession()
+            "LIVE_HOST" -> startLiveAnyAppHost()
+            "PICK_TRACK" -> launchAudioPicker()
+        }
+    }
+
+    fun switchTab(menuItemId: Int) {
+        activeTabId = menuItemId
+        if (binding.bottomNav.selectedItemId != menuItemId) {
+            binding.bottomNav.selectedItemId = menuItemId
+        }
+        val target: Fragment = when (menuItemId) {
+            R.id.nav_team -> teamFragment
+            R.id.nav_studio -> studioFragment
+            R.id.nav_profile -> profileFragment
+            else -> homeFragment
+        }
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, target)
+            .commitAllowingStateLoss()
+    }
+
+    fun startHostSession() {
+        val radios = RadioCheckHelper.checkRadios(this)
+        if (!radios.wifiEnabled) {
+            AlertDialog.Builder(this)
+                .setTitle("Enable Wi-Fi")
+                .setMessage("Wi-Fi must be enabled for offline hosting.")
+                .setPositiveButton("Open Settings") { _, _ -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return
+        }
+        val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+        app.meshManager.djTokenManager.requireHostApproval =
+            prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
+
+        val code = app.meshManager.generateTeamCode()
+        app.meshManager.startHosting(code)
+        switchTab(R.id.nav_team)
+        Toast.makeText(this, "Hosting TEAM-$code", Toast.LENGTH_SHORT).show()
+    }
+
+    fun startLiveAnyAppHost() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Toast.makeText(this, "Universal Live Capture requires Android 10+", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
+            startHostSession()
+        }
+        promptBatteryExemptionIfNeeded()
+        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+    }
+
+    fun launchAudioPicker() {
+        if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
+            startHostSession()
+        }
+        audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*"))
+    }
+
+    fun triggerLocalPlay() {
+        if (app.meshManager.isHost) {
+            val targetTime = SystemClock.elapsedRealtime() + Constants.PLAY_LEAD_TIME_MS
+            val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
+            app.meshManager.broadcastPlaybackCommand("PLAY", targetTime, pos)
+            coreService?.localPlayer?.executeSyncedCommand("PLAY", targetTime, pos, isHost = true)
+        }
+    }
+
+    fun triggerLocalPause() {
+        if (app.meshManager.isHost) {
+            val targetTime = SystemClock.elapsedRealtime() + Constants.CONTROL_LEAD_TIME_MS
+            val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
+            app.meshManager.broadcastPlaybackCommand("PAUSE", targetTime, pos)
+            coreService?.localPlayer?.executeSyncedCommand("PAUSE", targetTime, pos, isHost = true)
+        }
+    }
+
+    fun triggerLocalSeek(posMs: Long) {
+        if (app.meshManager.isHost) {
+            val targetTime = SystemClock.elapsedRealtime() + Constants.SEEK_LEAD_TIME_MS
+            app.meshManager.broadcastPlaybackCommand("SEEK", targetTime, posMs)
+            coreService?.localPlayer?.executeSyncedCommand("SEEK", targetTime, posMs, isHost = true)
+        }
+    }
+
+    fun endCurrentSession() {
+        coreService?.stopAllAndSelf()
+        latestPeers = emptyList()
+        pendingDjRequest = null
+        refreshVisibleFragment()
+        switchTab(R.id.nav_home)
+    }
+
+    private fun handlePickedAudioFile(uri: Uri) {
+        bgExecutor.execute {
+            var displayName = "Track.mp3"
+            var fileSize = 0L
+            contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                if (c.moveToFirst()) {
+                    if (nameIdx >= 0) displayName = c.getString(nameIdx)
+                    if (sizeIdx >= 0) fileSize = c.getLong(sizeIdx)
+                }
+            }
+            if (fileSize < Constants.MIN_TRACK_BYTES || fileSize > Constants.MAX_TRACK_BYTES) {
+                runOnUiThread {
+                    Toast.makeText(this, "Track must be between 1 KB and 100 MB", Toast.LENGTH_LONG).show()
+                }
+                return@execute
+            }
+
+            val mmr = MediaMetadataRetriever()
+            var title = displayName
+            var artist = "Unknown Artist"
+            var durationMs = 0L
+            try {
+                mmr.setDataSource(this, uri)
+                title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: displayName
+                artist = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: "Unknown Artist"
+                durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } catch (_: Exception) {
+            } finally {
+                mmr.release()
+            }
+
+            val sha = contentResolver.openInputStream(uri)?.use { HashUtils.sha256Hex(it) }.orEmpty()
+            val mime = contentResolver.getType(uri) ?: "audio/mpeg"
+            val meta = TrackMetadata(
+                trackUuid = UUID.randomUUID().toString(),
+                fileName = displayName,
+                title = title,
+                artist = artist,
+                mimeType = mime,
+                fileSize = fileSize,
+                durationMs = durationMs,
+                sha256 = sha
+            )
+
+            val peaks = WaveformExtractor.extractPeaks(this, uri)
+            runOnUiThread {
+                currentShareMode = ShareMode.LOCAL_FILE
+                activeTrackTitle = title
+                activeSourceLabel = "Local Track"
+                currentBufferPct = 100
+                coreService?.localPlayer?.prepareFromUri(uri)
+                studioFragment.updateStaticWaveform(peaks)
+                app.meshManager.broadcastLocalTrack(uri, meta)
+                if (fileSize > Constants.ADVISORY_TRACK_BYTES) {
+                    Toast.makeText(this, "Large file (>25 MB): transfer may take longer", Toast.LENGTH_SHORT).show()
+                }
+                refreshVisibleFragment()
+            }
+        }
+    }
+
+    private fun startAndBindCoreService() {
+        val intent = Intent(this, SyncWaveCoreService::class.java)
+        ContextCompat.startForegroundService(this, intent)
+        bindService(intent, serviceConn, Context.BIND_AUTO_CREATE)
+    }
+
+    private fun promptBatteryExemptionIfNeeded() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+            AlertDialog.Builder(this)
+                .setTitle("Background Streaming Reliability")
+                .setMessage("Allow unrestricted background battery so Android does not pause Wi-Fi audio when screen turns off.")
+                .setPositiveButton("Allow") { _, _ ->
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:$packageName")
+                        }
+                    )
+                }
+                .setNegativeButton("Later", null)
+                .show()
+        }
+    }
+
+    private fun refreshVisibleFragment() {
+        (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? RefreshableTab)?.refreshUi()
+    }
+
+    override fun onPeersUpdated(peers: List<PeerDevice>) {
+        latestPeers = peers
+        refreshVisibleFragment()
+    }
+
+    override fun onActiveDjUpdated(djId: String, streamId: Int) {
+        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Anchor" else djId
+        if (app.meshManager.isHost && djId != DjTokenManager.ANCHOR_ID) {
+            coreService?.stopLiveCaptureOnly()
+            val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+                .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+            coreService?.startMemberLiveListening(jitter)
+        }
+        refreshVisibleFragment()
+    }
+
+    override fun onDjApprovalPrompt(request: PendingDjRequest) {
+        pendingDjRequest = request
+        refreshVisibleFragment()
+    }
+
+    override fun onDjDecisionReceived(approved: Boolean, reason: String) {
+        if (approved && !app.meshManager.isHost) {
+            Toast.makeText(this, "DJ Approved! Select Live Capture or Track", Toast.LENGTH_SHORT).show()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+            }
+        } else if (!approved) {
+            Toast.makeText(this, "DJ Request $reason", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onTrackMetadataReceived(meta: TrackMetadata) {
+        currentShareMode = ShareMode.LOCAL_FILE
+        activeTrackTitle = meta.title
+        activeSourceLabel = "Local Track"
+        refreshVisibleFragment()
+    }
+
+    override fun onTrackReadyForPlayback(meta: TrackMetadata, localFile: File) {
+        currentBufferPct = 100
+        coreService?.localPlayer?.prepareFromFile(localFile)
+        val peaks = WaveformExtractor.extractPeaks(this, Uri.fromFile(localFile))
+        studioFragment.updateStaticWaveform(peaks)
+        refreshVisibleFragment()
+    }
+
+    override fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long) {
+        coreService?.localPlayer?.executeSyncedCommand(command, targetTimeAnchorMs, positionMs, isHost = false)
+        switchTab(R.id.nav_studio)
+    }
+
+    override fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String) {
+        currentShareMode = ShareMode.LIVE_ANY_APP
+        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Anchor" else djId
+        activeSourceLabel = sourceApp
+        activeTrackTitle = sourceApp
+        coreService?.startMemberLiveListening(jitterMs)
+        refreshVisibleFragment()
+    }
+
+    override fun onStreamSilence(sourceApp: String) {
+        activeSourceLabel = "Standby ($sourceApp)"
+        refreshVisibleFragment()
+    }
+
+    override fun onSessionEnded(reason: String) {
+        Toast.makeText(this, "Session ended ($reason)", Toast.LENGTH_SHORT).show()
+        latestPeers = emptyList()
+        pendingDjRequest = null
+        refreshVisibleFragment()
+        switchTab(R.id.nav_home)
+    }
+
+    override fun onDiscoveryTimedOut() {
+        Toast.makeText(this, getString(R.string.team_not_found_retry), Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onError(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        if (serviceBound) {
+            unbindService(serviceConn)
+            serviceBound = false
+        }
+        bgExecutor.shutdownNow()
+        super.onDestroy()
+    }
+}
+
+interface RefreshableTab {
+    fun refreshUi()
+}

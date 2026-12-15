@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary Wavey Brand Palette (TRD-THEME-01) -->
+    <color name="sw_coral_primary">#EB5A47</color>
+    <color name="sw_coral_dark">#D94836</color>
+    <color name="sw_cream_bg">#FAF5EC</color>
+    <color name="sw_surface_white">#FFFFFF</color>
+    <color name="sw_text_primary">#1F1F1F</color>
+    <color name="sw_text_secondary">#6B6660</color>
+    <color name="sw_border_subtle">#E6DFD3</color>
+
+    <!-- 7 Pastel Card & Stat Tokens -->
+    <color name="sw_pastel_lavender">#D9D2F5</color>
+    <color name="sw_pastel_sky">#B8D9FA</color>
+    <color name="sw_pastel_mint">#BBE5C8</color>
+    <color name="sw_pastel_pink">#F7C6DB</color>
+    <color name="sw_pastel_amber">#FBE29D</color>
+    <color name="sw_pastel_peach">#F9C9A3</color>
+    <color name="sw_pastel_teal">#B2E4DF</color>
+
+    <!-- Semantic Status -->
+    <color name="sw_status_ready">#2E9E5B</color>
+    <color name="sw_status_warning">#F5A623</color>
+    <color name="sw_nav_inactive">#8C857B</color>
+</resources>

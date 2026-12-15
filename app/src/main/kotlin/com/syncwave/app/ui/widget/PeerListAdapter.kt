@@ -1,0 +1,57 @@
+package com.syncwave.app.ui.widget
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.syncwave.app.R
+import com.syncwave.app.databinding.ItemPeerCardBinding
+import com.syncwave.app.model.AudioOutputType
+import com.syncwave.app.model.PeerDevice
+
+class PeerListAdapter : RecyclerView.Adapter<PeerListAdapter.PeerVH>() {
+
+    private val pastelColors = intArrayOf(
+        R.color.sw_pastel_mint,
+        R.color.sw_pastel_lavender,
+        R.color.sw_pastel_sky,
+        R.color.sw_pastel_pink,
+        R.color.sw_pastel_amber,
+        R.color.sw_pastel_teal
+    )
+
+    private var items: List<PeerDevice> = emptyList()
+
+    fun submitList(peers: List<PeerDevice>) {
+        items = peers
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PeerVH {
+        val binding = ItemPeerCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return PeerVH(binding)
+    }
+
+    override fun onBindViewHolder(holder: PeerVH, position: Int) {
+        val peer = items[position]
+        val colorRes = pastelColors[position % pastelColors.size]
+        holder.binding.peerCardRoot.setCardBackgroundColor(
+            ContextCompat.getColor(holder.itemView.context, colorRes)
+        )
+        holder.binding.tvPeerName.text = peer.deviceName
+        holder.binding.ivDjCrown.visibility = if (peer.isActiveDj) View.VISIBLE else View.GONE
+
+        if (peer.outputType == AudioOutputType.HEADSET) {
+            holder.binding.ivPeerOutput.setImageResource(R.drawable.ic_headset)
+            holder.binding.tvPeerOutput.text = holder.itemView.context.getString(R.string.headset_badge)
+        } else {
+            holder.binding.ivPeerOutput.setImageResource(R.drawable.ic_speaker)
+            holder.binding.tvPeerOutput.text = holder.itemView.context.getString(R.string.speaker_badge)
+        }
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    class PeerVH(val binding: ItemPeerCardBinding) : RecyclerView.ViewHolder(binding.root)
+}

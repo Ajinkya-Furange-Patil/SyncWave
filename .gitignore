@@ -1,0 +1,28 @@
+# Gradle & Android Studio
+.gradle/
+build/
+**/build/
+local.properties
+captures/
+.navigation/
+output/
+*.apk
+*.ap_
+*.aab
+
+# Native / CMake
+.cxx/
+build-host-tests/
+*.o
+*.so
+
+# Signing & Secrets (NEVER commit)
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

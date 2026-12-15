@@ -1,0 +1,292 @@
+package com.syncwave.app.service
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.projection.MediaProjectionManager
+import android.net.wifi.WifiManager
+import android.os.Binder
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import com.syncwave.app.R
+import com.syncwave.app.SyncWaveApplication
+import com.syncwave.app.audio.HeadsetStateReceiver
+import com.syncwave.app.audio.LocalPlayerController
+import com.syncwave.app.audio.NativeAudioBridge
+import com.syncwave.app.cap.AudioSourceMonitor
+import com.syncwave.app.cap.UniversalCaptureEngine
+import com.syncwave.app.mesh.DjTokenManager
+import com.syncwave.app.ui.MainShellActivity
+import com.syncwave.app.util.Constants
+import java.net.InetAddress
+
+class SyncWaveCoreService : Service() {
+
+    companion object {
+        const val ACTION_STOP_SYNC = "com.syncwave.app.ACTION_STOP_SYNC"
+    }
+
+    inner class LocalBinder : Binder() {
+        fun getService(): SyncWaveCoreService = this@SyncWaveCoreService
+    }
+
+    private val binder = LocalBinder()
+    private lateinit var app: SyncWaveApplication
+    private lateinit var headsetReceiver: HeadsetStateReceiver
+    private lateinit var sourceMonitor: AudioSourceMonitor
+    lateinit var localPlayer: LocalPlayerController
+        private set
+
+    private var captureEngine: UniversalCaptureEngine? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+
+    private var currentStatusText = "SyncWave Ready"
+
+    override fun onCreate() {
+        super.onCreate()
+        app = application as SyncWaveApplication
+        localPlayer = LocalPlayerController(this, app.meshManager.clockSync)
+
+        headsetReceiver = HeadsetStateReceiver(this) { outType, label ->
+            app.meshManager.sendOutputUpdate(outType, label)
+        }
+        headsetReceiver.register()
+
+        sourceMonitor = AudioSourceMonitor(this, object : AudioSourceMonitor.SourceListener {
+            override fun onActiveMediaDetected(active: Boolean) {
+                if (active) {
+                    val label = MediaSessionTrackerService.refreshActiveMediaLabel(this@SyncWaveCoreService)
+                    sourceMonitor.currentSourceLabel = label
+                    updateNotification("Syncing: $label")
+                }
+            }
+
+            override fun onSilenceStandbyEntered() {
+                updateNotification("Standby (waiting for audio)")
+            }
+
+            override fun onCaptureBlockedByOsPolicy() {
+                updateNotification(getString(R.string.capture_blocked_os))
+            }
+        })
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine = UniversalCaptureEngine(sourceMonitor, app.meshManager.clockSync)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_SYNC) {
+            stopAllAndSelf()
+            return START_NOT_STICKY
+        }
+        promoteForeground(withMediaProjection = false, statusText = currentStatusText)
+        acquireBackgroundLocks()
+        return START_STICKY
+    }
+
+    fun startMemberLiveListening(jitterMs: Int = Constants.DEFAULT_JITTER_MS) {
+        promoteForeground(withMediaProjection = false, statusText = "Listening Live • TEAM-${app.meshManager.currentTeamCode}")
+        acquireBackgroundLocks()
+        requestPlaybackAudioFocus()
+        NativeAudioBridge.nativeSetSyncParams(app.meshManager.clockSync.thetaMs, jitterMs, 0)
+        NativeAudioBridge.nativeStartPlayback()
+    }
+
+    fun startLiveCaptureAsDj(
+        resultCode: Int,
+        projectionData: Intent,
+        streamId: Int,
+        isAnchor: Boolean,
+        jitterMs: Int
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+
+        // Android 14+ mandatory ordering: promote FGS with MEDIA_PROJECTION BEFORE getMediaProjection()
+        promoteForeground(
+            withMediaProjection = true,
+            statusText = "Live Broadcasting • TEAM-${app.meshManager.currentTeamCode}"
+        )
+        acquireBackgroundLocks()
+
+        // Host Live Capture MUST NOT steal AudioFocus (TRD-BG-03); stop local Oboe playback while broadcasting
+        abandonPlaybackAudioFocus()
+        NativeAudioBridge.nativeStopPlayback()
+
+        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val projection = mpm.getMediaProjection(resultCode, projectionData) ?: return false
+
+        sourceMonitor.start()
+        val anchorInt = NativeAudioBridge.inetToNetworkInt(InetAddress.getByName(Constants.ANCHOR_GO_IP))
+
+        return captureEngine?.startCapture(
+            projection = projection,
+            streamId = streamId,
+            isAnchor = isAnchor,
+            relayAnchorIpv4NetOrder = anchorInt,
+            onStreamResumed = {
+                val srcLabel = MediaSessionTrackerService.refreshActiveMediaLabel(this)
+                app.meshManager.broadcastStreamStart(streamId, jitterMs, srcLabel)
+                updateNotification("Syncing: $srcLabel")
+            },
+            onStreamSilenced = {
+                updateNotification("Standby • Silence detected")
+            }
+        ) == true
+    }
+
+    fun stopLiveCaptureOnly() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.stopCapture()
+        }
+        sourceMonitor.stop()
+        promoteForeground(withMediaProjection = false, statusText = "Listening • TEAM-${app.meshManager.currentTeamCode}")
+    }
+
+    fun stopAllAndSelf() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.stopCapture()
+        }
+        sourceMonitor.stop()
+        localPlayer.releasePlayer()
+        abandonPlaybackAudioFocus()
+        releaseBackgroundLocks()
+        app.meshManager.stopSession(broadcastEnd = true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun promoteForeground(withMediaProjection: Boolean, statusText: String) {
+        currentStatusText = statusText
+        val notif = buildNotification(statusText)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val fgsType = if (withMediaProjection) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            }
+            startForeground(Constants.NOTIF_ID, notif, fgsType)
+        } else {
+            startForeground(Constants.NOTIF_ID, notif)
+        }
+    }
+
+    private fun updateNotification(statusText: String) {
+        currentStatusText = statusText
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        nm?.notify(Constants.NOTIF_ID, buildNotification(statusText))
+    }
+
+    private fun buildNotification(statusText: String): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            1,
+            Intent(this, MainShellActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, SyncWaveCoreService::class.java).apply { action = ACTION_STOP_SYNC },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Builder(this, Constants.NOTIF_CHANNEL_ID)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(statusText)
+            .setSmallIcon(R.drawable.ic_nav_studio)
+            .setOngoing(true)
+            .setContentIntent(openIntent)
+            .addAction(0, "Stop Sync", stopIntent)
+            .build()
+    }
+
+    private fun acquireBackgroundLocks() {
+        if (wakeLock?.isHeld != true) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SyncWave::CoreWakeLock").apply {
+                setReferenceCounted(false)
+                acquire(2 * 60 * 60 * 1000L) // 2h safety cap
+            }
+        }
+        if (wifiLock?.isHeld != true) {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm.createWifiLock(mode, "SyncWave::WifiLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+    }
+
+    private fun releaseBackgroundLocks() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        } catch (_: Exception) {
+        }
+        wakeLock = null
+        try {
+            if (wifiLock?.isHeld == true) wifiLock?.release()
+        } catch (_: Exception) {
+        }
+        wifiLock = null
+    }
+
+    private fun requestPlaybackAudioFocus() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener { change ->
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                        NativeAudioBridge.nativeSetGain(0.2f)
+                        localPlayer.setVolume(0.2f)
+                    }
+                    AudioManager.AUDIOFOCUS_GAIN -> {
+                        NativeAudioBridge.nativeSetGain(1.0f)
+                        localPlayer.setVolume(1.0f)
+                    }
+                }
+            }
+            .build()
+        audioFocusRequest = req
+        am.requestAudioFocus(req)
+    }
+
+    private fun abandonPlaybackAudioFocus() {
+        val req = audioFocusRequest ?: return
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.abandonAudioFocusRequest(req)
+        audioFocusRequest = null
+    }
+
+    override fun onDestroy() {
+        headsetReceiver.unregister()
+        sourceMonitor.stop()
+        localPlayer.destroy()
+        releaseBackgroundLocks()
+        super.onDestroy()
+    }
+}

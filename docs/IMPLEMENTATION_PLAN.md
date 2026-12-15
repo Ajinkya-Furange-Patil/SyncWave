@@ -1,0 +1,322 @@
+# PHASE-BY-PHASE IMPLEMENTATION & RELEASE PLAN
+
+## SyncWave — Offline Mesh Multi-Device Synchronized Audio System
+
+| Metadata Field | Value |
+| :--- | :--- |
+| **Document ID** | `SW-PLAN-001` |
+| **Version** | `1.2.0` |
+| **Effective Date** | `2026-12-15` |
+| **Target Specification** | [PRD.md](./PRD.md) (`v2.3.0`), [TRD.md](./TRD.md) (`v2.3.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.3.0`), [image.png](./image.png) |
+| **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Wi-Fi Direct UDP/TCP |
+| **Delivery Target** | Signed, R8-Minified Production `.apk` (`<= 5.0 MB` `arm64-v8a`) built & released via **GitHub Actions CI/CD** |
+
+---
+
+## 1. Execution Strategy & GitHub Branching Model
+
+All development proceeds incrementally through **9 gated phases (`Phase 0` → `Phase 8`)**, ensuring every layer is unit-tested and physically verified before adding higher-level complexity.
+
+### 1.1 GitHub Repository & Branch Workflow
+- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.3.0`) trigger automated signed `.apk` publishing.
+- **`develop`:** Integration branch for completed phases.
+- **`feat/phase-<N>-<slug>`:** Short-lived phase/feature branches (e.g., `feat/phase-2-cpp-audio-core`, `feat/phase-6-dj-token`).
+- **Rule of Done per Phase:** Code compiles without warnings, all phase `TC-*` tests pass, R8/footprint check shows no regression, and PR links back to `PRD-*` / `TRD-*` IDs.
+
+```mermaid
+flowchart LR
+    P0[Phase 0: Bootstrap & GitHub] --> P1[Phase 1: Foundation & SQLite]
+    P1 --> P2[Phase 2: C++17 NDK Audio Core]
+    P2 --> P3[Phase 3: Wi-Fi Direct & Clock Sync]
+    P3 --> P4[Phase 4: FGS & Local File Sync]
+    P4 --> P5[Phase 5: Universal Live Capture]
+    P5 --> P6[Phase 6: DJ_TOKEN & Zero-Decode Relay]
+    P6 --> P7[Phase 7: Profiling & Full 39-Test QA]
+    P7 --> P8[Phase 8: Keystore & GitHub Actions APK Release]
+```
+
+---
+
+## 2. Phase-by-Phase Engineering Roadmap
+
+### Phase 0 — Project Bootstrap, Toolchain & GitHub Setup
+**Goal:** Establish the minimal-footprint Gradle + NDK CMake skeleton and GitHub repository hygiene before writing feature code.
+
+- **Key Tasks:**
+  1. Initialize Git repository (`git init`), create `.gitignore` (excluding `local.properties`, `.gradle/`, `build/`, `*.jks`, `*.keystore`, `keystore.properties`), and push initial `docs/` baseline to GitHub (`main` + `develop`).
+  2. Create Android project (`com.syncwave.app`) with `compileSdk = 34`, `minSdk = 26`, `targetSdk = 34`, `JavaVersion.VERSION_17`, `viewBinding = true` (explicitly **omitting** Compose, Hilt, Room, and Flutter/RN runtimes).
+  3. Configure `ndkVersion` (`26.x`), `CMakeLists.txt`, `Oboe 1.9.0` (`prefab = true`), `ANDROID_STL = c++_static`, `-Os` size optimization, ABI splits (`arm64-v8a`, `armeabi-v7a`), and R8 full-mode shrinking (`isMinifyEnabled = true`, `isShrinkResources = true` for `release`).
+  4. Author `AndroidManifest.xml` declaring API-versioned permissions (`TRD-PERM-01`), omitting `android.permission.INTERNET` (`TRD-SEC-03`), and declaring `SyncWaveCoreService` (`android:foregroundServiceType="mediaProjection|mediaPlayback"`, `android:exported="false"`).
+  5. Configure GitHub branch protection on `main` (require PR + passing CI check).
+- **Traces To:** `TRD §1.1`, `TRD §2`, `TRD-PERM-01`, `TRD-SEC-03`
+- **Exit Gate:** `./gradlew assembleDebug` compiles Kotlin + dummy JNI `native_bridge.cpp` cleanly; initial commit pushed to GitHub.
+
+---
+
+### Phase 1 — Foundation Layer: Wavey Theme, Permissions, Radio Gate, UI Shell & SQLite
+**Goal:** Build the Wavey visual theme system (`TRD-THEME-01`), onboarding/setup screens, hardware pre-flight checks, and SQLite session history persistence.
+
+- **Key Tasks:**
+  1. Author `res/values/colors.xml`, `dimens.xml`, `themes.xml`, and clean `strings.xml` implementing the exact Wavey palette (`#EB5A47` coral, `#FAF5EC` cream, `#D9D2F5`/`#B8D9FA`/`#BBE5C8`/`#F7C6DB`/`#FBE29D`/`#F9C9A3`/`#B2E4DF` pastel cards, `20dp`/`28dp` pill radii, Edge-to-Edge insets), plus `<vector>` drawables (`ic_wavey_mascot.xml`, `bg_wavey_onboarding.xml`, `ic_card_eyes.xml`, `ic_dj_crown.xml`, `<= 15 KB` total).
+  2. Implement `util/Constants.kt`, `util/HashUtils.kt` (SHA-256), `util/PermissionHelper.kt` (`TRD-PERM-01..02`), and `util/RadioCheckHelper.kt` (`TRD-PERM-03`).
+  3. Implement `data/TeamDbHelper.kt` (`DATABASE_VERSION = 1`, `PRAGMA foreign_keys = ON`, `GLOB '[0-9][0-9][0-9][0-9]'`, `ON DELETE CASCADE`, `onUpgrade()`), `data/SessionDao.kt` (live `peer_count` updates + `200`-row auto-prune), and `data/TrackCacheManager.kt` (`getCacheDir()/syncwave_tracks/`).
+  4. Build `ui/SplashActivity.kt` (`01`/`02`), `ui/SetupActivity.kt` (`04` 2×3 `"Pick your setup"` grid), and `ui/MainShellActivity.kt` + `HomeFragment.kt` (`05` `"Hello <Name>"`, `"100% Sync Ready"`, 2×2 eye pastel cards, peeking `"Share Any App Live"`, `SessionHistoryAdapter` sheet, and persistent 4-tab `BottomNavigationView` `Home | Team | Studio | Profile` per `TRD-ARCH-05`).
+- **Traces To:** `PRD-FR-01.*`, `PRD-FR-08.*`, `PRD-UX-01..02`, `PRD-UX-06`, `PRD-UX-09`, `TRD-ARCH-05`, `TRD-THEME-01`, `TRD-DB-01..03`, `TRD-SEC-02`
+- **Exit Gate:** Pass `TC-DB-01`, `TC-DB-02`, `TC-SEC-03`, `TC-FUNC-01`, `TC-FUNC-02`, `TC-UI-04`.
+
+---
+
+### Phase 2 — C++17 NDK Real-Time Audio DSP & UDP Socket Core
+**Goal:** Implement the zero-GC native audio engine (`libsyncwave_core.so`) for lowest CPU, RAM, and packet overhead.
+
+- **Key Tasks:**
+  1. Implement `cpp/LockFreeRingBuffer.hpp` (`256 KB` SPSC lock-free circular RAM buffer, zero heap allocation after init).
+  2. Implement `cpp/ImaAdpcmCodec.hpp/.cpp` encoding/decoding stereo `48 kHz` `960`-frame (`20 ms`) blocks into self-contained `992 B` UDP datagrams (`32 B` header with `predL/R`, `idxL/R`, `capture_ts_host_ms`, `rms_meta` + `960 B` interleaved nibbles, `TRD-PROT-06`, `TRD-AUDIO-10`).
+  3. Implement `cpp/JitterClockResampler.cpp` (`|err| <= 3 ms` pass-through, `3–20 ms` 0.5% micro-resampling, `> 25 ms` fast align + fade PLC, `TRD-SYNC-05`).
+  4. Implement `cpp/OboePlaybackEngine.cpp` (`AAudio` low-latency `API 27+` with OpenSL ES `API 26` fallback, `setSampleRate(48000)` + `SampleRateConversionQuality::Medium` for `44.1 kHz` HALs).
+  5. Implement `cpp/UdpStreamSocket.cpp` (POSIX UDP `45454`: binary `PING`/`PONG`, TX/RX audio frames, and Anchor zero-decode relay stub).
+  6. Implement `cpp/native_bridge.cpp` + `audio/NativeAudioBridge.kt` using direct `ByteBuffer` zero-copy JNI calls.
+- **Traces To:** `PRD-OBJ-06`, `PRD-FR-09.4`, `TRD-ARCH-02`, `TRD-SYNC-05`, `TRD-AUDIO-10`, `TRD-PROT-06`
+- **Exit Gate:** Native GoogleTest / JNI unit suite passes `TC-ADPCM-01` (`SNR > 36 dB`, `0` audio-thread allocations, `5%` packet-drop recovery).
+
+---
+
+### Phase 3 — Offline Mesh Transport & P2P Clock Synchronization
+**Goal:** Establish offline Wi-Fi Direct discovery, room security, TCP control framing, and 5-sample clock sync.
+
+- **Key Tasks:**
+  1. Define `mesh/MeshTransport.kt` (`TRD-ARCH-03`) and implement `mesh/WifiDirectSocketTransport.kt` (`WifiP2pManager.createGroup()` at `192.168.49.1`, 3-stage discovery: DNS-SD `_syncwave._udp` 6s -> `discoverPeers()` `SW_XXXX_` fallback -> `Nearby`, `ContextCompat.RECEIVER_EXPORTED` per `TRD-PERM-04`, TCP port `45455`, `15 s` discovery & `3 s` handshake timeouts, `MAX_PEERS = 8`).
+  2. Implement `mesh/NearbyConnectionsTransport.kt` as secondary fallback behind `MeshTransport` (`SRS-2.6`).
+  3. Implement `model/ControlPacket.kt` + `mesh/SyncWaveMeshManager.kt` (`HANDSHAKE` SHA-256 token verification, `ERROR_REJECT`, `OUTPUT_UPDATE`, `SESSION_ENDED`).
+  4. Implement `sync/ClockSyncProtocol.kt` (5-sample `PING`/`PONG` burst, min-RTT filter, $\theta = T_{\text{peer}} - T_{\text{host}}$, $T_{\text{virtual}} = \text{elapsedRealtime}() - \theta$, `30 s`/`60 s` periodic recalibration).
+- **Traces To:** `PRD-FR-02.*`, `PRD-FR-03.*`, `PRD-FR-05.*`, `TRD-MESH-01..06`, `TRD-SYNC-01..04`, `TRD-PROT-01..02`, `TRD-SEC-01`
+- **Exit Gate:** Pass `TC-SYNC-01`, `TC-SYNC-03`, `TC-PROT-01`, `TC-NET-01` (offline Airplane-mode Wi-Fi connect `<= 8 s`), `TC-SEC-01`.
+
+---
+
+### Phase 4 — Background Foreground Service & Local Audio File Sync (`Mode B`)
+**Goal:** Complete background-resilient local `.mp3`/`.wav` file sharing, `MediaPlayer` scheduling, headset sensing, and UI studio.
+
+- **Key Tasks:**
+  1. Implement `service/SyncWaveCoreService.kt` (persistent notification, `PARTIAL_WAKE_LOCK`, `WIFI_MODE_FULL_LOW_LATENCY`, `AudioFocusRequest` for playback).
+  2. Implement `audio/HeadsetStateReceiver.kt` (`ACTION_HEADSET_PLUG`, Bluetooth A2DP/HFP broadcasts registered via `RECEIVER_EXPORTED` per `TRD-PERM-04`, `AudioDeviceCallback` -> `OUTPUT_UPDATE` `< 500 ms`).
+  3. Implement `audio/LocalPlayerController.kt`, `audio/PlaybackScheduler.kt` (`PLAY_LEAD_TIME_MS = 1200L`, `SEEK_CLOSEST`, `Handler` + sub-3ms spin trigger), and `audio/WaveformExtractor.kt` (`float[128]` peaks, zero `RECORD_AUDIO`).
+  4. Build the remaining Wavey XML screens inside `MainShellActivity` + `MemberJoinActivity`: `ui/MemberJoinActivity.kt` (`03` Wavey + `"Connect Mesh"`), `ui/TeamFragment.kt` (`06` 2×3 pastel eye `PeerListAdapter` + `07` `AudioBufferFragment` `"Connected Peers"` list), `ui/StudioFragment.kt` (`08` coral delay header, `WaveformView`, `[-10, +10 ms]` slider + `±200ms BT` chip), and `ui/ProfileFragment.kt` (`09` avatar, stat pills, badges, `Mesh settings` / `Device settings` / `Notifications`).
+- **Traces To:** `PRD-FR-04.*`, `PRD-FR-06.*`, `PRD-FR-07.*`, `PRD-UX-03..08`, `TRD-ARCH-05`, `TRD-PERM-04`, `TRD-AUDIO-01..09`, `TRD-BG-01..03`
+- **Exit Gate:** Pass `TC-FUNC-03..06`, `TC-NET-02..03`, `TC-SYNC-02` (`<= 25 ms` skew), `TC-AUDIO-01..03`, `TC-SEC-02`, `TC-UI-01..03`, `TC-ARCH-01`, `TC-DB-03`.
+
+---
+
+### Phase 5 — Universal Live System Audio Capture & Auto-Detection (`Mode A`)
+**Goal:** Add the universal OS capture core (`API 29+`) supporting YouTube, Instagram, WhatsApp media/voice notes, and any active media player while running in the background.
+
+- **Key Tasks:**
+  1. Implement `cap/UniversalCaptureEngine.kt` (`MediaProjection` + `AudioPlaybackCaptureConfiguration` for `USAGE_MEDIA`, `USAGE_GAME`, `USAGE_UNKNOWN`, `excludeUid(Process.myUid())`, enforcing Android 14 `startForeground(MEDIA_PROJECTION)` order prior to `getMediaProjection()`).
+  2. Implement `cap/AudioSourceMonitor.kt` (`AudioPlaybackCallback` universal detector, `1,500 ms` silence standby `STREAM_SILENCE`, `2,000 ms` all-zero PCM detector `ERR_CAPTURE_BLOCKED_OS` for DRM/VoIP calls) + optional `service/MediaSessionTrackerService.kt` (`NotificationListenerService` resolving `"YouTube"` / `"Instagram"` / `"WhatsApp"` titles).
+  3. Integrate non-focus-stealing Host capture in `SyncWaveCoreService.kt`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` onboarding prompt (`TRD-BG-04`), and live `rms_meta` waveform rendering in `WaveformView`.
+- **Traces To:** `PRD-FR-09.*`, `PRD-FR-10.*`, `TRD-CAP-01..04`, `TRD-BG-01..04`
+- **Exit Gate:** Pass `TC-LIVE-01` (YouTube → Instagram → WhatsApp sequential detection), `TC-LIVE-02` (`<= 25 ms` Member-to-Member skew), `TC-LIVE-03`, `TC-LIVE-04`.
+
+---
+
+### Phase 6 — Fixed-Anchor `DJ_TOKEN` Broadcaster Handoff & C++ Zero-Decode Relay
+**Goal:** Enable any Member to take over audio playback/broadcast in `<= 150 ms` under Host Tap-to-Approve default policy without dropping Wi-Fi Direct or resetting clocks.
+
+- **Key Tasks:**
+  1. Implement `mesh/DjTokenManager.kt` (`REQUIRE_APPROVAL = true` default, `10 s` expiry timer, `"Open DJ"` Host toggle, `"Reclaim DJ"` override, automatic token reclaim on DJ dropout, Anchor-exit `SESSION_ENDED` stop, and `PARKED-01` interface placeholder).
+  2. Wire `TRD-PROT-07` JSON messages (`DJ_REQUEST`, `DJ_DECISION`, `DJ_CHANGED`, `DJ_REVOKE`) and Anchor clock timestamp translation ($T_{\text{capture\_anchor}} = \text{elapsedRealtime}_{\text{DJ}}() - \theta_{\text{DJ}}$).
+  3. Enable `UdpStreamSocket.cpp` Anchor zero-decode UDP relay mode (validating both `src_ip == activeDjIp` and `stream_id == activeStreamId` -> raw `sendto` forward to all listeners + copy to Anchor `LockFreeRingBuffer`).
+  4. Handle dynamic Member `SyncWaveCoreService` FGS promotion (`mediaPlayback` -> `mediaProjection|mediaPlayback`) upon acquiring `DJ_TOKEN` (requesting fresh Android 14 single-use `MediaProjection` consent and calling `mediaProjection.stop()` on `DJ_REVOKE` per `TRD-DJ-04`), plus UI banners/buttons in `TeamFragment` & `StudioFragment`.
+- **Traces To:** `PRD-FR-11.*`, `TRD-DJ-01..05`, `TRD-PROT-07`, `AMB-12`, `PARKED-01`
+- **Exit Gate:** Pass `TC-DJ-01`, `TC-DJ-02`, `TC-DJ-03`, `TC-DJ-04`.
+
+---
+
+### Phase 7 — Profiling, Footprint Hardening & Full QA Regression
+**Goal:** Verify compute, RAM, APK size, battery/screen-off endurance, and run all `39` test cases (`TC-*`) end-to-end.
+
+- **Key Tasks:**
+  1. Tune `app/proguard-rules.pro` with explicit `-keep` rules for JNI `NativeAudioBridge`, `SyncWaveCoreService`, `HeadsetStateReceiver`, `TeamDbHelper`, and `ControlPacket` fields; strip verbose debug logs (`assumenosideeffects` on `android.util.Log.d/v`) in release.
+  2. Run Android Studio APK Analyzer on `assembleRelease`: verify `arm64-v8a` APK `<= 5.0 MB`, `res/drawable/ic_wavey_*.xml` `<= 15 KB` (`TC-UI-04`), and merged `AndroidManifest.xml` contains zero `INTERNET` permission (`TRD-SEC-03`).
+  3. Profile `SyncWaveCoreService` under live 48 kHz streaming via Android Studio Profiler & `adb shell dumpsys meminfo com.syncwave.app`: verify PSS/RSS `<= 40 MB`, CPU `<= 6%`, `0 B` live disk writes (`TC-RES-01`, `TC-RES-02`).
+  4. Execute `60-minute` screen-off endurance soak (`TC-BG-01`) across >= 2 OEM Android devices (e.g., Pixel/AOSP + MIUI/OneUI) and `44.1 kHz` HAL check (`TC-AUDIO-03`).
+  5. Complete full 39-case regression sign-off against [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md).
+- **Traces To:** `PRD-NFR-01..10`, `TRD-NFR-01..08`, all `TC-*`
+- **Exit Gate:** `39/39` `TC-*` tests PASS; all quantitative SLAs verified.
+
+---
+
+### Phase 8 — Release Keystore Signing, GitHub Actions CI/CD & Final `.apk` Release
+**Goal:** Automate repeatable verification and cryptographically signed final `.apk` generation directly via GitHub Actions.
+
+#### 8.1 Release Keystore Setup (One-Time Local Security Step)
+1. Generate a dedicated release signing keystore **outside** the repository directory:
+   ```bash
+   keytool -genkeypair -v -keystore syncwave-release.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias syncwave-key
+   ```
+2. **NEVER commit `syncwave-release.jks` or `keystore.properties` to Git.** Encode the keystore to Base64 locally:
+   - Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("syncwave-release.jks")) | Set-Clipboard`
+   - Linux/macOS: `base64 -w 0 syncwave-release.jks`
+3. Add four encrypted **Repository Secrets** in GitHub (`Settings -> Secrets and variables -> Actions`):
+   - `SIGNING_KEYSTORE_BASE64`
+   - `KEYSTORE_PASSWORD`
+   - `KEY_ALIAS` (`syncwave-key`)
+   - `KEY_PASSWORD`
+
+#### 8.2 Gradle Release Signing Block (`app/build.gradle.kts`)
+Configure `signingConfigs.create("release")` to read `System.getenv("SIGNING_STORE_FILE")` / `SIGNING_STORE_PASSWORD` / `SIGNING_KEY_ALIAS` / `SIGNING_KEY_PASSWORD` (with local `keystore.properties` fallback), enabling `isV1SigningEnabled = true` and `isV2SigningEnabled = true` (`v2`/`v3` APK Signature Scheme).
+
+#### 8.3 GitHub Actions Workflow (`.github/workflows/android-ci-release.yml`)
+Create `.github/workflows/android-ci-release.yml` with two jobs:
+
+```yaml
+name: SyncWave Android CI & Signed APK Release
+
+on:
+  push:
+    branches: [ main, develop ]
+    tags: [ 'v*.*.*' ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+jobs:
+  ci-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK & CMake
+        run: sdkmanager "ndk;26.3.11579264" "cmake;3.22.1"
+
+      - name: Grant Gradle Wrapper Execute Permission
+        run: chmod +x gradlew
+
+      - name: Run C++ Native Host Unit Tests (TC-ADPCM-01)
+        run: |
+          cmake -S app/src/main/cpp -B build-host-tests -DBUILD_HOST_TESTS=ON
+          cmake --build build-host-tests --parallel
+          ctest --test-dir build-host-tests --output-on-failure
+
+      - name: Run JVM Unit Tests & Lint
+        run: ./gradlew testDebugUnitTest lintDebug
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: syncwave-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+  build-signed-release-apk:
+    needs: ci-verify
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK & CMake
+        run: sdkmanager "ndk;26.3.11579264" "cmake;3.22.1"
+
+      - name: Decode Release Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_B64" | base64 --decode > "${{ runner.temp }}/release.jks"
+
+      - name: Build Signed Release APK (R8 + ABI Splits)
+        env:
+          SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Verify APK Signature & Footprint Budget (<= 5 MB arm64)
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          UNSIGNED=$(find app/build/outputs/apk/release -name "*-unsigned.apk" || true)
+          if [ -n "$UNSIGNED" ]; then
+            echo "ERROR: Unsigned APK found: $UNSIGNED"
+            exit 1
+          fi
+          while IFS= read -r apk; do
+            echo "Verifying $apk"
+            "$APKSIGNER" verify --verbose "$apk"
+          done < <(find app/build/outputs/apk/release -name "*-release.apk")
+          ARM64_APK=$(find app/build/outputs/apk/release -name "*arm64-v8a*-release.apk" | head -n 1)
+          if [ -z "$ARM64_APK" ]; then
+            echo "ERROR: arm64-v8a release APK not found!"
+            exit 1
+          fi
+          SIZE_BYTES=$(stat -c%s "$ARM64_APK")
+          echo "arm64-v8a APK size: $SIZE_BYTES bytes"
+          if [ "$SIZE_BYTES" -gt 5242880 ]; then
+            echo "ERROR: arm64-v8a APK exceeds 5.0 MB budget ($SIZE_BYTES bytes)"
+            exit 1
+          fi
+
+      - name: Generate SHA-256 Checksums
+        run: |
+          cd app/build/outputs/apk/release
+          sha256sum *-release.apk > SHA256SUMS.txt
+
+      - name: Shred Temporary Keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.jks"
+
+      - name: Upload Signed Release APKs as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: syncwave-release-apks
+          path: |
+            app/build/outputs/apk/release/*-release.apk
+            app/build/outputs/apk/release/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/build/outputs/apk/release/*-release.apk
+            app/build/outputs/apk/release/SHA256SUMS.txt
+          generate_release_notes: true
+```
+
+#### 8.4 Final Release & MSBTE Verification Checklist
+1. Tag and push release commit: `git tag -a v2.3.0 -m "SyncWave v2.3.0 Release" && git push origin v2.3.0`.
+2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` both turn green, verify `arm64-v8a` APK size `<= 5.0 MB` (`<= 5,242,880 bytes`), and download the signed `.apk` from **GitHub Releases**.
+3. Sideload onto >= 2 physical Android phones (`adb install syncwave-arm64-v8a-release.apk`) and run final smoke checks:
+   - Offline Wi-Fi Direct join (`TEAM-XXXX`),
+   - Live YouTube/Instagram/WhatsApp playback with screen off (`SyncWaveCoreService`),
+   - Member `DJ_TOKEN` Tap-to-Approve handoff & Anchor exit clean stop,
+   - Local `.mp3`/`.wav` pre-buffer sync + SQLite history inspection.

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp"
+    android:height="144dp"
+    android:viewportWidth="144"
+    android:viewportHeight="144">
+    <!-- Left & Right Soundwave Lines -->
+    <path
+        android:pathData="M10,72 L18,72 L22,56 L28,88 L34,62 L38,72"
+        android:strokeColor="#1F1F1F"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M106,72 L110,62 L116,88 L122,56 L126,72 L134,72"
+        android:strokeColor="#1F1F1F"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Wavey Blob Body -->
+    <path
+        android:fillColor="#FF7A68"
+        android:strokeColor="#1F1F1F"
+        android:strokeWidth="2.5"
+        android:pathData="M72,26 C82,26 84,37 92,41 C100,45 108,38 112,48 C116,58 106,64 106,72 C106,80 116,86 112,96 C108,106 98,100 90,104 C82,108 82,118 72,118 C62,118 62,108 54,104 C46,100 36,106 32,96 C28,86 38,80 38,72 C38,64 28,58 32,48 C36,38 44,45 52,41 C60,37 62,26 72,26 Z" />
+    <!-- Eyes -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#1F1F1F"
+        android:strokeWidth="1.8"
+        android:pathData="M58,68 m-8,0 a8,9 0 1,0 16,0 a8,9 0 1,0 -16,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#1F1F1F"
+        android:strokeWidth="1.8"
+        android:pathData="M86,68 m-8,0 a8,9 0 1,0 16,0 a8,9 0 1,0 -16,0" />
+    <path
+        android:fillColor="#1F1F1F"
+        android:pathData="M59,68 m-4,0 a4,4.5 0 1,0 8,0 a4,4.5 0 1,0 -8,0" />
+    <path
+        android:fillColor="#1F1F1F"
+        android:pathData="M85,68 m-4,0 a4,4.5 0 1,0 8,0 a4,4.5 0 1,0 -8,0" />
+    <!-- Eye Sparkles -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61,66 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M87,66 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+    <!-- Rosy Cheeks & Smile -->
+    <path
+        android:fillColor="#FF9E92"
+        android:pathData="M48,78 m-4,0 a4,2.5 0 1,0 8,0 a4,2.5 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FF9E92"
+        android:pathData="M96,78 m-4,0 a4,2.5 0 1,0 8,0 a4,2.5 0 1,0 -8,0" />
+    <path
+        android:pathData="M64,81 Q72,88 80,81"
+        android:strokeColor="#1F1F1F"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+</vector>

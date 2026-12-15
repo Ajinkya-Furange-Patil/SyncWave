@@ -1,0 +1,138 @@
+# REQUIREMENTS TRACEABILITY MATRIX (RTM) & RESOLUTION LOG
+
+## SyncWave — Offline Mesh Multi-Device Synchronized Audio System
+
+| Metadata Field | Value |
+| :--- | :--- |
+| **Document ID** | `SW-RTM-001` |
+| **Version** | `2.3.0` |
+| **Effective Date** | `2026-12-15` |
+| **Status** | `Approved Baseline` |
+| **Linked Specifications** | [SRS.md](./SRS.md), [PRD.md](./PRD.md), [TRD.md](./TRD.md), [README.md](./README.md) |
+
+---
+
+## Revision & Modification History
+
+| Version | Date | Change ID | Summary of Modification | Author |
+| :--- | :--- | :--- | :--- | :--- |
+| `1.0.0` | `2026-12-15` | `CR-2026-001` | Initial end-to-end bidirectional traceability matrix, SRS ambiguity resolution register (`AMB-01..08`), and future-change impact matrix. | SyncWave Systems QA & Architecture |
+| `2.0.0` | `2026-12-15` | `CR-2026-002` | Added Stakeholder Evolution Requirements (`STK-01..03`), `PRD-FR-09..10` / `TRD-CAP/BG/RES` mappings, `AMB-09..11` Android OS architectural resolutions, and live capture/footprint test cases (`TC-LIVE-*`, `TC-BG-01`, `TC-RES-*`, `TC-ADPCM-01`). | SyncWave Systems QA & Architecture |
+| `2.1.0` | `2026-12-15` | `CR-2026-003` | Added Fixed-Anchor `DJ_TOKEN` Broadcaster Handoff (`STK-04`, `PRD-FR-11.1..11.5`, `TRD-DJ-01..05`, `TRD-PROT-07`), `AMB-12` OEM `ap_isolate` resolution, `TC-DJ-01..04`, and parked `PARKED-01` Anchor Failover backlog entry. | SyncWave Systems QA & Architecture |
+| `2.2.0` | `2026-12-15` | `CR-2026-004` | Locked 9-screen Wavey coral/cream pastel UI design system (`STK-05`, `PRD-UX-01..09`, `TRD-THEME-01`, `TRD-UI-01..08`, `TC-UI-04`) grounded in [image.png](./image.png). | SyncWave Systems QA & Architecture |
+| `2.3.0` | `2026-12-15` | `CR-2026-005` | PM & Systems Audit upgrades: Single-Shell navigation (`TRD-ARCH-05`), Android 14 `RECEIVER_EXPORTED` (`TRD-PERM-04`) & single-use `MediaProjection` (`TRD-DJ-04`), 3-stage Wi-Fi Direct discovery, `Oboe` `44.1/48 kHz` SRC (`TC-AUDIO-03`), and `TC-ARCH-01`. | SyncWave Systems QA & Architecture |
+
+---
+
+## 1. Stakeholder Evolution Requirements (`STK-*`, `CR-2026-002` & `CR-2026-003`)
+
+| STK ID | Stakeholder Mandate | PRD Mapping | TRD Mapping |
+| :--- | :--- | :--- | :--- |
+| `STK-01` | **Lowest Compute, Storage & Background-First Android Approach** (language-agnostic permission granted by supervisor; minimize CPU/RAM/APK size and survive background execution reliably) | `PRD-OBJ-06`, `PRD-FR-01.4`, `PRD-FR-09.3..09.4`, `PRD-FR-10.1..10.3`, `PRD-NFR-09..10` | `TRD §1.1`, `TRD-ARCH-01..04`, `TRD §2`, `TRD-BG-01..04`, `TRD-AUDIO-10`, `TRD-NFR-06..08` |
+| `STK-02` | **Universal Any-App Audio/Video Core Point** (single core OS audio entry point supporting YouTube, Instagram, WhatsApp, and any playing media app without per-app adapters) | `PRD-OBJ-07`, `PRD-FR-09.1..09.2`, `PRD-UX-03`, `PRD-UX-05` | `TRD-CAP-01..02`, `TRD-CAP-04`, `TRD-PROT-06` |
+| `STK-03` | **Automatic Software Detection & Sync** (background service automatically detects active audio playback software, starts/pauses streaming, and keeps synced) | `PRD-OBJ-07`, `PRD-FR-06.2`, `PRD-FR-09.2..09.3` | `TRD-CAP-02..03`, `TRD-SYNC-05`, `TRD-PROT-06` |
+| `STK-04` | **Fixed-Anchor `DJ_TOKEN` Broadcaster Handoff** (full audio source swap with Host Tap-to-Approve default; Anchor exit stops session cleanly; Auto-Anchor Failover parked as `PARKED-01`) | `PRD-FR-11.1..11.5`, `PRD-UX-03`, `PRD-UX-05` | `TRD-DJ-01..05`, `TRD-PROT-07`, `TRD-MESH-06` |
+| `STK-05` | **Wavey 9-Screen Coral & Cream Pastel Android UI** (exact palette `#EB5A47`/`#FAF5EC`/pastel cards, `<vector>` mascot `<= 15 KB`, clean strings) | `PRD-UX-01..09` | `TRD-THEME-01`, `TRD-UI-01..08` |
+
+---
+
+## 2. Ambiguity, Defect & OS Boundary Resolution Register (`AMB-*`)
+
+| ID | Baseline / Platform Source | Ambiguity, Defect, or OS Constraint | Authoritative Resolution Across PRD & TRD |
+| :--- | :--- | :--- | :--- |
+| `AMB-01` | `SRS §2.2, §4.1 (UI-3/4), §5 (FR-2.1), §7.2` | Team ID described inconsistently as `"4-digit/alphanumeric"`, `"TEAM-4092"`, `"4-character"`, and `"4092"` in SQLite. | **Canonical Format:** 4-digit numeric string `^[0-9]{4}$` (`1000–9999`), displayed as `TEAM-XXXX`, stored in SQLite as `"4092"`, advertised via `sw_team=4092` (Wi-Fi P2P) / `com.syncwave.mesh.TEAM_4092` (Nearby). (`PRD §3.2`, `TRD-MESH-01`) |
+| `AMB-02` | `SRS §1.1, §2.5, §5 (FR-6.3), §6.1 (NFR-1.1)` | Latency threshold alternates between `sub-20ms`, `<= 20ms`, and `<= 25ms`. | **Harmonized SLA:** Target operational execution skew `<= 20 ms`; maximum acceptance SLA ceiling `<= 25 ms`. (`PRD-NFR-01`, `TRD-NFR-01`) |
+| `AMB-03` | `SRS §2.5, §4.1 (UI-5), §5 (FR-6.4)` | `UI-5` defines range `(-10ms to +10ms)`, whereas `FR-6.4` says `±10ms increments`. | **Slider Contract:** `[-10 ms, +10 ms]` in `1 ms` steps (`21` discrete steps) plus optional `"Extended Offset (±200 ms)"` toggle for BT A2DP/video delay. (`PRD-FR-06.4`, `TRD-AUDIO-06`) |
+| `AMB-04` | `SRS §3.3 vs §5 (FR-5.2)` | **Critical Sign Conflict:** `§3.3` defines $\theta = T_{\text{peer}} - T_{\text{host}}$ and $T_{\text{peer\_target}} = T_{\text{host\_target}} + \theta$, whereas `FR-5.2` states $T_{\text{virtual}} = \text{elapsedRealtime}() + \theta$ (wrong sign). | **Mathematical Fix:** Host-aligned peer virtual time is **$T_{\text{virtual}} = \text{elapsedRealtime}() - \theta$** (`T_peer_target = T_host_target + theta + userOffsetMs`). Verified in `TC-SYNC-01`. (`TRD-SYNC-01..02`) |
+| `AMB-05` | `SRS §2.4, §5 (FR-1.2)` | Targeting API `34` with `minSdk=26` omits `BLUETOOTH_ADVERTISE` (`31+`), `POST_NOTIFICATIONS` (`33+`), `FOREGROUND_SERVICE_MEDIA_PLAYBACK` / `MEDIA_PROJECTION` (`34+`), and `READ_EXTERNAL_STORAGE` (`<= 32`). | **API-Level Matrix:** Full manifest `maxSdkVersion` and runtime checks in `TRD-PERM-01..02`. (`TC-FUNC-01`) |
+| `AMB-06` | `SRS §3.2 vs §5 (FR-7.1)` | `FR-7.1` cites only `ACTION_HEADSET_PLUG` (wired), omitting Bluetooth A2DP/HFP sink sensing. | **Dual Sensing:** `HeadsetStateReceiver` + `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` handles wired, USB, and Bluetooth headsets. (`TRD-AUDIO-09`, `TC-FUNC-06`) |
+| `AMB-07` | `SRS §4.1 (UI-5), §6.4 (NFR-4.2)` | Android `Visualizer` requires `RECORD_AUDIO` mic permission absent from `FR-1.2`. | **Zero-Mic Visualizer:** Local Mode uses `WaveformExtractor` (`MediaExtractor`); Live Mode uses C++ `rms_meta` from captured frames. (`TRD-AUDIO-08`, `TC-UI-03`) |
+| `AMB-08` | `SRS §5 (FR-8.3), §7.2` | `FR-8.3` deletes logs, yet `§7.2` DDL lacks `ON DELETE CASCADE` and strict 4-digit check. | **Hardened DDL:** Enabled `PRAGMA foreign_keys = ON`, `ON DELETE CASCADE`, and `GLOB '[0-9][0-9][0-9][0-9]'`. (`TRD-DB-01`, `TC-DB-02`) |
+| `AMB-09` | `STK-02`, `STK-03` (Live Capture Physics) | Android cannot delay third-party video/audio playback inside YouTube/Instagram/WhatsApp on the Host device. | **Explicit Sync Scopes:** In Live Mode, **all Members** sync within `<= 25 ms` (`<= 20 ms` target) via `T_capture + L_jitter` (`35/50/80 ms`); Host listens silently/headphone-monitored for single-room speaker sync, or Local File Mode gives `<= 20 ms` Host+Member sync. (`PRD §3.2`, `TRD-SYNC-02`, `TC-LIVE-02`) |
+| `AMB-10` | `STK-02` (Android `AudioPlaybackCapture` Security) | Android OS blocks `AudioPlaybackCapture` for Widevine L1 hardware DRM, `allowAudioPlaybackCapture="false"` apps, and `USAGE_VOICE_COMMUNICATION` live calls. | **Honest OS Boundary + Detector:** Documented explicitly (`PRD §3.1`, `PRD-FR-09.6`); `AudioSourceMonitor` detects `>= 2000 ms` all-zero PCM during active playback and alerts `ERR_CAPTURE_BLOCKED_OS`. (`TRD-CAP-04`, `TC-LIVE-04`) |
+| `AMB-11` | `SRS §2.4 (minSdk=26)` vs `AudioPlaybackCapture` (`API 29+`) | `AudioPlaybackCaptureConfiguration` was introduced in Android 10 (`API 29`). | **Capability Gating:** App `minSdk=26` supports Members & Local Mode on Android 8.0+; Live Capture Host Mode checks `Build.VERSION.SDK_INT >= 29` at runtime. (`PRD-NFR-08`, `TRD §2`) |
+| `AMB-12` | `STK-04` (Android Wi-Fi Direct Client-to-Client Isolation) | Some OEM Wi-Fi P2P drivers enable `ap_isolate=1`, blocking direct Client `B → C` UDP packets when Member B acts as DJ. | **Zero-Decode C++ Anchor Relay:** Active Member DJ sends one `48.4 KiB/s` UDP stream to Anchor `192.168.49.1:45454`; `UdpStreamSocket.cpp` forwards raw `992 B` datagrams to all listeners (`< 0.1 ms`, `0` decode/re-encode) using Anchor clock timestamps. (`TRD-DJ-02..03`, `TC-DJ-02`) |
+
+---
+
+## 3. Baseline SRS Functional Requirements Traceability (`SRS-FR-*`)
+
+| SRS ID | SRS Summary | PRD ID(s) | TRD ID(s) | Kotlin / C++ Module | Test Case(s) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `SRS-FR-1.1` | Detect missing permissions on launch | `PRD-FR-01.1`, `PRD-UX-01` | `TRD-PERM-01`, `TRD-UI-01` | `SplashActivity`, `PermissionHelper` | `TC-FUNC-01`, `TC-UI-01` |
+| `SRS-FR-1.2` | Prompt runtime permissions (API-aware) | `PRD-FR-01.2`, `PRD-UX-01` | `TRD-PERM-01`, `TRD-PERM-02` | `SplashActivity`, `PermissionHelper`, `AndroidManifest.xml` | `TC-FUNC-01` |
+| `SRS-FR-1.3` | Verify Wi-Fi & BT/Location radios active | `PRD-FR-01.3` | `TRD-PERM-03` | `RadioCheckHelper`, `ModeSelectionActivity` | `TC-FUNC-02` |
+| `SRS-FR-2.1` | Host generates 4-digit Team ID | `PRD-FR-02.1`, `PRD-UX-03` | `TRD-MESH-01`, `TRD-DB-01` | `HostDashboardActivity`, `Constants`, `SessionDao` | `TC-FUNC-03`, `TC-DB-01` |
+| `SRS-FR-2.2` | Host advertises service ID (`TEAM-XXXX`) | `PRD-FR-02.2` | `TRD-ARCH-03`, `TRD-MESH-01..02` | `WifiDirectSocketTransport`, `NearbyConnectionsTransport` | `TC-FUNC-03`, `TC-NET-01` |
+| `SRS-FR-2.3` | Host accepts connections & updates peer list | `PRD-FR-02.3`, `PRD-UX-03` | `TRD-MESH-03`, `TRD-UI-03` | `SyncWaveMeshManager`, `PeerListAdapter` | `TC-FUNC-03`, `TC-NET-01` |
+| `SRS-FR-3.1` | Member discovers Team ID | `PRD-FR-03.1`, `PRD-FR-03.4` | `TRD-MESH-01`, `TRD-MESH-04`, `TRD-UI-04` | `MemberJoinActivity`, `WifiDirectSocketTransport` | `TC-NET-01`, `TC-UI-02` |
+| `SRS-FR-3.2` | Auto-authenticate via handshake token | `PRD-FR-03.2` | `TRD-PROT-02`, `TRD-MESH-04`, `TRD-SEC-01` | `SyncWaveMeshManager`, `HashUtils`, `ControlPacket` | `TC-PROT-01`, `TC-SEC-01` |
+| `SRS-FR-3.3` | Member joins offline mesh | `PRD-FR-03.3`, `PRD-FR-02.4` | `TRD-MESH-02`, `TRD-MESH-05`, `TRD-DB-02` | `WifiDirectSocketTransport`, `SessionDao` | `TC-NET-01`, `TC-DB-03` |
+| `SRS-FR-4.1` | Host selects local `.mp3`/`.wav` track | `PRD-FR-04.1`, `PRD-UX-03` | `TRD-AUDIO-01` | `HostDashboardActivity`, `TrackMetadata` | `TC-FUNC-04` |
+| `SRS-FR-4.2` | Host pre-buffers audio to peers | `PRD-FR-04.2`, `PRD-FR-04.4`, `PRD-FR-04.5` | `TRD-PROT-03`, `TRD-AUDIO-02`, `TRD-MESH-06` | `SyncWaveMeshManager`, `MeshTransport` | `TC-FUNC-04`, `TC-NET-02` |
+| `SRS-FR-4.3` | Peer caches, verifies & sends `BUFFERED_READY` | `PRD-FR-04.3` | `TRD-PROT-03`, `TRD-AUDIO-03`, `TRD-SEC-02` | `TrackCacheManager`, `HashUtils`, `LocalPlayerController` | `TC-FUNC-04`, `TC-SEC-02`, `TC-SEC-03` |
+| `SRS-FR-5.1` | 5-sample Ping/Pong RTT & offset $\theta$ | `PRD-FR-05.1` | `TRD-SYNC-01`, `TRD-SYNC-03`, `TRD-PROT-05` | `ClockSyncProtocol`, `ClockSample` | `TC-SYNC-01` |
+| `SRS-FR-5.2` | Peer maintains aligned virtual time | `PRD-FR-05.2` | `TRD-SYNC-01`, `TRD-SYNC-02` | `ClockSyncProtocol`, `SyncState` | `TC-SYNC-01`, `TC-SYNC-02` |
+| `SRS-FR-5.3` | Periodic clock re-calibration (`<= 60 s`) | `PRD-FR-05.3` | `TRD-SYNC-04` | `ClockSyncProtocol`, `SyncWaveCoreService` | `TC-SYNC-03`, `TC-AUDIO-01` |
+| `SRS-FR-6.1` | Host broadcasts `PLAY` with `target_time` | `PRD-FR-06.1` | `TRD-PROT-04`, `TRD-AUDIO-04` | `SyncedPlayerActivity`, `LocalPlayerController`, `PlaybackScheduler` | `TC-FUNC-05`, `TC-SYNC-02` |
+| `SRS-FR-6.2` | Peers start playback at aligned target time | `PRD-FR-06.2`, `PRD-FR-06.5` | `TRD-AUDIO-04`, `TRD-BG-01` | `PlaybackScheduler`, `OboePlaybackEngine` | `TC-SYNC-02`, `TC-AUDIO-01`, `TC-LIVE-02` |
+| `SRS-FR-6.3` | Pause, Seek, Stop propagate `<= 20 ms` target | `PRD-FR-06.3` | `TRD-PROT-04`, `TRD-AUDIO-05` | `LocalPlayerController`, `PlaybackScheduler` | `TC-FUNC-05` |
+| `SRS-FR-6.4` | Manual sync tuning slider (`[-10, +10 ms]` + ext) | `PRD-FR-06.4`, `PRD-UX-05` | `TRD-AUDIO-06`, `TRD-UI-05` | `SyncedPlayerActivity`, `NativeAudioBridge` | `TC-AUDIO-02` |
+| `SRS-FR-7.1` | Register `BroadcastReceiver` for headset plug | `PRD-FR-07.1` | `TRD-AUDIO-09` | `HeadsetStateReceiver` | `TC-FUNC-06` |
+| `SRS-FR-7.2` | Peer sends audio output updates to Host | `PRD-FR-07.2` | `TRD-PROT-05`, `TRD-AUDIO-09` | `HeadsetStateReceiver`, `SyncWaveMeshManager` | `TC-FUNC-06` |
+| `SRS-FR-7.3` | Host updates Speaker/Headphones badges | `PRD-FR-07.3`, `PRD-UX-03` | `TRD-UI-03`, `TRD-UI-05` | `PeerListAdapter`, `HostDashboardActivity` | `TC-FUNC-06`, `TC-UI-03` |
+| `SRS-FR-8.1` | Log session in SQLite on connect | `PRD-FR-08.1` | `TRD-DB-01`, `TRD-DB-02` | `TeamDbHelper`, `SessionDao` | `TC-DB-01` |
+| `SRS-FR-8.2` | Store & display Team ID, role, tracks/sources | `PRD-FR-08.1`, `PRD-FR-08.2`, `PRD-UX-02` | `TRD-DB-01`, `TRD-DB-02`, `TRD-UI-02` | `TeamDbHelper`, `SessionDao`, `SessionHistoryAdapter` | `TC-DB-01`, `TC-DB-03` |
+| `SRS-FR-8.3` | View & delete connection logs | `PRD-FR-08.3`, `PRD-UX-02` | `TRD-DB-03`, `TRD-UI-02` | `SessionDao`, `ModeSelectionActivity` | `TC-DB-02` |
+
+---
+
+## 4. Universal Audio, Footprint & Background Traceability (`STK-01..03` / `CR-2026-002`)
+
+| Source ID | Requirement | PRD ID | TRD ID(s) | Kotlin / C++ Module | Test Case(s) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `STK-01` | Minimal APK/storage (`<= 5 MB`, `0 B` live cache) | `PRD-OBJ-06`, `PRD-FR-09.4`, `PRD-NFR-09` | `TRD §2`, `TRD-AUDIO-10`, `TRD-NFR-06` | R8 split build, `ImaAdpcmCodec.cpp`, `LockFreeRingBuffer.hpp` | `TC-RES-01`, `TC-ADPCM-01` |
+| `STK-01` | Minimal RAM & CPU (`<= 40 MB`, `<= 6%` CPU) | `PRD-OBJ-06`, `PRD-NFR-09` | `TRD-ARCH-01`, `TRD-ARCH-04`, `TRD-ARCH-05`, `TRD-NFR-07` | C++17 NDK + `OboePlaybackEngine.cpp` (`44.1/48 kHz` SRC) + `MainShellActivity` | `TC-RES-02`, `TC-ADPCM-01`, `TC-AUDIO-03` |
+| `STK-01` | Background-first Android survival (`>= 60 min`) | `PRD-FR-10.1..10.3`, `PRD-NFR-10` | `TRD-BG-01..04`, `TRD-NFR-08` | `SyncWaveCoreService` (`mediaProjection\|mediaPlayback`, locks) | `TC-BG-01`, `TC-LIVE-03` |
+| `STK-02` | Universal core audio tap (YouTube/Insta/WhatsApp) | `PRD-OBJ-07`, `PRD-FR-09.1`, `PRD-FR-09.6` | `TRD-CAP-01`, `TRD-CAP-04` | `UniversalCaptureEngine` (`AudioPlaybackCapture`) | `TC-LIVE-01`, `TC-LIVE-04` |
+| `STK-03` | Auto-detect active software & silence standby | `PRD-OBJ-07`, `PRD-FR-09.2..09.3` | `TRD-CAP-02..03`, `TRD-PROT-06` | `AudioSourceMonitor`, `MediaSessionTrackerService`, `UdpStreamSocket.cpp` | `TC-LIVE-01`, `TC-LIVE-02` |
+| `STK-03` | Adaptive live jitter resampler (`<= 25 ms` skew) | `PRD-FR-06.2`, `PRD-FR-09.5`, `PRD-NFR-01` | `TRD-SYNC-02`, `TRD-SYNC-05`, `TRD-AUDIO-04` | `JitterClockResampler.cpp`, `OboePlaybackEngine.cpp` | `TC-LIVE-02`, `TC-SYNC-03` |
+| `STK-04` | Fixed-Anchor `DJ_TOKEN` handoff & Tap-to-Approve | `PRD-FR-11.1..11.4`, `PRD-UX-03`, `PRD-UX-05` | `TRD-DJ-01..04`, `TRD-PROT-07`, `TRD-UI-03`, `TRD-UI-05` | `DjTokenManager`, `UdpStreamSocket.cpp`, `SyncWaveCoreService` | `TC-DJ-01`, `TC-DJ-02`, `TC-DJ-03`, `TC-ARCH-01` |
+| `STK-04` | Anchor exit clean stop & parked failover (`PARKED-01`) | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-05` | `SyncWaveMeshManager`, `SyncWaveCoreService` | `TC-DJ-04`, `TC-SEC-02` |
+| `STK-05` | Wavey theme tokens, `<vector>` mascot (`<= 15 KB`) & 9 screens | `PRD-UX-01..09` | `TRD-THEME-01`, `TRD-ARCH-05`, `TRD-UI-01..08` | `colors.xml`, `themes.xml`, `ic_wavey_mascot.xml`, `MainShellActivity`, `SetupActivity`, `AudioBufferFragment`, `ProfileFragment` | `TC-UI-01`, `TC-UI-04`, `TC-ARCH-01` |
+
+---
+
+## 5. Non-Functional & MSBTE Syllabus Traceability (`SRS-NFR-*`, `SRS §8`)
+
+| SRS ID | Requirement | PRD ID | TRD ID | Control / Implementation | Test Case(s) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `SRS-NFR-1.1` | Skew `<= 25 ms` SLA (`<= 20 ms` target) | `PRD-NFR-01` | `TRD-NFR-01`, `TRD-SYNC-03..05` | Min-RTT filter + `SEEK_CLOSEST` + C++ `JitterClockResampler` | `TC-SYNC-01..02`, `TC-LIVE-02` |
+| `SRS-NFR-1.2` | Connection handshake `<= 8 s` | `PRD-NFR-02` | `TRD-NFR-02`, `TRD-MESH-04` | Wi-Fi P2P DNS-SD + TCP handshake | `TC-NET-01`, `TC-UI-02` |
+| `SRS-NFR-1.3` | `4 MB` MP3 local transfer `<= 5 s` | `PRD-NFR-03` | `TRD-NFR-03`, `TRD-PROT-03` | Direct Wi-Fi Direct TCP socket stream | `TC-NET-02` |
+| `SRS-NFR-2.1` | Uninterrupted playback on peer dropout | `PRD-NFR-04` | `TRD-NFR-04`, `TRD-MESH-06` | Non-blocking peer eviction | `TC-NET-03` |
+| `SRS-NFR-2.2` | Clean shutdown on session exit (`<= 2 s`) | `PRD-NFR-05` | `TRD-NFR-05`, `TRD-MESH-05` | Socket/projection stop + lock release + cache purge | `TC-SEC-02` |
+| `SRS-NFR-3.1` | Room & handshake token verification | `PRD-NFR-06` | `TRD-SEC-01`, `TRD-PROT-02` | `sw_team=XXXX` + SHA-256 `HANDSHAKE` | `TC-SEC-01`, `TC-PROT-01` |
+| `SRS-NFR-3.2` | Private cache file isolation (`getCacheDir()`) | `PRD-NFR-06` | `TRD-SEC-02`, `TRD-AUDIO-03` | `getCacheDir()/syncwave_tracks/` + sanitized extension | `TC-SEC-02`, `TC-SEC-03` |
+| `SRS-NFR-4.1` | 1-tap mode select; 1-input + 1-tap join | `PRD-NFR-07`, `PRD-UX-02`, `PRD-UX-04` | `TRD-UI-02`, `TRD-UI-04` | Direct Activity cards & numeric `EditText` | `TC-UI-01`, `TC-UI-02` |
+| `SRS-NFR-4.2` | Dynamic real-time visualizer & peer icons | `PRD-NFR-07`, `PRD-FR-06.6`, `PRD-FR-07.3` | `TRD-AUDIO-08`, `TRD-UI-03`, `TRD-UI-05` | `WaveformView` (`30 FPS`) + `PeerListAdapter` | `TC-UI-03`, `TC-FUNC-06` |
+| `SRS-2.6` | Non-GMS fallback / Wi-Fi Direct support | `PRD-FR-01.4` | `TRD-ARCH-03`, `TRD-MESH-01` | `WifiDirectSocketTransport` primary + `Nearby` fallback | `TC-NET-01` |
+| `SRS-1.4` | Zero-internet offline operation | `PRD-OBJ-01` | `TRD-SEC-03` | Manifest omits `INTERNET` permission | `TC-NET-01` |
+
+### MSBTE K-Scheme (`316006`) Unit Alignment
+- **Units I & II:** Gradle 8.x, NDK CMake, `AndroidManifest.xml`, `SyncWaveApplication` (`TC-FUNC-01`, `TC-RES-01`).
+- **Unit III:** XML `ConstraintLayout`, `RecyclerView`, `SeekBar`, `EditText`, `WaveformView` (`TC-UI-01..03`).
+- **Unit IV:** Foreground `Service` (`SyncWaveCoreService`), `BroadcastReceiver` (`HeadsetStateReceiver`), SQLite (`TeamDbHelper` / `SessionDao`) (`TC-BG-01`, `TC-FUNC-06`, `TC-DB-01..03`).
+- **Unit V:** Wi-Fi Direct P2P / Nearby, `AudioPlaybackCapture` + `MediaPlayer` / `Oboe`, API-aware Runtime Permissions, R8 Signed Release APK (`TC-NET-01..02`, `TC-LIVE-01..02`, `TC-SYNC-02`).
+
+---
+
+## 6. Future Development Change Impact Matrix (Modifiability Guide)
+
+| Future Enhancement | Impacted PRD | Impacted TRD | Impacted Modules | Migration / Versioning |
+| :--- | :--- | :--- | :--- | :--- |
+| **Opus Ultra-Low-Bitrate Mode (`64 kbps`)** | `PRD-FR-09.4`, `PRD-NFR-09` | `TRD-PROT-06` (`codec_id=3`), `TRD-AUDIO-10` | Add `OpusCodec.cpp` alongside `ImaAdpcmCodec.cpp` | Increment `ver_codec` nibble (`v3`); zero Kotlin UI breaks |
+| **QR Code Team Join (`v2.4`)** | `PRD-UX-04`, `PRD §8` | `TRD-PERM-01` (`CAMERA`), `TRD-UI-03..04` | `TeamFragment`, `MemberJoinActivity` | Add `CAMERA` runtime permission & new QR scan test |
+| **Auto-Anchor Failover (`PARKED-01`, `v2.4`)** | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-01..02` | `WifiDirectSocketTransport`, `ClockSyncProtocol`, `DjTokenManager` | Re-enable deterministic lowest-ID election, `createGroup()` promotion & clock re-sync |
+| **Multi-Track Local Playlist Queue** | `PRD-FR-04` | `TRD-PROT-03`, `TRD-AUDIO-02..03` | `TrackMetadata`, `LocalPlayerController` | Increment JSON `protocol_version -> 3` |
+| **Extended BT A2DP Auto-Calibration** | `PRD-FR-06.4` | `TRD-AUDIO-06`, `TRD-AUDIO-09` | `HeadsetStateReceiver` auto-selects preset offset on BT A2DP connect | Zero protocol or DB schema changes |

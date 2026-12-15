@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="sw_card_radius">20dp</dimen>
+    <dimen name="sw_pill_radius">28dp</dimen>
+    <dimen name="sw_stat_radius">14dp</dimen>
+    <dimen name="sw_nav_radius">24dp</dimen>
+    <dimen name="sw_card_stroke">1dp</dimen>
+    <dimen name="sw_screen_padding">20dp</dimen>
+</resources>
