@@ -58,6 +58,10 @@ class HomeFragment : Fragment(), RefreshableTab {
         binding.cardShareLiveApps.setOnClickListener { shell.startLiveAnyAppHost() }
         binding.cardSavedLogs.setOnClickListener {
             binding.rvSessionHistory.requestFocus()
+            binding.root.smoothScrollTo(0, binding.rvSessionHistory.top)
+            if (historyAdapter.itemCount == 0) {
+                android.widget.Toast.makeText(requireContext(), R.string.no_history, android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
         binding.tvClearHistory.setOnClickListener {
             AlertDialog.Builder(requireContext())

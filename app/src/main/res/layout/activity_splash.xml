@@ -94,68 +94,86 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/tvOnboardBrand" />
 
-        <LinearLayout
+        <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/waveCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_wavey_onboarding"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingTop="56dp"
-            android:paddingBottom="32dp"
             app:layout_constraintBottom_toBottomOf="parent">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="@string/wavey_greeting"
-                android:textColor="@color/sw_surface_white"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+            <com.syncwave.app.ui.widget.AnimatedCoralWaveView
+                android:id="@+id/animatedWaveView"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:id="@+id/waveContent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="24dp"
+                android:paddingTop="68dp"
+                android:paddingBottom="32dp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
 
-                <EditText
-                    android:id="@+id/etOnboardTeamId"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_pill_input"
-                    android:gravity="center"
-                    android:hint="@string/team_id_hint_short"
-                    android:inputType="number"
-                    android:maxLength="4"
-                    android:textColor="@color/sw_text_primary"
-                    android:textSize="16sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnOnboardNext"
-                    style="@style/SyncWave.PrimaryPillButton"
+                <TextView
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="10dp"
-                    android:text="@string/next"
-                    android:textColor="@color/sw_coral_primary"
-                    app:backgroundTint="@color/sw_surface_white" />
-            </LinearLayout>
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/wavey_greeting"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/tvSkipOnboarding"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:padding="8dp"
-                android:text="@string/skip_to_home"
-                android:textColor="@color/sw_surface_white"
-                android:textSize="14sp" />
-        </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etOnboardTeamId"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_pill_input"
+                        android:gravity="center"
+                        android:hint="@string/team_id_hint_short"
+                        android:inputType="number"
+                        android:maxLength="4"
+                        android:textColor="@color/sw_text_primary"
+                        android:textSize="16sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOnboardNext"
+                        style="@style/SyncWave.PrimaryPillButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:text="@string/next"
+                        android:textColor="@color/sw_coral_primary"
+                        app:backgroundTint="@color/sw_surface_white" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvSkipOnboarding"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:padding="8dp"
+                    android:text="@string/skip_to_home"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -12,6 +12,7 @@
 
 # Keep model classes used in JSON/bundle serialization
 -keep class com.syncwave.app.model.** { *; }
+-keep class com.syncwave.app.ui.widget.** { *; }
 
 # Strip verbose debug logs in release for smaller DEX & cleaner runtime
 -assumenosideeffects class android.util.Log {

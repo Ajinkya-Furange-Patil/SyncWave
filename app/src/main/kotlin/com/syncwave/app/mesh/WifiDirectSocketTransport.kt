@@ -113,7 +113,7 @@ class WifiDirectSocketTransport(
 
         mgr.createGroup(channel, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                registerDnsSdService(mgr, teamCode)
+                runCatching { registerDnsSdService(mgr, teamCode) }
             }
 
             override fun onFailure(reason: Int) {
@@ -421,10 +421,10 @@ class WifiDirectSocketTransport(
         serverSocket = null
 
         channel?.let { ch ->
-            wifiP2pManager?.stopPeerDiscovery(ch, null)
-            wifiP2pManager?.clearServiceRequests(ch, null)
-            wifiP2pManager?.clearLocalServices(ch, null)
-            wifiP2pManager?.removeGroup(ch, null)
+            runCatching { wifiP2pManager?.stopPeerDiscovery(ch, null) }
+            runCatching { wifiP2pManager?.clearServiceRequests(ch, null) }
+            runCatching { wifiP2pManager?.clearLocalServices(ch, null) }
+            runCatching { wifiP2pManager?.removeGroup(ch, null) }
         }
         channel = null
     }

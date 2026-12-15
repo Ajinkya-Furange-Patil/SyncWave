@@ -72,6 +72,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     private val studioFragment = StudioFragment()
     private val profileFragment = ProfileFragment()
     private var activeTabId = R.id.nav_home
+    private var updatingNavSelection = false
 
     private val serviceConn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -138,7 +139,9 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         startAndBindCoreService()
 
         binding.bottomNav.setOnItemSelectedListener { item ->
-            switchTab(item.itemId)
+            if (!updatingNavSelection) {
+                switchTab(item.itemId, updateNav = false)
+            }
             true
         }
 
@@ -148,7 +151,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "PROFILE" -> R.id.nav_profile
             else -> R.id.nav_home
         }
-        switchTab(initialTab)
+        switchTab(initialTab, updateNav = true)
 
         when (intent.getStringExtra("action")) {
             "HOST_ROOM" -> startHostSession()
@@ -157,10 +160,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         }
     }
 
-    fun switchTab(menuItemId: Int) {
+    fun switchTab(menuItemId: Int, updateNav: Boolean = true) {
         activeTabId = menuItemId
-        if (binding.bottomNav.selectedItemId != menuItemId) {
+        if (updateNav && binding.bottomNav.selectedItemId != menuItemId) {
+            updatingNavSelection = true
             binding.bottomNav.selectedItemId = menuItemId
+            updatingNavSelection = false
         }
         val target: Fragment = when (menuItemId) {
             R.id.nav_team -> teamFragment
@@ -173,16 +178,18 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             .commitAllowingStateLoss()
     }
 
-    fun startHostSession() {
+    fun startHostSession(): Boolean {
         val radios = RadioCheckHelper.checkRadios(this)
         if (!radios.wifiEnabled) {
             AlertDialog.Builder(this)
                 .setTitle("Enable Wi-Fi")
                 .setMessage("Wi-Fi must be enabled for offline hosting.")
-                .setPositiveButton("Open Settings") { _, _ -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                .setPositiveButton("Open Settings") { _, _ ->
+                    runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                }
                 .setNegativeButton("Cancel", null)
                 .show()
-            return
+            return false
         }
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
         app.meshManager.djTokenManager.requireHostApproval =
@@ -192,6 +199,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         app.meshManager.startHosting(code)
         switchTab(R.id.nav_team)
         Toast.makeText(this, "Hosting TEAM-$code", Toast.LENGTH_SHORT).show()
+        return true
     }
 
     fun startLiveAnyAppHost() {
@@ -200,18 +208,26 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             return
         }
         if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
-            startHostSession()
+            if (!startHostSession()) return
         }
         promptBatteryExemptionIfNeeded()
-        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+        runCatching {
+            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+        }.onFailure {
+            Toast.makeText(this, "Unable to open audio capture prompt", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun launchAudioPicker() {
         if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
-            startHostSession()
+            if (!startHostSession()) return
         }
-        audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*"))
+        runCatching {
+            audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*"))
+        }.onFailure {
+            Toast.makeText(this, "Unable to open audio file picker", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun triggerLocalPlay() {
@@ -313,8 +329,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     private fun startAndBindCoreService() {
         val intent = Intent(this, SyncWaveCoreService::class.java)
-        ContextCompat.startForegroundService(this, intent)
-        bindService(intent, serviceConn, Context.BIND_AUTO_CREATE)
+        runCatching { ContextCompat.startForegroundService(this, intent) }
+        runCatching { bindService(intent, serviceConn, Context.BIND_AUTO_CREATE) }
     }
 
     private fun promptBatteryExemptionIfNeeded() {
@@ -324,11 +340,13 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 .setTitle("Background Streaming Reliability")
                 .setMessage("Allow unrestricted background battery so Android does not pause Wi-Fi audio when screen turns off.")
                 .setPositiveButton("Allow") { _, _ ->
-                    startActivity(
-                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                            data = Uri.parse("package:$packageName")
-                        }
-                    )
+                    runCatching {
+                        startActivity(
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:$packageName")
+                            }
+                        )
+                    }
                 }
                 .setNegativeButton("Later", null)
                 .show()

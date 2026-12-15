@@ -67,6 +67,15 @@ class StudioFragment : Fragment(), RefreshableTab {
             }
         }
 
+        binding.btnPrevTrack.setOnClickListener {
+            if (shell.app.meshManager.isHost) {
+                shell.triggerLocalSeek(0L)
+            }
+        }
+        binding.btnNextTrack.setOnClickListener {
+            shell.launchAudioPicker()
+        }
+
         binding.seekTrackProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) = Unit
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit

@@ -35,6 +35,13 @@ class SetupActivity : AppCompatActivity() {
             startActivity(Intent(this, MainShellActivity::class.java).putExtra("action", "PICK_TRACK"))
             finish()
         }
+        binding.cardSetupOutput.setOnClickListener {
+            android.widget.Toast.makeText(
+                this,
+                "Audio output switches automatically between Speaker and Headset",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
         binding.cardSetupHistory.setOnClickListener {
             startActivity(Intent(this, MainShellActivity::class.java).putExtra("tab", "HOME"))
             finish()

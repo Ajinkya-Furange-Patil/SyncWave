@@ -171,16 +171,18 @@ class SyncWaveCoreService : Service() {
     private fun promoteForeground(withMediaProjection: Boolean, statusText: String) {
         currentStatusText = statusText
         val notif = buildNotification(statusText)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val fgsType = if (withMediaProjection) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val fgsType = if (withMediaProjection) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                } else {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                }
+                startForeground(Constants.NOTIF_ID, notif, fgsType)
             } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                startForeground(Constants.NOTIF_ID, notif)
             }
-            startForeground(Constants.NOTIF_ID, notif, fgsType)
-        } else {
-            startForeground(Constants.NOTIF_ID, notif)
         }
     }
 

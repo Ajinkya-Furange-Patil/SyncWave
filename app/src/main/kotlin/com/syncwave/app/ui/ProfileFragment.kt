@@ -68,14 +68,22 @@ class ProfileFragment : Fragment(), RefreshableTab {
         }
 
         binding.rowDeviceSettings.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            runCatching {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }.onFailure {
+                Toast.makeText(requireContext(), "Battery settings unavailable", Toast.LENGTH_SHORT).show()
+            }
         }
 
         binding.rowNotifications.setOnClickListener {
-            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().packageName)
+            runCatching {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().packageName)
+                }
+                startActivity(intent)
+            }.onFailure {
+                Toast.makeText(requireContext(), "Notification settings unavailable", Toast.LENGTH_SHORT).show()
             }
-            startActivity(intent)
         }
 
         refreshUi()
