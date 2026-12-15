@@ -1,6 +1,5 @@
 package com.syncwave.app
 
-import android.os.Build
 import android.os.Looper
 import android.view.View
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -19,10 +18,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
-import org.robolectric.annotation.Config
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.TIRAMISU])
 class MainShellNavigationTest {
 
     @Test

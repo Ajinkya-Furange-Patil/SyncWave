@@ -57,7 +57,9 @@ class HeadsetStateReceiver(
     }
 
     fun evaluateAndNotify() {
-        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val outputs = runCatching {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        }.getOrNull() ?: emptyArray()
         val headset = outputs.firstOrNull { dev ->
             when (dev.type) {
                 AudioDeviceInfo.TYPE_WIRED_HEADSET,
