@@ -4,10 +4,12 @@ import android.os.Looper
 import android.view.View
 import android.widget.TextView
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.ui.HomeFragment
 import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.ui.MemberJoinActivity
 import com.syncwave.app.ui.ProfileFragment
+import com.syncwave.app.ui.QrScannerActivity
 import com.syncwave.app.ui.SetupActivity
 import com.syncwave.app.ui.StudioFragment
 import com.syncwave.app.ui.TeamFragment
@@ -104,10 +106,34 @@ class MainShellNavigationTest {
     }
 
     @Test
-    fun `SetupActivity and MemberJoinActivity inflate cleanly`() {
+    fun `SetupActivity, MemberJoinActivity, and QrScannerActivity inflate cleanly`() {
         Robolectric.buildActivity(SetupActivity::class.java).setup()
         Robolectric.buildActivity(MemberJoinActivity::class.java).setup()
+        Robolectric.buildActivity(QrScannerActivity::class.java).setup()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `RoomQrCodec round-trips full QR payload and rejects malformed inputs`() {
+        val raw = RoomQrCodec.encode(
+            roomCode = "4092",
+            lanIps = listOf("192.168.1.25", "192.168.43.1"),
+            p2pSsid = "DIRECT-ab-SyncWave",
+            p2pPassphrase = "pass1234"
+        )
+        val parsed = RoomQrCodec.parse(raw)!!
+        assertEquals("4092", parsed.roomCode)
+        assertEquals(listOf("192.168.1.25", "192.168.43.1"), parsed.lanIps)
+        assertEquals("DIRECT-ab-SyncWave", parsed.p2pSsid)
+        assertEquals("pass1234", parsed.p2pPassphrase)
+
+        // Pure 4-digit Room ID parses cleanly too
+        assertEquals("2777", RoomQrCodec.parse("2777")?.roomCode)
+        assertEquals(null, RoomQrCodec.parse("https://example.com"))
+        assertEquals(null, RoomQrCodec.parse("SW2|ABCD"))
+
+        val bmp = RoomQrCodec.generateQrBitmap(raw, 128)
+        assertTrue(bmp != null && bmp.width == 128 && bmp.height == 128)
     }
 
     @Test

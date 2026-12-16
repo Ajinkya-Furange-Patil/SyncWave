@@ -49,6 +49,7 @@ class SyncWaveMeshManager(
         fun onSessionEnded(reason: String)
         fun onDiscoveryTimedOut()
         fun onError(message: String)
+        fun onRoomQrUpdated(qrPayload: String) {}
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -72,6 +73,8 @@ class SyncWaveMeshManager(
     var isHost: Boolean = false
         private set
     var currentTeamCode: String = ""
+        private set
+    var currentRoomQrPayload: String = ""
         private set
     var currentSessionId: Long = -1L
         private set
@@ -104,7 +107,7 @@ class SyncWaveMeshManager(
     }
 
     fun startJoining(teamCode: String, deviceName: String = Build.MODEL) {
-        require(Constants.TEAM_CODE_REGEX.matches(teamCode)) { "Team ID must be 4 digits" }
+        require(Constants.TEAM_CODE_REGEX.matches(teamCode)) { "Room ID must be 4 digits" }
         stopSession(broadcastEnd = false)
         isHost = false
         currentTeamCode = teamCode
@@ -113,6 +116,19 @@ class SyncWaveMeshManager(
 
         NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
         activeTransport.startJoining(teamCode, deviceName, this)
+    }
+
+    fun startJoiningFromQr(qrPayload: String, deviceName: String = Build.MODEL): String? {
+        val parsed = RoomQrCodec.parse(qrPayload) ?: return null
+        stopSession(broadcastEnd = false)
+        isHost = false
+        currentTeamCode = parsed.roomCode
+        clockSync.reset()
+        activeTransport = primaryTransport
+
+        NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
+        activeTransport.startJoiningWithQr(qrPayload, deviceName, this)
+        return parsed.roomCode
     }
 
     fun stopSession(broadcastEnd: Boolean = true) {
@@ -138,6 +154,7 @@ class SyncWaveMeshManager(
         pingSamples.clear()
         activeTrackMeta = null
         currentTeamCode = ""
+        currentRoomQrPayload = ""
         currentSessionId = -1L
         isHost = false
         clockSync.reset()
@@ -552,6 +569,11 @@ class SyncWaveMeshManager(
 
     override fun onDiscoveryTimedOut() {
         mainHandler.post { listener?.onDiscoveryTimedOut() }
+    }
+
+    override fun onHostInfoUpdated(qrPayload: String) {
+        currentRoomQrPayload = qrPayload
+        mainHandler.post { listener?.onRoomQrUpdated(qrPayload) }
     }
 
     override fun onTransportFailed(reason: String) {

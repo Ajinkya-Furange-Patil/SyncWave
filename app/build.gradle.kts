@@ -19,8 +19,8 @@ android {
         applicationId = "com.syncwave.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "2.4.2"
+        versionCode = 11
+        versionName = "2.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -139,6 +139,9 @@ dependencies {
 
     // Optional Google Nearby Connections fallback behind MeshTransport (SRS-2.6)
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
+
+    // Pure-Java QR encode/decode (~60 KB post-R8, 100% offline)
+    implementation("com.google.zxing:core:3.5.3")
 
     // Unit & Android Robolectric Tests
     testImplementation("junit:junit:4.13.2")

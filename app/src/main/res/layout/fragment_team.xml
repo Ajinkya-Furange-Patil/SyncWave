@@ -134,6 +134,51 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Host Room QR Card (shown while hosting an active room) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardHostRoomQr"
+            style="@style/SyncWave.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/sw_surface_white">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tvRoomQrTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/team_header_fmt"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/ivHostRoomQr"
+                    android:layout_width="176dp"
+                    android:layout_height="176dp"
+                    android:layout_marginTop="10dp"
+                    android:contentDescription="@string/scan_room_qr"
+                    android:padding="4dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="@string/room_qr_sub"
+                    android:textColor="@color/sw_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Empty State Hint (shown instead of fake peers when disconnected/idle) -->
         <TextView
             android:id="@+id/tvTeamEmptyHint"

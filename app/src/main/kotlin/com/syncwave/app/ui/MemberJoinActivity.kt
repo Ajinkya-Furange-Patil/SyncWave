@@ -1,6 +1,6 @@
 package com.syncwave.app.ui
 
-import android.bluetooth.BluetoothAdapter
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -8,10 +8,12 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.syncwave.app.R
 import com.syncwave.app.SyncWaveApplication
 import com.syncwave.app.databinding.ActivityMemberJoinBinding
+import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.mesh.SyncWaveMeshManager
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.TrackMetadata
@@ -24,6 +26,19 @@ class MemberJoinActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMemberJoinBinding
     private lateinit var app: SyncWaveApplication
+
+    private val qrScanLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val payload = res.data?.getStringExtra(QrScannerActivity.EXTRA_QR_PAYLOAD)
+            val parsed = RoomQrCodec.parse(payload)
+            if (payload != null && parsed != null) {
+                binding.etTeamCode.setText(parsed.roomCode)
+                connectWithPayload(qrPayload = payload, manualCode = parsed.roomCode)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -46,57 +61,76 @@ class MemberJoinActivity : AppCompatActivity() {
             }
         })
 
+        binding.btnScanRoomQr.setOnClickListener {
+            qrScanLauncher.launch(Intent(this, QrScannerActivity::class.java))
+        }
+
         binding.btnConnectMesh.setOnClickListener {
             val code = binding.etTeamCode.text.toString().trim()
             if (!Constants.TEAM_CODE_REGEX.matches(code)) return@setOnClickListener
-            if (!ensureRadiosReady()) return@setOnClickListener
-
-            binding.pbConnecting.visibility = View.VISIBLE
-            binding.tvJoinStatus.text = getString(R.string.searching_team_fmt, code)
-            binding.btnConnectMesh.isEnabled = false
-
-            app.meshManager.listener = object : SyncWaveMeshManager.MeshEventListener {
-                override fun onPeersUpdated(peers: List<PeerDevice>) {
-                    if (peers.isNotEmpty()) {
-                        startActivity(Intent(this@MemberJoinActivity, MainShellActivity::class.java).putExtra("tab", "STUDIO"))
-                        finish()
-                    }
-                }
-
-                override fun onDiscoveryTimedOut() {
-                    binding.pbConnecting.visibility = View.GONE
-                    binding.tvJoinStatus.setText(R.string.team_not_found_retry)
-                    binding.btnConnectMesh.isEnabled = true
-                }
-
-                override fun onError(message: String) {
-                    binding.pbConnecting.visibility = View.GONE
-                    binding.tvJoinStatus.text = message
-                    binding.btnConnectMesh.isEnabled = true
-                }
-
-                override fun onActiveDjUpdated(djId: String, streamId: Int) = Unit
-                override fun onDjApprovalPrompt(request: com.syncwave.app.mesh.PendingDjRequest) = Unit
-                override fun onDjDecisionReceived(approved: Boolean, reason: String) = Unit
-                override fun onTrackMetadataReceived(meta: TrackMetadata) = Unit
-                override fun onTrackReadyForPlayback(meta: TrackMetadata, localFile: File) = Unit
-                override fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long) = Unit
-                override fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String) = Unit
-                override fun onStreamSilence(sourceApp: String) = Unit
-                override fun onSessionEnded(reason: String) = Unit
-            }
-
-            app.meshManager.startJoining(code)
+            connectWithPayload(qrPayload = null, manualCode = code)
         }
     }
 
-    private fun ensureRadiosReady(): Boolean {
+    private fun connectWithPayload(qrPayload: String?, manualCode: String) {
+        val parsedQr = if (qrPayload != null) RoomQrCodec.parse(qrPayload) else null
+        val allowWithoutP2pLocation = parsedQr?.lanIps?.isNotEmpty() == true ||
+            RoomQrCodec.getLocalIpv4Addresses().isNotEmpty()
+        if (!ensureRadiosReady(requireLocation = !allowWithoutP2pLocation)) return
+
+        binding.pbConnecting.visibility = View.VISIBLE
+        binding.tvJoinStatus.text = getString(R.string.searching_team_fmt, manualCode)
+        binding.btnConnectMesh.isEnabled = false
+        binding.btnScanRoomQr.isEnabled = false
+
+        app.meshManager.listener = object : SyncWaveMeshManager.MeshEventListener {
+            override fun onPeersUpdated(peers: List<PeerDevice>) {
+                if (peers.isNotEmpty()) {
+                    startActivity(Intent(this@MemberJoinActivity, MainShellActivity::class.java).putExtra("tab", "STUDIO"))
+                    finish()
+                }
+            }
+
+            override fun onDiscoveryTimedOut() {
+                binding.pbConnecting.visibility = View.GONE
+                binding.tvJoinStatus.setText(R.string.team_not_found_retry)
+                binding.btnConnectMesh.isEnabled = true
+                binding.btnScanRoomQr.isEnabled = true
+            }
+
+            override fun onError(message: String) {
+                binding.pbConnecting.visibility = View.GONE
+                binding.tvJoinStatus.text = message
+                binding.btnConnectMesh.isEnabled = true
+                binding.btnScanRoomQr.isEnabled = true
+            }
+
+            override fun onActiveDjUpdated(djId: String, streamId: Int) = Unit
+            override fun onDjApprovalPrompt(request: com.syncwave.app.mesh.PendingDjRequest) = Unit
+            override fun onDjDecisionReceived(approved: Boolean, reason: String) = Unit
+            override fun onTrackMetadataReceived(meta: TrackMetadata) = Unit
+            override fun onTrackReadyForPlayback(meta: TrackMetadata, localFile: File) = Unit
+            override fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long) = Unit
+            override fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String) = Unit
+            override fun onStreamSilence(sourceApp: String) = Unit
+            override fun onSessionEnded(reason: String) = Unit
+        }
+
+        if (qrPayload != null) {
+            app.meshManager.startJoiningFromQr(qrPayload)
+        } else {
+            app.meshManager.startJoining(manualCode)
+        }
+    }
+
+    private fun ensureRadiosReady(requireLocation: Boolean): Boolean {
         val status = RadioCheckHelper.checkRadios(this)
-        if (!status.wifiEnabled) {
+        val hasAnyLanIp = RoomQrCodec.getLocalIpv4Addresses().isNotEmpty()
+        if (!status.wifiEnabled && !hasAnyLanIp) {
             WaveyDialogs.showAction(
                 context = this,
                 title = "Enable Wi-Fi",
-                message = "Wi-Fi must be enabled for offline Wi-Fi Direct sync.",
+                message = "Turn on Wi-Fi (or connect to Host's Hotspot) to join a SyncWave Room.",
                 positiveLabel = "Open Wi-Fi",
                 negativeLabel = "Cancel"
             ) {
@@ -104,11 +138,11 @@ class MemberJoinActivity : AppCompatActivity() {
             }
             return false
         }
-        if (!status.locationReady) {
+        if (requireLocation && !RadioCheckHelper.isOsLocationEnabled(this)) {
             WaveyDialogs.showAction(
                 context = this,
                 title = "Enable Location",
-                message = "Android requires Location enabled for Wi-Fi Direct peer discovery on this OS version.",
+                message = "Android phones require Location ON to discover nearby Wi-Fi Direct rooms cleanly.",
                 positiveLabel = "Settings",
                 negativeLabel = "Cancel"
             ) {

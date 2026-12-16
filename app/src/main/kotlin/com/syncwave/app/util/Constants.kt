@@ -16,11 +16,13 @@ object Constants {
 
     const val TCP_CONTROL_PORT = 45455
     const val UDP_AUDIO_PORT = 45454
+    const val UDP_DISCOVERY_PORT = 45456
     const val ANCHOR_GO_IP = "192.168.49.1"
+    const val QR_PREFIX = "SW2|"
 
     const val MAX_PEERS = 8
     const val DISCOVERY_DNS_SD_MS = 6_000L
-    const val DISCOVERY_TIMEOUT_MS = 15_000L
+    const val DISCOVERY_TIMEOUT_MS = 20_000L
     const val HANDSHAKE_TIMEOUT_MS = 3_000L
     const val DJ_REQUEST_TIMEOUT_MS = 10_000L
 

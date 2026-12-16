@@ -217,7 +217,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         activeDjLabel = "You (Host)"
         app.meshManager.startHosting(code)
         switchTab(R.id.nav_team)
-        Toast.makeText(this, "Hosting TEAM-$code", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Hosting ROOM-$code", Toast.LENGTH_SHORT).show()
         return true
     }
 
@@ -478,6 +478,10 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onError(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onRoomQrUpdated(qrPayload: String) {
+        refreshVisibleFragment()
     }
 
     override fun onDestroy() {

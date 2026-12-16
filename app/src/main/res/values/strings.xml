@@ -6,23 +6,25 @@
     <string name="grant_permissions">Grant Permissions</string>
     <string name="open_app_settings">Open App Settings</string>
     <string name="permissions_rationale">SyncWave needs Wi-Fi, Bluetooth, Audio, and Notification permissions for offline multi-device sync.</string>
-    <string name="wavey_greeting">Hi I\'m Wavey!\nWhat\'s your Team ID?</string>
+    <string name="wavey_greeting">Hi I\'m Wavey!\nWhat\'s your Room ID?</string>
     <string name="team_id_hint_short">4092</string>
     <string name="next">Next</string>
     <string name="skip_to_home">Skip</string>
 
-    <!-- Screen 03: Join Team -->
-    <string name="enter_team_id">Enter your Team ID</string>
-    <string name="team_id_display_fmt">TEAM-%1$s</string>
-    <string name="connect_nearby_peers">Connect with nearby peers</string>
-    <string name="connect_mesh">Connect Mesh</string>
-    <string name="searching_team_fmt">Searching for TEAM-%1$s...</string>
-    <string name="team_not_found_retry">Team not found. Tap to retry.</string>
+    <!-- Screen 03: Join Room & QR Scan -->
+    <string name="enter_team_id">Enter your Room ID</string>
+    <string name="team_id_display_fmt">ROOM-%1$s</string>
+    <string name="connect_nearby_peers">Turn on Wi-Fi &amp; Location (or join same Hotspot), then enter ID or scan QR</string>
+    <string name="connect_mesh">Join Room</string>
+    <string name="scan_room_qr">Scan Room QR Code</string>
+    <string name="qr_scan_instruction">Point camera at Host\'s SyncWave Room QR Code</string>
+    <string name="searching_team_fmt">Searching for ROOM-%1$s…</string>
+    <string name="team_not_found_retry">Room not found. Ensure Wi-Fi &amp; Location are ON on both phones or scan the Host QR Code.</string>
 
     <!-- Screen 04: Pick Your Setup -->
     <string name="pick_your_setup">Pick your setup</string>
-    <string name="host_team">Host Team</string>
-    <string name="join_team">Join Team</string>
+    <string name="host_team">Host Room</string>
+    <string name="join_team">Join Room</string>
     <string name="live_app_audio">Live App Audio</string>
     <string name="local_track">Local Track</string>
     <string name="speaker_headset">Speaker / Headset</string>
@@ -34,7 +36,7 @@
     <string name="default_user_name">SyncWave User</string>
     <string name="home_checking_readiness">Checking device readiness…</string>
     <string name="host_room">Host Room</string>
-    <string name="join_mesh">Join Mesh</string>
+    <string name="join_mesh">Join Room</string>
     <string name="pick_track">Pick Track</string>
     <string name="saved_logs">Saved Logs</string>
     <string name="share_any_app_live">Share Any App Live</string>
@@ -42,15 +44,17 @@
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Home</string>
-    <string name="nav_team">Team</string>
+    <string name="nav_team">Room</string>
     <string name="nav_studio">Studio</string>
     <string name="nav_profile">Profile</string>
 
-    <!-- Screen 06: Team & DJ Control -->
-    <string name="team_header_fmt">Team: TEAM-%1$s</string>
-    <string name="team_no_active_session">No Active Team</string>
-    <string name="team_empty_idle">No active session. Tap Host Room or Join Mesh on Home to connect devices.</string>
-    <string name="team_waiting_peers_fmt">TEAM-%1$s is open. Waiting for nearby peers to join…</string>
+    <!-- Screen 06: Room & DJ Control -->
+    <string name="team_header_fmt">Room: ROOM-%1$s</string>
+    <string name="team_no_active_session">No Active Room</string>
+    <string name="team_empty_idle">No active room. Tap Host Room or Join Room on Home to connect devices.</string>
+    <string name="team_waiting_peers_fmt">ROOM-%1$s is open. Ask friends to scan this QR or enter ID %1$s…</string>
+    <string name="room_qr_title_fmt">Scan to Join ROOM-%1$s</string>
+    <string name="room_qr_sub">Works offline via Wi-Fi Direct or shared Hotspot/Wi-Fi</string>
     <string name="team_no_search_match">No connected peers match your search.</string>
     <string name="search_peers_hint">Search peers…</string>
     <string name="require_dj_approval">Require DJ Approval</string>
@@ -59,7 +63,7 @@
     <string name="decline">Decline</string>
     <string name="speaker_badge">Speaker</string>
     <string name="headset_badge">Headset</string>
-    <string name="end_session">End Session</string>
+    <string name="end_session">End Room</string>
 
     <!-- Screen 07: Audio Buffer -->
     <string name="audio_buffer_title">Audio Buffer</string>
@@ -70,8 +74,8 @@
     <string name="ready_to_sync_playback">READY TO SYNC PLAYBACK</string>
 
     <!-- Screen 08: Synced Studio -->
-    <string name="studio_no_session">No Active Session • Host or join a team</string>
-    <string name="studio_waiting_peers_fmt">TEAM-%1$s • Waiting for peers to connect</string>
+    <string name="studio_no_session">No Active Room • Host or join a room</string>
+    <string name="studio_waiting_peers_fmt">ROOM-%1$s • Waiting for peers to connect</string>
     <string name="studio_measuring_fmt">%1$d Devices Connected • Measuring sync delay…</string>
     <string name="studio_status_fmt">%1$d Devices Synced • %2$dms Delay</string>
     <string name="studio_idle_source">No active DJ or audio stream</string>
@@ -90,7 +94,7 @@
     <!-- Screen 09: Profile & Settings -->
     <string name="profile_title">Profile</string>
     <string name="profile_offline_status">Offline • No active room</string>
-    <string name="profile_active_team_fmt">Active in TEAM-%1$s</string>
+    <string name="profile_active_team_fmt">Active in ROOM-%1$s</string>
     <string name="sessions_label">Sessions</string>
     <string name="peers_label">Peers</string>
     <string name="sync_label">Sync</string>

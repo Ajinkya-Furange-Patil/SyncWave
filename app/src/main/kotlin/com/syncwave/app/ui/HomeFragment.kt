@@ -126,9 +126,9 @@ class HomeFragment : Fragment(), RefreshableTab {
         b.pbReadiness.progress = pct
         b.tvReadinessLabel.text = when {
             teamCode.isNotBlank() && peerCount > 0 ->
-                "Active: TEAM-$teamCode • $peerCount peer(s) synced"
+                "Active: ROOM-$teamCode • $peerCount peer(s) synced"
             teamCode.isNotBlank() ->
-                "TEAM-$teamCode open • Waiting for peers"
+                "ROOM-$teamCode open • Waiting for peers"
             !radios.wifiEnabled ->
                 "$pct% Ready • Enable Wi-Fi to host or join"
             !permsOk ->

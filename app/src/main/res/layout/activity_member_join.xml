@@ -74,6 +74,23 @@
         app:layout_constraintTop_toBottomOf="@id/tvJoinStatus" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnScanRoomQr"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="50dp"
+        android:layout_marginBottom="10dp"
+        android:text="@string/scan_room_qr"
+        android:textAllCaps="false"
+        android:textColor="@color/sw_coral_primary"
+        app:cornerRadius="@dimen/sw_pill_radius"
+        app:icon="@drawable/ic_qr_scan"
+        app:iconTint="@color/sw_coral_primary"
+        app:strokeColor="@color/sw_coral_primary"
+        app:layout_constraintBottom_toTopOf="@id/btnConnectMesh"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnConnectMesh"
         style="@style/SyncWave.PrimaryPillButton"
         android:layout_width="0dp"

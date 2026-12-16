@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncwave.app.R
 import com.syncwave.app.databinding.FragmentTeamBinding
+import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.model.ShareMode
 import com.syncwave.app.ui.widget.BufferPeerAdapter
 import com.syncwave.app.ui.widget.PeerListAdapter
@@ -24,6 +25,7 @@ class TeamFragment : Fragment(), RefreshableTab {
     private val peerAdapter = PeerListAdapter()
     private val bufferAdapter = BufferPeerAdapter()
     private var queryFilter = ""
+    private var lastQrPayload = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -90,6 +92,22 @@ class TeamFragment : Fragment(), RefreshableTab {
         }
         b.btnEndSession.visibility = if (inSession) View.VISIBLE else View.GONE
         b.cardDjPolicy.visibility = if (inSession && shell.app.meshManager.isHost) View.VISIBLE else View.GONE
+
+        if (inSession && shell.app.meshManager.isHost) {
+            b.cardHostRoomQr.visibility = View.VISIBLE
+            b.tvRoomQrTitle.text = getString(R.string.room_qr_title_fmt, code)
+            val payload = shell.app.meshManager.currentRoomQrPayload.ifBlank {
+                RoomQrCodec.encode(code, RoomQrCodec.getLocalIpv4Addresses())
+            }
+            if (payload != lastQrPayload) {
+                lastQrPayload = payload
+                val qrBmp = RoomQrCodec.generateQrBitmap(payload, 440)
+                b.ivHostRoomQr.setImageBitmap(qrBmp)
+            }
+        } else {
+            b.cardHostRoomQr.visibility = View.GONE
+            lastQrPayload = ""
+        }
 
         val pending = shell.pendingDjRequest
         if (inSession && shell.app.meshManager.isHost && pending != null) {

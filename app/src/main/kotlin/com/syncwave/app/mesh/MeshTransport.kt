@@ -13,11 +13,20 @@ interface MeshCallback {
     fun onFileReceived(endpointId: String, meta: TrackMetadata, file: File)
     fun onDiscoveryTimedOut()
     fun onTransportFailed(reason: String)
+    fun onHostInfoUpdated(qrPayload: String) {}
 }
 
 interface MeshTransport {
     fun startHosting(teamCode: String, localDeviceName: String, callback: MeshCallback)
     fun startJoining(teamCode: String, localDeviceName: String, callback: MeshCallback)
+    fun startJoiningWithQr(
+        qrPayload: String,
+        localDeviceName: String,
+        callback: MeshCallback
+    ) {
+        val parsed = RoomQrCodec.parse(qrPayload) ?: return
+        startJoining(parsed.roomCode, localDeviceName, callback)
+    }
     fun sendControlPacket(endpointId: String, jsonBytes: ByteArray)
     fun broadcastControlPacket(endpointIds: List<String>, jsonBytes: ByteArray)
     fun sendFile(endpointIds: List<String>, audioFileUri: Uri, meta: TrackMetadata): Long

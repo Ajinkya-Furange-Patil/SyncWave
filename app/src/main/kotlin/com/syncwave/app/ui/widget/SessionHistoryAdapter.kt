@@ -28,7 +28,7 @@ class SessionHistoryAdapter(
 
     override fun onBindViewHolder(holder: SessionVH, position: Int) {
         val item = items[position]
-        holder.binding.tvSessionTitle.text = "TEAM-${item.teamId} • ${item.role}"
+        holder.binding.tvSessionTitle.text = "ROOM-${item.teamId} • ${item.role}"
         val trackSummary = item.tracks.joinToString(", ") { it.trackName }.ifBlank { "Live Session" }
         holder.binding.tvSessionMeta.text = "${item.peerCount} Peers • $trackSummary"
         holder.binding.btnDeleteSession.setOnClickListener { onDeleteClicked(item) }

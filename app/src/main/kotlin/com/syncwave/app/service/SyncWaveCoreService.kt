@@ -118,7 +118,7 @@ class SyncWaveCoreService : Service() {
     }
 
     fun startMemberLiveListening(jitterMs: Int = Constants.DEFAULT_JITTER_MS) {
-        promoteForeground(withMediaProjection = false, statusText = "Listening Live • TEAM-${app.meshManager.currentTeamCode}")
+        promoteForeground(withMediaProjection = false, statusText = "Listening Live • ROOM-${app.meshManager.currentTeamCode}")
         acquireBackgroundLocks()
         requestPlaybackAudioFocus()
         NativeAudioBridge.nativeSetSyncParams(app.meshManager.clockSync.thetaMs, jitterMs, 0)
@@ -137,7 +137,7 @@ class SyncWaveCoreService : Service() {
         // Android 14+ mandatory ordering: promote FGS with MEDIA_PROJECTION BEFORE getMediaProjection()
         promoteForeground(
             withMediaProjection = true,
-            statusText = "Live Broadcasting • TEAM-${app.meshManager.currentTeamCode}"
+            statusText = "Live Broadcasting • ROOM-${app.meshManager.currentTeamCode}"
         )
         acquireBackgroundLocks()
 
@@ -190,7 +190,7 @@ class SyncWaveCoreService : Service() {
             captureEngine?.stopCapture()
         }
         sourceMonitor.stop()
-        promoteForeground(withMediaProjection = false, statusText = "Listening • TEAM-${app.meshManager.currentTeamCode}")
+        promoteForeground(withMediaProjection = false, statusText = "Listening • ROOM-${app.meshManager.currentTeamCode}")
     }
 
     fun stopAllAndSelf(notifyUi: Boolean = false) {

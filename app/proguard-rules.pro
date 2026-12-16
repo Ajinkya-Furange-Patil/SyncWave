@@ -14,6 +14,8 @@
 -keep class com.syncwave.app.model.** { *; }
 -keep class com.syncwave.app.ui.widget.** { *; }
 
+-dontwarn com.google.zxing.**
+
 # Strip verbose debug logs in release for smaller DEX & cleaner runtime
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
