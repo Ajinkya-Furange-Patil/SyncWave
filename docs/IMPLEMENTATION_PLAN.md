@@ -5,9 +5,9 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PLAN-001` |
-| **Version** | `1.3.0` |
+| **Version** | `1.5.0` |
 | **Effective Date** | `2026-12-16` |
-| **Target Specification** | [PRD.md](./PRD.md) (`v2.4.2`), [TRD.md](./TRD.md) (`v2.4.2`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.4.2`), [image.png](./image.png) |
+| **Target Specification** | [PRD.md](./PRD.md) (`v2.6.0`), [TRD.md](./TRD.md) (`v2.6.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.6.0`), [image.png](./image.png) |
 | **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Wi-Fi Direct UDP/TCP |
 | **Delivery Target** | Signed, R8-Minified Production `.apk` (`<= 5.0 MB` `arm64-v8a`) built & released via **GitHub Actions CI/CD** |
 
@@ -18,7 +18,7 @@
 All development proceeds incrementally through **9 gated phases (`Phase 0` → `Phase 8`)**, ensuring every layer is unit-tested and physically verified before adding higher-level complexity.
 
 ### 1.1 GitHub Repository & Branch Workflow
-- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.4.2`) trigger automated signed `.apk` publishing.
+- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.6.0`) trigger automated signed `.apk` publishing.
 - **`develop`:** Integration branch for completed phases.
 - **`feat/phase-<N>-<slug>`:** Short-lived phase/feature branches (e.g., `feat/phase-2-cpp-audio-core`, `feat/phase-6-dj-token`).
 - **Rule of Done per Phase:** Code compiles without warnings, all phase `TC-*` tests pass, R8/footprint check shows no regression, and PR links back to `PRD-*` / `TRD-*` IDs.
@@ -312,13 +312,13 @@ jobs:
           generate_release_notes: true
 ```
 
-#### 8.4 Final Release & MSBTE Verification Checklist (Completed in `v2.4.2`)
-1. Tag and push release commit: `git tag -a v2.4.2 -m "SyncWave v2.4.2 Final Release" && git push origin v2.4.2`.
-2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` both turn green, verify `arm64-v8a` APK size `<= 5.0 MB` (`~3.69 MB`), and download the signed `.apk` from **GitHub Releases**.
+#### 8.4 Final Release & MSBTE Verification Checklist (Completed in `v2.6.0`)
+1. Tag and push release commit: `git tag -a v2.6.0 -m "SyncWave v2.6.0 — App Tour, User Manual, Privacy Policy & Contact Us" && git push origin v2.6.0`.
+2. Confirm GitHub Actions `ci-verify` (`2m37s`) and `build-signed-release-apk` (`1m59s`) both pass (`runId 49864644608`), verify `arm64-v8a` APK size `<= 5.0 MB` (`3,947,171 bytes` / `~3.76 MiB`), and download signed APKs + `SHA256SUMS.txt` from **GitHub Releases**.
 3. Sideload onto `>= 2` physical Android phones (`app-arm64-v8a-release.apk`) and run final smoke checks:
-   - Google Play Protect clean install (no `NotificationListenerService` fraud block),
-   - Smooth `AnimatedCoralWaveView` onboarding + custom `WaveyDialogs` Profile & Avatar Editor (6 Wavey avatars + Gallery picker),
-   - Offline Wi-Fi Direct join (`TEAM-XXXX`), honest idle/active states across Home, Team, Studio, Profile, and automatic active-room cleanup on log delete,
+   - Google Play Protect clean install (zero `NotificationListenerService` fraud block),
+   - First-install 4-step **App Tour** (`AppTourActivity`) -> smooth `AnimatedCoralWaveView` welcome + custom `WaveyDialogs` Profile & Avatar Editor (6 Wavey avatars + Gallery picker),
+   - Multi-path Room join via **Offline Room QR Scan** (`QrScannerActivity`), **Shared Hotspot/Wi-Fi LAN (`UDP 45456`/`TCP 45455`)**, or **Wi-Fi Direct** (`ROOM-XXXX`),
+   - **Profile -> User Manual**, **Privacy Policy**, and **Contact Us** (`Mst. Ajinkya Nitesh Furange`, Computer Engineering Department, Vidyavardhini's Bhausaheb Vartak Polytechnic),
    - Live YouTube/Instagram/WhatsApp playback with screen off (`SyncWaveCoreService`), real-time `WaveformView` tracking, and `Standby • Silence detected` peer broadcast,
-   - Member `DJ_TOKEN` Tap-to-Approve handoff & Anchor exit clean stop,
-   - Local `.mp3`/`.wav` pre-buffer sync + SQLite history inspection.
+   - Member `DJ_TOKEN` Tap-to-Approve handoff & Anchor exit clean stop, plus Local `.mp3`/`.wav` pre-buffer sync + SQLite history inspection.

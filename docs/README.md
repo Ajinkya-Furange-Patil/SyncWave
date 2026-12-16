@@ -15,10 +15,10 @@
 
 This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.6.0`, built with Kotlin + C++17 NDK + Oboe + Wi-Fi Direct / LAN UDP+TCP + Offline QR Join + Interactive App Tour & User Manual):
 
-1. **Fixed Network Anchor (`192.168.49.1`) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable Wi-Fi Direct Group Owner and Master Clock while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the Wi-Fi Direct network. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
+1. **Fixed Network Anchor (`192.168.49.1` / LAN Host) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable session coordinator and Master Reference Clock (over **Hotspot/Wi-Fi LAN `UDP 45456` + `TCP 45455`**, **Offline Room QR `SW2|...`**, **Wi-Fi Direct**, or **Nearby** fallback) while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the room. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
 2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations or Play Protect restricted permissions (`AudioManager.activePlaybackConfigurations`, zero `NotificationListenerService`).
 3. **Local File Pre-Buffer Mode (`SRS` Baseline):** Pre-buffers local `.mp3`/`.wav` files across peers and schedules exact `MediaPlayer.start()` triggers achieving `<= 20 ms` target (`<= 25 ms` SLA) skew across **both Host and Members**.
-4. **Custom Wavey UI & Zero-Implicit-State Experience:** Features infinite left-to-right `AnimatedCoralWaveView`, own-developed `WaveyDialogs` smooth modals & custom capsule inputs, 6 Wavey-themed avatars + circular Gallery photo picker (`ProfileAvatarHelper`), real hardware readiness & signal-driven `WaveformView`, and clean session teardown when deleting active logs.
+4. **Custom Wavey UI, Guided Onboarding & Developer Info:** Features first-install 4-step **App Tour** (`AppTourActivity`), expandable **User Manual** (`UserManualActivity`), offline **Privacy Policy** & **Contact Us** (`InfoPageActivity`), infinite left-to-right `AnimatedCoralWaveView`, own-developed `WaveyDialogs`, 6 Wavey avatars + Gallery photo picker (`ProfileAvatarHelper`), real hardware readiness & signal-driven `WaveformView`, `"Room"` (`ROOM-XXXX`) UI terminology, and clean session teardown when deleting active logs.
 
 | Document | File | Purpose | Primary Audience |
 | :--- | :--- | :--- | :--- |
@@ -52,7 +52,7 @@ Deprecated IDs **MUST NOT** be reused; mark them `[DEPRECATED]` and link to thei
 | Prefix | Document | Meaning | Example |
 | :--- | :--- | :--- | :--- |
 | `SRS-*` | [SRS.md](./SRS.md) | Baseline IEEE 830 requirement | `SRS-FR-5.1`, `SRS-NFR-1.1` |
-| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`006`) | `STK-01`, `STK-05` |
+| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`008`) | `STK-01`, `STK-05` |
 | `PRD-OBJ-*` / `PRD-FR-*` / `PRD-UX-*` / `PRD-NFR-*` | [PRD.md](./PRD.md) | Product objectives, functional specs, UX, and SLAs | `PRD-FR-09.1`, `PRD-NFR-09` |
 | `TRD-ARCH-*` / `TRD-BG-*` / `TRD-CAP-*` | [TRD.md](./TRD.md) | Architecture, background service, and universal OS capture specs | `TRD-CAP-01`, `TRD-BG-02` |
 | `TRD-MESH-*` / `TRD-DJ-*` / `TRD-SYNC-*` / `TRD-AUDIO-*` / `TRD-PROT-*` | [TRD.md](./TRD.md) | Transport, `DJ_TOKEN` handoff & C++ UDP relay, clock sync, audio DSP, wire formats | `TRD-DJ-01`, `TRD-PROT-07` |

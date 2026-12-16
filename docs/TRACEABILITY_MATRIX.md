@@ -102,7 +102,7 @@
 | `STK-03` | Adaptive live jitter resampler (`<= 25 ms` skew) | `PRD-FR-06.2`, `PRD-FR-09.5`, `PRD-NFR-01` | `TRD-SYNC-02`, `TRD-SYNC-05`, `TRD-AUDIO-04` | `JitterClockResampler.cpp`, `OboePlaybackEngine.cpp` | `TC-LIVE-02`, `TC-SYNC-03` |
 | `STK-04` | Fixed-Anchor `DJ_TOKEN` handoff & Tap-to-Approve | `PRD-FR-11.1..11.4`, `PRD-UX-03`, `PRD-UX-05` | `TRD-DJ-01..04`, `TRD-PROT-07`, `TRD-UI-03`, `TRD-UI-05` | `DjTokenManager`, `UdpStreamSocket.cpp`, `SyncWaveCoreService` | `TC-DJ-01`, `TC-DJ-02`, `TC-DJ-03`, `TC-ARCH-01` |
 | `STK-04` | Anchor exit clean stop & parked failover (`PARKED-01`) | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-05` | `SyncWaveMeshManager`, `SyncWaveCoreService` | `TC-DJ-04`, `TC-SEC-02` |
-| `STK-05` | Wavey theme tokens, custom components & avatars, zero fake state | `PRD-UX-01..09` | `TRD-THEME-01`, `TRD-ARCH-05`, `TRD-UI-01..08` | `AnimatedCoralWaveView`, `WaveyDialogs`, `ProfileAvatarHelper`, `MainShellActivity`, `HomeFragment`, `TeamFragment`, `StudioFragment`, `ProfileFragment`, `SetupActivity` | `TC-UI-01..04`, `TC-ARCH-01`, `MainShellNavigationTest` |
+| `STK-05` | Wavey theme tokens, custom components & avatars, Room rename, App Tour, Manual & Legal pages | `PRD-UX-01..11` | `TRD-THEME-01`, `TRD-ARCH-05`, `TRD-UI-01..11` | `AnimatedCoralWaveView`, `WaveyDialogs`, `ProfileAvatarHelper`, `MainShellActivity`, `AppTourActivity`, `UserManualActivity`, `InfoPageActivity`, `HomeFragment`, `TeamFragment`, `StudioFragment`, `ProfileFragment`, `SetupActivity` | `TC-UI-01..04`, `TC-ARCH-01`, `MainShellNavigationTest` |
 
 ---
 
@@ -135,7 +135,8 @@
 | Future Enhancement | Impacted PRD | Impacted TRD | Impacted Modules | Migration / Versioning |
 | :--- | :--- | :--- | :--- | :--- |
 | **Opus Ultra-Low-Bitrate Mode (`64 kbps`)** | `PRD-FR-09.4`, `PRD-NFR-09` | `TRD-PROT-06` (`codec_id=3`), `TRD-AUDIO-10` | Add `OpusCodec.cpp` alongside `ImaAdpcmCodec.cpp` | Increment `ver_codec` nibble (`v3`); zero Kotlin UI breaks |
-| **QR Code Room Join (`v2.5.0`)** | `PRD-UX-04`, `PRD §8` | `TRD-PERM-01` (`CAMERA`), `TRD-UI-03..04` | `RoomQrCodec`, `QrScannerActivity`, `TeamFragment`, `MemberJoinActivity` | **Integrated (`CR-2026-007`)** |
-| **Auto-Anchor Failover (`PARKED-01`, `v2.5`)** | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-01..02` | `WifiDirectSocketTransport`, `ClockSyncProtocol`, `DjTokenManager` | Re-enable deterministic lowest-ID election, `createGroup()` promotion & clock re-sync |
+| **QR Code Room Join (`v2.5.0`)** | `PRD-UX-03..04`, `PRD §8` | `TRD-PERM-01` (`CAMERA`), `TRD-MESH-01`, `TRD-UI-03..04` | `RoomQrCodec`, `QrScannerActivity`, `WifiDirectSocketTransport`, `TeamFragment`, `MemberJoinActivity` | **Integrated (`CR-2026-007`)** |
+| **App Tour, User Manual & Legal (`v2.6.0`)** | `PRD-UX-08`, `PRD-UX-10..11` | `TRD-UI-08..11` | `AppTourActivity`, `UserManualActivity`, `InfoPageActivity`, `SplashActivity`, `ProfileFragment` | **Integrated (`CR-2026-008`)** |
+| **Auto-Anchor Failover (`PARKED-01`)** | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-01..02` | `WifiDirectSocketTransport`, `ClockSyncProtocol`, `DjTokenManager` | Re-enable deterministic lowest-ID election, `createGroup()` promotion & clock re-sync |
 | **Multi-Track Local Playlist Queue** | `PRD-FR-04` | `TRD-PROT-03`, `TRD-AUDIO-02..03` | `TrackMetadata`, `LocalPlayerController` | Increment JSON `protocol_version -> 3` |
 | **Extended BT A2DP Auto-Calibration** | `PRD-FR-06.4` | `TRD-AUDIO-06`, `TRD-AUDIO-09` | `HeadsetStateReceiver` auto-selects preset offset on BT A2DP connect | Zero protocol or DB schema changes |

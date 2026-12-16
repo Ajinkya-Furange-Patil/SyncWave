@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-TRD-001` |
-| **Version** | `2.4.2` |
+| **Version** | `2.6.0` |
 | **Effective Date** | `2026-12-16` |
 | **Status** | `Released & Verified` |
-| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-006`), [image.png](./image.png) |
+| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-008`), [image.png](./image.png) |
 | **Companion Documents** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
 | **Target Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), `minSdk=26` (`API 29+` Live Host), `targetSdk=34`, AGP `8.x` |
 
@@ -25,6 +25,7 @@
 | `2.3.0` | `2026-12-15` | `CR-2026-005` | PM & Systems Audit upgrades: Single-Shell Fragment navigation (`TRD-ARCH-05`), Android 14 `RECEIVER_EXPORTED` (`TRD-PERM-04`) & single-use `MediaProjection` fix (`TRD-DJ-04`), 3-stage Wi-Fi Direct discovery (`TRD-MESH-01`), `Oboe` 44.1/48 kHz SRC (`TRD-AUDIO-10`), UDP `stream_id` stale-DJ guard (`TRD-DJ-02`), crash-safe DB & 200-row prune (`TRD-DB-02..03`), and `TC-ARCH-01` / `TC-AUDIO-03`. | SyncWave Systems Architecture |
 | `2.4.2` | `2026-12-16` | `CR-2026-006` | Play Protect compliance (`BIND_NOTIFICATION_LISTENER_SERVICE` removed; standard `AudioManager.activePlaybackConfigurations`), `BottomNavigationView` recursion fix & symmetric `SyncWave.NavIndicator`, infinite `AnimatedCoralWaveView`, zero-fake-state UI, `WaveyDialogs` custom modals/sliders, 6 Wavey avatars + Gallery photo picker, and real-time `latestLivePeakRms()` / `STREAM_SILENCE` sync. | SyncWave Systems Architecture |
 | `2.5.0` | `2026-12-16` | `CR-2026-007` | Multi-path Room connection (`WifiDirectSocketTransport`: LAN UDP `45456` broadcast beacon + parallel direct TCP + DNS-SD/peers + API 29+ `WifiP2pConfig.Builder` direct group credentials), offline QR generator/Camera2 scanner (`RoomQrCodec`, `QrScannerActivity`, optional `CAMERA`), and `"Room"` UI naming. | SyncWave Systems Architecture |
+| `2.6.0` | `2026-12-16` | `CR-2026-008` | First-install 4-step App Tour (`AppTourActivity` + `PREF_TOUR_COMPLETED`), expandable **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and Profile `PREFERENCES & AUDIO` + `HELP, GUIDE & LEGAL` sections. | SyncWave Systems Architecture |
 
 ---
 
@@ -74,12 +75,12 @@ Source tree under `app/src/main/`:
 | Path / Package | Module / Class | Responsibility | Traces To |
 | :--- | :--- | :--- | :--- |
 | `kotlin/com/syncwave/app/` | `SyncWaveApplication` | Notification channel setup & singleton service locator (no DI framework bloat) | `TRD-BG-01` |
-| `kotlin/.../ui/` | `SplashActivity`, `SetupActivity`, `MemberJoinActivity`, `MainShellActivity`, `HomeFragment`, `TeamFragment`, `AudioBufferFragment`, `StudioFragment`, `ProfileFragment` | Pre-session screens (`01`–`04`) + Single-Shell 4-tab container (`05`–`09`: `Home \| Team \| Studio \| Profile`, `TRD-ARCH-05`, `TRD-UI-01..08`) | `SRS-4.1`, `PRD-UX-01..09` |
+| `kotlin/.../ui/` | `SplashActivity`, `AppTourActivity`, `SetupActivity`, `MemberJoinActivity`, `QrScannerActivity`, `UserManualActivity`, `InfoPageActivity`, `MainShellActivity`, `HomeFragment`, `TeamFragment`, `StudioFragment`, `ProfileFragment` | Pre-session/guide/scanner screens + Single-Shell 4-tab container (`Home \| Room \| Studio \| Profile`, `TRD-ARCH-05`, `TRD-UI-01..11`) | `SRS-4.1`, `PRD-UX-01..11` |
 | `res/values/` & `res/drawable/` | `colors.xml`, `themes.xml`, `dimens.xml`, `ic_wavey_mascot.xml`, `ic_card_eyes.xml`, `ic_dj_crown.xml` | Wavey coral `#EB5A47` + cream `#FAF5EC` + 7 pastel cards (`< 15 KB` XML vectors, 0 raster mascot PNGs) | `TRD-THEME-01`, `TRD-NFR-06` |
 | `kotlin/.../ui/widget/` | `WaveformView`, `PeerListAdapter`, `SessionHistoryAdapter` | Canvas waveform & RecyclerView adapters | `TRD-AUDIO-08`, `TRD-UI-02..05` |
 | `kotlin/.../service/` | `SyncWaveCoreService`, `MediaSessionTrackerService` | Dual-type Foreground Service (`mediaProjection\|mediaPlayback`), locks, optional app-title listener | `TRD-BG-01..04`, `TRD-CAP-02` |
 | `kotlin/.../cap/` | `UniversalCaptureEngine`, `AudioSourceMonitor` | `MediaProjection` + `AudioPlaybackCapture`, `AudioPlaybackCallback`, silence/DRM detector | `TRD-CAP-01..04` |
-| `kotlin/.../mesh/` | `MeshTransport`, `WifiDirectSocketTransport`, `NearbyConnectionsTransport`, `SyncWaveMeshManager`, `DjTokenManager` | Wi-Fi Direct Group/DNS-SD discovery, TCP control, `DJ_TOKEN` state machine, Nearby fallback | `TRD-ARCH-03`, `TRD-MESH-*`, `TRD-DJ-*` |
+| `kotlin/.../mesh/` | `MeshTransport`, `WifiDirectSocketTransport`, `NearbyConnectionsTransport`, `RoomQrCodec`, `SyncWaveMeshManager`, `DjTokenManager` | Multi-path P2P + LAN UDP `45456` / TCP `45455`, QR codec (`SW2\|`), `DJ_TOKEN` state machine, Nearby fallback | `TRD-ARCH-03`, `TRD-MESH-*`, `TRD-DJ-*` |
 | `kotlin/.../sync/` | `ClockSyncProtocol`, `ClockSample`, `SyncState` | 5-sample Ping/Pong, min-RTT $\theta$, periodic recalibration | `TRD-SYNC-01..05` |
 | `kotlin/.../audio/` | `NativeAudioBridge`, `LocalPlayerController`, `PlaybackScheduler`, `HeadsetStateReceiver`, `WaveformExtractor` | JNI bridge to C++ engine; `MediaPlayer` local-file scheduler; headset BroadcastReceiver | `TRD-AUDIO-01..10` |
 | `kotlin/.../data/` | `TeamDbHelper`, `SessionDao`, `TrackCacheManager` | SQLite CRUD & Local-Mode private cache cleanup | `TRD-DB-01..03`, `TRD-SEC-02` |
@@ -109,8 +110,8 @@ Source tree under `app/src/main/`:
 
 ### 1.6 Single-Shell Navigation Architecture (`TRD-ARCH-05`)
 To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService` bindings across [image.png](./image.png) Screens `05`–`09`:
-- **Pre-Session Activities (No Bottom Bar):** `SplashActivity` (`01`/`02`), `MemberJoinActivity` (`03`), `SetupActivity` (`04`).
-- **Persistent 4-Tab Shell (`MainShellActivity`):** Hosts `HomeFragment` (`05`, SRS `ModeSelection` role), `TeamFragment` (`06`, SRS `HostDashboard` role) + child `AudioBufferFragment` (`07`), `StudioFragment` (`08`, SRS `SyncedPlayer` role), and `ProfileFragment` (`09`) via a single `BottomNavigationView` and shared bound `SyncWaveCoreService` lifecycle.
+- **Pre-Session & Auxiliary Activities (No Bottom Bar):** `SplashActivity` (`01`/`02`), `AppTourActivity` (first-install 4-step walkthrough), `MemberJoinActivity` (`03`), `QrScannerActivity` (Camera2 + ZXing offline scan), `SetupActivity` (`04`), `UserManualActivity`, and `InfoPageActivity` (Privacy Policy / Contact Us).
+- **Persistent 4-Tab Shell (`MainShellActivity`):** Hosts `HomeFragment` (`05`, SRS `ModeSelection` role), `TeamFragment` (`06`/`07`, SRS `HostDashboard` + Buffer Panel role), `StudioFragment` (`08`, SRS `SyncedPlayer` role), and `ProfileFragment` (`09`) via a single `BottomNavigationView` (`Home \| Room \| Studio \| Profile`) and shared bound `SyncWaveCoreService` lifecycle.
 
 ---
 
@@ -120,10 +121,10 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 | :--- | :--- | :--- |
 | `compileSdk` / `targetSdk` | `34` | Android 14 FGS & `MediaProjection` compliance |
 | `minSdk` | `26` (`API 29+` runtime-gated for Live Universal Host) | Full Member/Local support on Android 8+; Live Capture Host on Android 10+ |
-| NDK / CMake | NDK `r26+`, CMake `3.22+`, `c++_shared` or static STL (`ANDROID_STL=c++_static`) | `c++_static` + `-Os` + symbol stripping minimizes `.so` size (`< 250 KB`) |
-| `minifyEnabled` / `shrinkResources` | `true` (R8 full mode) + ABI splits (`arm64-v8a`, `armeabi-v7a`) | Keeps release `arm64-v8a` APK `<= 5.0 MB` (`TRD-NFR-06`) |
-| Core Libraries | `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `com.google.oboe:oboe:1.9.0`, `org.json` (built-in) | Zero Compose/RxJava/Dagger/Room bloat |
-| Optional Fallback Dependency | `com.google.android.gms:play-services-nearby:19.3.0` (only if Nearby fallback retained in build variant) | Excluded in `pureDirect` flavor if strictly minimizing APK `< 3.5 MB` |
+| NDK / CMake | NDK `26.3.11579264`, CMake `3.22+`, `c++_shared` STL (`-Os`, `-ffunction-sections`) | Small stripped native library while matching `Oboe` Prefab runtime expectations |
+| `minifyEnabled` / `shrinkResources` | `true` (R8 full mode) + ABI splits (`arm64-v8a`, `armeabi-v7a`) | Keeps release `arm64-v8a` APK `<= 5.0 MB` (`~3.76 MiB` / `3,947,171 B` in `v2.6.0`) |
+| Core Libraries | `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `com.google.oboe:oboe:1.9.0`, `com.google.zxing:core:3.5.3` (`~60 KB` post-R8), `org.json` | Zero Compose/RxJava/Dagger/Room/ML Kit bloat |
+| Optional Fallback Dependency | `com.google.android.gms:play-services-nearby:19.3.0` | Google Nearby Connections P2P fallback behind `MeshTransport` |
 
 ---
 
@@ -141,6 +142,7 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 | `READ_EXTERNAL_STORAGE` | `maxSdkVersion="32"` | Runtime (`API 26–32`) | Local `.mp3`/`.wav` access (`Mode B`) |
 | `READ_MEDIA_AUDIO` | None | Runtime (`API 33+`) | Local `.mp3`/`.wav` access (`Mode B`, Android `13+`) |
 | `POST_NOTIFICATIONS` | None | Runtime (`API 33+`) | Foreground Service persistent notification |
+| `CAMERA` (`android.hardware.camera`, `required="false"`) | None | Runtime (on QR Scan tap) | Offline Room QR scanning (`QrScannerActivity` Camera2 + ZXing) |
 | `FOREGROUND_SERVICE` | None | Install-time (`API 28+`) | Background execution (`SyncWaveCoreService`) |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | None | Install-time (`API 34+`) | Member playback & Local Host playback FGS type |
 | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | None | Install-time (`API 34+`) | Host `AudioPlaybackCapture` FGS type |
@@ -233,11 +235,12 @@ val audioRecord = AudioRecord.Builder()
 ## 6. Offline Mesh Networking & State Machines (`TRD-MESH`)
 
 ### 6.1 Discovery, Addressing & Topology (`TRD-MESH-01`)
-- **Primary Transport (`WifiDirectSocketTransport` — 3-Stage Discovery):**
-  - **Stage 1 (DNS-SD, `0–6 s`):** Host initializes `WifiP2pManager.createGroup()` (Autonomous Group Owner at `192.168.49.1`) and registers `WifiP2pDnsSdServiceInfo` (`_syncwave._udp`, `sw_team=XXXX`, `v=2`). Member runs `discoverServices()` matching `sw_team == teamCode`.
-  - **Stage 2 (P2P Peer-Name Fallback, `6–15 s`):** Because some OEM Wi-Fi chipsets stall DNS-SD while `createGroup()` is active, if `discoverServices()` finds no match within `6,000 ms`, Member automatically starts `WifiP2pManager.discoverPeers()` matching Group Owner / peer device name prefix `SW_<teamCode>_` and connects (`groupOwnerIntent = 0`) to `192.168.49.1` (`TCP 45455`, `UDP 45454`).
-  - **Stage 3 (`NearbyConnectionsTransport` Fallback):** Retained behind `MeshTransport` (`Strategy.P2P_CLUSTER`, `serviceId = "com.syncwave.mesh.TEAM_" + teamCode`) when `WifiP2pManager.createGroup()` fails and GMS is present.
-- **Team Code (`AMB-01`):** Random 4 digits `[1000, 9999]`, regex `^[0-9]{4}$`, UI label `TEAM-XXXX`.
+- **Primary Transport (`WifiDirectSocketTransport` — Multi-Path Discovery & QR Fast-Join):**
+  - **Path 0 (Offline QR Payload + LAN IPv4 / API 29+ Direct Group, `RoomQrCodec`):** Host generates `SW2|<roomCode>|<lanIpsCsv>|<p2pSsid>|<p2pPassphrase>` QR rendered in `TeamFragment`. Member scans via offline Camera2 + ZXing `QrScannerActivity`, probes encoded `lanIps` on `TCP 45455` in parallel, and on `API 29+` invokes `WifiP2pConfig.Builder().setNetworkName(...).setPassphrase(...)`.
+  - **Path 1 (Hotspot / Shared Wi-Fi LAN Beacon, `UDP 45456` + `TCP 45455`):** Host broadcasts `SW_ROOM|<roomCode>|<hostName>|45455` every interval and keeps `ServerSocket(45455)` running even when Mobile Hotspot prevents `WifiP2pManager.createGroup()` (eliminates SoftAP split-brain). Member listens on `UDP 45456` and connects immediately over LAN IP.
+  - **Path 2 (Wi-Fi Direct DNS-SD & Peer Fallback, `0–20 s`):** Host clears stale groups via `removeGroup()`, runs `createGroup()`, extracts SSID/passphrase with `requestGroupInfo()`, registers `WifiP2pDnsSdServiceInfo` (`_syncwave._udp`, `sw_team=XXXX`, `v=2`), and calls `discoverPeers()` to wake OEM P2P probe responders (`ColorOS` / `HyperOS` / `OneUI`). Member runs `discoverServices()` + `discoverPeers()` with a `5,000 ms` `lastP2pConnectAttemptMs` anti-spam guard to avoid canceling in-flight WPS negotiation.
+  - **Path 3 (`NearbyConnectionsTransport` Fallback):** Activated when `WifiP2pManager` is unavailable (`createGroup()` hardware failure without active LAN IPv4), using `Strategy.P2P_CLUSTER` (`serviceId = "com.syncwave.mesh.TEAM_" + teamCode`).
+- **Room Code (`AMB-01`):** Random 4 digits `[1000, 9999]`, regex `^[0-9]{4}$`, UI label `ROOM-XXXX` (persisted in SQLite `team_code` for schema continuity).
 
 ### 6.2 Host & Member Lifecycle State Machines (`TRD-MESH-02`)
 
@@ -456,17 +459,20 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
   - System `sans-serif-medium` / `sans-serif` (`0 KB` font overhead; optional `< 80 KB` subsetted rounded display font if APK stays `<= 5.0 MB`).
 - **Mascot & Custom Component Assets:** Wavey mascot (`ic_wavey_mascot.xml`), 6 built-in Wavey profile avatars (`ic_avatar_wavey_*.xml`), eye headers, output badges, custom SeekBar/ProgressBar drawables (`seekbar_wavey_*.xml`, `progressbar_wavey.xml`), and infinite left-to-right `AnimatedCoralWaveView` custom canvas are lightweight Android XML/Canvas assets (`~23 KB` total drawables), complemented by minimal raster `mipmap-mdpi..xxxhdpi/ic_launcher.png` fallbacks (`~22 KB` total) for PackageInstaller/launcher rendering. All modal popups use custom `WaveyDialogs` (`dialog_wavey_action.xml`, `dialog_wavey_choice.xml`, `dialog_profile_editor.xml`).
 
-### 11.2 Presentation Contracts (`TRD-UI-01..08`)
+### 11.2 Presentation Contracts (`TRD-UI-01..11`)
 | ID | Activity / Fragment | State & Gating Behavior |
 | :--- | :--- | :--- |
-| `TRD-UI-01` | `SplashActivity` (`01`) | Full `#EB5A47` coral canvas; Wavey vector mascot; runs `PermissionHelper`; shows `"Grant Permissions"` pill when missing; transitions to Welcome/Home |
-| `TRD-UI-02` | `MainShellActivity` / `HomeFragment` (`05`) | `#FAF5EC` canvas; `"Hello <Name>"` + circular Wavey/Gallery avatar, live readiness bar computed from `PermissionHelper` + `RadioCheckHelper`, 2×2 eye-styled pastel cards (`Host Room`, `Join Mesh`, `Pick Track`, `Saved Logs` binding `SessionDao` and clearing active room if deleted), coral `"Share Any App Live"` card, shared 4-tab bottom nav (`SyncWave.NavIndicator` `64dp × 34dp`, `minHeight="76dp"` per `TRD-ARCH-05`) |
-| `TRD-UI-03` | `TeamFragment` (`06`) | `"No Active Team"` or `"Team: TEAM-XXXX"`, `"Search peers..."`, `"Require DJ Approval"` toggle (default `ON`), incoming `"<Peer> requests DJ [Accept] [Decline]"` banner, 2×3 pastel eye `PeerListAdapter` (`Speaker`/`Headset` + `DJ` crown) or honest empty/waiting hint |
-| `TRD-UI-04` | `MemberJoinActivity` (`03`) | `#FAF5EC` canvas; Wavey vector; 4-digit numeric `EditText` (`TEAM-XXXX`); disables `"Connect Mesh"` until 4 digits; shows discovery status & 1-tap retry |
-| `TRD-UI-05` | `StudioFragment` (`08`) | Top `#EB5A47` delay bar (`"No Active Session"` / real `"N Devices Synced • Xms Delay"`), real `"Active DJ • Source"` synced with `LiveCaptureUiListener`, signal-driven `WaveformView` (flat idle baseline when silent; live RMS or extracted peaks during playback), custom Wavey SeekBar + `[-10, +10 ms]` slider + `"±200ms BT"` chip, `"Request DJ"` (Member) / `"Reclaim DJ"` (Anchor) |
-| `TRD-UI-06` | `SplashActivity` / `SetupActivity` (`02`, `04`) | Screen `02` `AnimatedCoralWaveView` gliding left-to-right infinitely (`"Hi I'm Wavey! What's your Team ID?"` + quick ID pill + `"Next"` / `"Skip"`); Screen `04` `"Pick your setup"` 2×3 pastel grid + `"Start Syncing"` CTA |
-| `TRD-UI-07` | `TeamFragment` Buffer Section (`07`) | Revealed inside Team tab when Local Track is buffered; sky-blue track progress card (`"<Track> • X% Buffered"`), `"Connected Peers"` readiness rows (`Ready ✓`) with custom `progressbar_wavey`, gates `"READY TO SYNC PLAYBACK"` until all peers report `BUFFERED_READY` |
-| `TRD-UI-08` | `ProfileFragment` (`09`) | Circular customizable avatar (`ProfileAvatarHelper`: 6 Wavey themes or square-cropped Gallery photo), clean `"<Name>"` header (no role word) + live session status subtitle, 3 real stat pills (`Sessions`, `Peers`, `Sync ms` or `--`), smooth `WaveyDialogs` modals (`"Edit profile"` with capsule input, `"Mesh settings"` jitter selector, `"Device settings"` battery opt-in, `"Notifications"` app channel settings) |
+| `TRD-UI-01` | `SplashActivity` (`01`) | Full `#EB5A47` coral canvas; Wavey vector mascot; runs `PermissionHelper`; shows `"Grant Permissions"` pill when missing; routes first-time users through `AppTourActivity` (`PREF_TOUR_COMPLETED`) before `02` Welcome / Home |
+| `TRD-UI-02` | `MainShellActivity` / `HomeFragment` (`05`) | `#FAF5EC` canvas; `"Hello <Name>"` + circular Wavey/Gallery avatar, live readiness bar computed from `PermissionHelper` + `RadioCheckHelper`, 2×2 eye-styled pastel cards (`Host Room`, `Join Room`, `Pick Track`, `Saved Logs` binding `SessionDao` and clearing active room if deleted), coral `"Share Any App Live"` card, shared 4-tab bottom nav (`Home \| Room \| Studio \| Profile`, `SyncWave.NavIndicator` `64dp × 34dp`, `minHeight="76dp"` per `TRD-ARCH-05`) |
+| `TRD-UI-03` | `TeamFragment` (`06`) | `"No Active Room"` or `"Room: ROOM-XXXX"`, Host `cardHostRoomQr` (`RoomQrCodec` `512px` bitmap `"Scan to Join ROOM-XXXX"`), `"Search peers..."`, `"Require DJ Approval"` toggle (default `ON`), incoming `"<Peer> requests DJ [Accept] [Decline]"` banner, 2×3 pastel eye `PeerListAdapter` (`Speaker`/`Headset` + `DJ` crown) or honest empty/waiting hint |
+| `TRD-UI-04` | `MemberJoinActivity` (`03`) + `QrScannerActivity` | `#FAF5EC` canvas; Wavey vector; 4-digit numeric `EditText` (`ROOM-XXXX`), `"Join Room"` CTA + `"Scan Room QR Code"` launching offline Camera2 + ZXing `QrScannerActivity`; adaptive Wi-Fi/Location gating (`allowWithoutP2pLocation` when LAN IPv4/Hotspot active) & `20 s` discovery retry |
+| `TRD-UI-05` | `StudioFragment` (`08`) | Top `#EB5A47` delay bar (`"No Active Room"` / real `"N Devices Synced • Xms Delay"`), real `"Active DJ • Source"` synced with `LiveCaptureUiListener`, signal-driven `WaveformView` (flat idle baseline when silent; live RMS or extracted peaks during playback), custom Wavey SeekBar + `[-10, +10 ms]` slider + `"±200ms BT"` chip, `"Request DJ"` (Member) / `"Reclaim DJ"` (Anchor) |
+| `TRD-UI-06` | `SplashActivity` / `SetupActivity` (`02`, `04`) | Screen `02` `AnimatedCoralWaveView` gliding left-to-right infinitely (`"Hi I'm Wavey! What's your Room ID?"` + quick ID pill + `"Next"` / `"Skip"`); Screen `04` `"Pick your setup"` 2×3 pastel grid + `"Start Syncing"` CTA |
+| `TRD-UI-07` | `TeamFragment` Buffer Section (`07`) | Revealed inside Room tab when Local Track is buffered; sky-blue track progress card (`"<Track> • X% Buffered"`), `"Connected Peers"` readiness rows (`Ready ✓`) with custom `progressbar_wavey`, gates `"READY TO SYNC PLAYBACK"` until all peers report `BUFFERED_READY` |
+| `TRD-UI-08` | `ProfileFragment` (`09`) | Circular customizable avatar (`ProfileAvatarHelper`: 6 Wavey themes or square-cropped Gallery photo), clean `"<Name>"` header (no role word) + live room status (`Active in ROOM-XXXX`), 3 real stat pills (`Sessions`, `Peers`, `Sync ms` or `--`), grouped cards **`PREFERENCES & AUDIO`** (`"Edit profile"`, `"Mesh settings"`, `"Device settings"`, `"Notifications"`) and **`HELP, GUIDE & LEGAL`** (`"User Manual"`, `"Privacy Policy"`, `"Contact Us"`) + MAD project version footer |
+| `TRD-UI-09` | `AppTourActivity` | Cream pastel canvas; `Tour X of 4` pill + `Skip Tour`; horizontal swipe + `Back`/`Next Step`/`Start SyncWave`; 4 pastel cards + numbered checklist rows explaining Overview, 3 Connect Methods, Audio Sources, and DJ/Studio; persists `PREF_TOUR_COMPLETED` |
+| `TRD-UI-10` | `UserManualActivity` | Scrollable collapsible Wavey cards (`+`/`−` toggle) + top `Replay Interactive App Tour` banner; numbered steps for QR Join, Hotspot/Wi-Fi LAN (`UDP 45456` / `TCP 45455`), Offline Wi-Fi Direct, Live Any-App Capture, Local Track Sync, DJ Handoff, Sync Slider, and Battery Optimization |
+| `TRD-UI-11` | `InfoPageActivity` (`PRIVACY` / `CONTACT`) | Single Activity (`EXTRA_PAGE_TYPE`): Privacy Policy (`100%` offline zero-tracking statement, permission purposes, `allowBackup="false"`, log deletion) or Contact Us (Developer `Mst. Ajinkya Nitesh Furange`, `Computer Engineering Department`, `Vidyavardhini's Bhausaheb Vartak Polytechnic`, MAD Mini/Micro Project attribution, tap-to-dial/copy `+91 8108171769`, tap-to-email/copy `furange.ajinkya@gmail.com`) |
 
 ### 11.3 Security & Isolation (`TRD-SEC-01..03`)
 - **`TRD-SEC-01` (Room & Token Auth):** Discovery scoped to `sw_team=XXXX`; `HANDSHAKE` verifies SHA-256 token before opening UDP stream or accepting control frames.
@@ -480,7 +486,7 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 | `ERR_RADIO_OFF` | Wi-Fi or legacy Location disabled | Block mesh start; show OS settings dialog |
 | `ERR_PROJECTION_DENIED` | Host cancelled `MediaProjection` consent | Remain in `HostDashboardActivity` idle; allow retry or Local Mode |
 | `ERR_CAPTURE_BLOCKED_OS` | `>= 2000 ms` zero-PCM during active `AudioPlaybackCallback` | Show `"Protected or call audio blocked by Android policy"` (`AMB-10`) |
-| `ERR_DISCOVERY_TIMEOUT` | No Host found within `15,000 ms` | Stop discovery; show `"Team not found"` + 1-tap `"Retry"` |
+| `ERR_DISCOVERY_TIMEOUT` | No Host found within `20,000 ms` | Stop discovery; show `"Room not found"` + QR / retry tip |
 | `ERR_ROOM_FULL` | `activePeers.size() >= 8` | Emit `ERROR_REJECT(ROOM_FULL)` and disconnect |
 | `ERR_FILE_CORRUPT` | SHA-256 mismatch or `MediaPlayer` prepare failure | Purge partial cache; emit `BUFFERED_READY(FAILED)` |
 | `ERR_SYNC_DEGRADED` | `< 3` valid Ping/Pong probes or `RTT > 80 ms` | Retry burst once; show amber `"High Wi-Fi Interference"` indicator |
