@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PRD-001` |
-| **Version** | `2.4.2` |
+| **Version** | `2.6.0` |
 | **Effective Date** | `2026-12-16` |
 | **Status** | `Released & Verified` |
-| **Baseline Sources** | [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-006`) + [image.png](./image.png) |
+| **Baseline Sources** | [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-008`) + [image.png](./image.png) |
 | **Companion Documents** | [TRD.md](./TRD.md), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
 | **Course / Framework** | Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI |
 | **Target Platform** | Android-First Native (`minSdk=26` Member/Local Mode; `API 29+` Universal Capture Host; `targetSdk=34`) |
@@ -26,6 +26,7 @@
 | `2.3.0` | `2026-12-15` | `CR-2026-005` | PM & Systems Audit upgrades: Single-Shell Fragment navigation (`MainShellActivity`), bounded 200-session SQLite retention (`PRD-FR-08.1`), HAL-safe headphone Silent Relay guidance (`PRD-FR-09.5`), and Android 14 single-use `MediaProjection` privacy lifecycle (`PRD-FR-11.3`). | SyncWave Product & Systems Engineering |
 | `2.4.2` | `2026-12-16` | `CR-2026-006` | Production & UX Polish Release: Play Protect Enhanced Fraud Protection compliance (replaced `NotificationListenerService` with `AudioManager.activePlaybackConfigurations`), eliminated all fake/implicit states (`WaveformView`, Studio banner, Profile sync `--`, real readiness), added own-developed `WaveyDialogs`, 6 Wavey avatars + Gallery picker, infinite `AnimatedCoralWaveView`, custom sliders, and active-session sync on log delete. | SyncWave Product & Systems Engineering |
 | `2.5.0` | `2026-12-16` | `CR-2026-007` | Multi-Path Offline Connection Upgrade & QR Code Room Join: Added `RoomQrCodec` (`SW2\|...`) & offline Camera2 QR scanner (`QrScannerActivity`), added simultaneous LAN UDP `45456` beacon + direct TCP + API 29+ direct Wi-Fi P2P group credential connect (`WifiP2pConfig.Builder`), eliminated Hotspot-P2P split-brain, and renamed all user-facing `"Team"` / `"TEAM-XXXX"` labels to `"Room"` / `"ROOM-XXXX"`. | SyncWave Product & Systems Engineering |
+| `2.6.0` | `2026-12-16` | `CR-2026-008` | First-Install Interactive App Tour (`AppTourActivity` + `PREF_TOUR_COMPLETED`), dedicated **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and reorganized **Profile** sections (`PREFERENCES & AUDIO` and `HELP, GUIDE & LEGAL`). | SyncWave Product & Systems Engineering |
 
 > **Modification Rule:** All future edits to product scope, user flows, or acceptance criteria MUST increment the version, log a `CR-YYYY-NNN` entry above, and propagate updates to [TRD.md](./TRD.md) and [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) per [README.md §4](./README.md#4-modification--change-management-workflow-future-development).
 

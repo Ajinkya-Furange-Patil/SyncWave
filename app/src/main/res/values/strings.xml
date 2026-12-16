@@ -107,8 +107,43 @@
     <string name="save_profile">Save Profile</string>
     <string name="cancel">Cancel</string>
     <string name="mesh_settings">Mesh settings</string>
+    <string name="mesh_settings_sub">Adjust live audio jitter buffer (35 / 50 / 80 ms)</string>
     <string name="device_settings">Device settings</string>
+    <string name="device_settings_sub">Disable battery optimization for background sync</string>
     <string name="notifications_setting">Notifications</string>
+    <string name="notifications_setting_sub">Manage active room &amp; playback alerts</string>
+    <string name="edit_profile_sub">Change display name, Wavey avatar or gallery photo</string>
+    <string name="profile_section_preferences">PREFERENCES &amp; AUDIO</string>
+    <string name="profile_section_guide_legal">HELP, GUIDE &amp; LEGAL</string>
+    <string name="user_manual">User Manual</string>
+    <string name="user_manual_sub">Exact step-by-step guide for QR, Hotspot, Wi-Fi Direct &amp; DJ sync</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="privacy_policy_sub">100% offline processing, permissions &amp; zero cloud tracking</string>
+    <string name="contact_us">Contact Us</string>
+    <string name="contact_us_sub">Developer details, college project info &amp; support</string>
+
+    <!-- App Tour (First Install Interactive Walkthrough) -->
+    <string name="tour_badge_fmt">Tour %1$d of %2$d</string>
+    <string name="tour_skip">Skip Tour</string>
+    <string name="tour_previous">Back</string>
+    <string name="tour_next">Next Step</string>
+    <string name="tour_finish">Start SyncWave</string>
+    <string name="replay_app_tour">Replay Interactive App Tour</string>
+
+    <!-- User Manual, Privacy & Contact Pages -->
+    <string name="manual_title">User Manual</string>
+    <string name="manual_subtitle">Exact steps for every connection &amp; audio sharing method</string>
+    <string name="privacy_title">Privacy Policy</string>
+    <string name="contact_title">Contact Us</string>
+    <string name="dev_name">Mst. Ajinkya Nitesh Furange</string>
+    <string name="dev_department">Computer Engineering Department</string>
+    <string name="dev_college">Vidyavardhini\'s Bhausaheb Vartak Polytechnic</string>
+    <string name="dev_project_note">Developed for MAD — Mobile Application Development Mini / Micro Project</string>
+    <string name="dev_phone">+91 8108171769</string>
+    <string name="dev_email">furange.ajinkya@gmail.com</string>
+    <string name="tap_to_call">Tap to Call</string>
+    <string name="tap_to_email">Tap to Email</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
 
     <!-- Diagnostics & History -->
     <string name="clear_all_history">Clear All</string>

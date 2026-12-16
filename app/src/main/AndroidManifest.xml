@@ -97,6 +97,18 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.AppTourActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.UserManualActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.InfoPageActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.MainShellActivity"
             android:exported="false"
             android:launchMode="singleTop" />

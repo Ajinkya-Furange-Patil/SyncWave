@@ -5,7 +5,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-RTM-001` |
-| **Version** | `2.4.2` |
+| **Version** | `2.6.0` |
 | **Effective Date** | `2026-12-16` |
 | **Status** | `Released & Verified` |
 | **Linked Specifications** | [SRS.md](./SRS.md), [PRD.md](./PRD.md), [TRD.md](./TRD.md), [README.md](./README.md) |
@@ -23,6 +23,7 @@
 | `2.3.0` | `2026-12-15` | `CR-2026-005` | PM & Systems Audit upgrades: Single-Shell navigation (`TRD-ARCH-05`), Android 14 `RECEIVER_EXPORTED` (`TRD-PERM-04`) & single-use `MediaProjection` (`TRD-DJ-04`), 3-stage Wi-Fi Direct discovery, `Oboe` `44.1/48 kHz` SRC (`TC-AUDIO-03`), and `TC-ARCH-01`. | SyncWave Systems QA & Architecture |
 | `2.4.2` | `2026-12-16` | `CR-2026-006` | Play Protect compliance (`NotificationListenerService` removed), `BottomNavigationView` recursion fix & symmetric pill (`MainShellNavigationTest`), custom `WaveyDialogs` & `ProfileAvatarHelper` (6 Wavey avatars + Gallery picker), infinite `AnimatedCoralWaveView`, zero-fake-state UI, and live capture peak/standby sync. | SyncWave Systems QA & Architecture |
 | `2.5.0` | `2026-12-16` | `CR-2026-007` | Multi-path P2P + LAN UDP `45456` discovery, offline Camera2 + ZXing Room QR join (`RoomQrCodec`, `QrScannerActivity`), direct API 29+ Wi-Fi P2P group join, and full UI rename from `"Team"` to `"Room"`. | SyncWave Systems QA & Architecture |
+| `2.6.0` | `2026-12-16` | `CR-2026-008` | Added first-install 4-step interactive App Tour (`AppTourActivity`), expandable **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and organized Profile settings layout (`PREFERENCES & AUDIO` + `HELP, GUIDE & LEGAL`). | SyncWave Systems QA & Architecture |
 
 ---
 

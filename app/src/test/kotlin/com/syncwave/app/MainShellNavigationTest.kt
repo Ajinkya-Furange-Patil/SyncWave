@@ -1,11 +1,16 @@
 package com.syncwave.app
 
+import android.content.Intent
 import android.os.Looper
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.button.MaterialButton
 import com.syncwave.app.mesh.RoomQrCodec
+import com.syncwave.app.ui.AppTourActivity
 import com.syncwave.app.ui.HomeFragment
+import com.syncwave.app.ui.InfoPageActivity
 import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.ui.MemberJoinActivity
 import com.syncwave.app.ui.ProfileFragment
@@ -13,6 +18,8 @@ import com.syncwave.app.ui.QrScannerActivity
 import com.syncwave.app.ui.SetupActivity
 import com.syncwave.app.ui.StudioFragment
 import com.syncwave.app.ui.TeamFragment
+import com.syncwave.app.ui.UserManualActivity
+import com.syncwave.app.util.Constants
 import com.syncwave.app.ui.widget.AnimatedCoralWaveView
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import org.junit.Assert.assertEquals
@@ -69,6 +76,9 @@ class MainShellNavigationTest {
         val profileName = activity.findViewById<TextView>(R.id.tvProfileNameRole).text.toString()
         assertFalse(profileName.contains("Anchor Host"))
         assertEquals("--", activity.findViewById<TextView>(R.id.tvStatSyncMs).text.toString())
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.rowUserManual).visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.rowPrivacyPolicy).visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.rowContactUs).visibility)
 
         nav.selectedItemId = R.id.nav_home
         activity.supportFragmentManager.executePendingTransactions()
@@ -111,6 +121,61 @@ class MainShellNavigationTest {
         Robolectric.buildActivity(MemberJoinActivity::class.java).setup()
         Robolectric.buildActivity(QrScannerActivity::class.java).setup()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `AppTourActivity steps through all 4 slides and persists tour_completed`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        ctx.getSharedPreferences(Constants.PREFS_NAME, 0).edit().clear().commit()
+
+        val tour = Robolectric.buildActivity(AppTourActivity::class.java).setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("Tour 1 of 4", tour.findViewById<TextView>(R.id.tvTourStepBadge).text.toString())
+        val nextBtn = tour.findViewById<MaterialButton>(R.id.btnTourNext)
+        nextBtn.performClick()
+        assertEquals("Tour 2 of 4", tour.findViewById<TextView>(R.id.tvTourStepBadge).text.toString())
+        nextBtn.performClick()
+        assertEquals("Tour 3 of 4", tour.findViewById<TextView>(R.id.tvTourStepBadge).text.toString())
+        nextBtn.performClick()
+        assertEquals("Tour 4 of 4", tour.findViewById<TextView>(R.id.tvTourStepBadge).text.toString())
+
+        nextBtn.performClick()
+        assertTrue(ctx.getSharedPreferences(Constants.PREFS_NAME, 0).getBoolean(Constants.PREF_TOUR_COMPLETED, false))
+    }
+
+    @Test
+    fun `UserManualActivity and InfoPageActivity render guide, privacy, and developer contact details`() {
+        val manual = Robolectric.buildActivity(UserManualActivity::class.java).setup().get()
+        assertTrue(manual.findViewById<LinearLayout>(R.id.manualSectionsContainer).childCount >= 6)
+
+        val privacyIntent = Intent(RuntimeEnvironment.getApplication(), InfoPageActivity::class.java)
+            .putExtra(InfoPageActivity.EXTRA_PAGE_TYPE, InfoPageActivity.PAGE_PRIVACY)
+        val privacy = Robolectric.buildActivity(InfoPageActivity::class.java, privacyIntent).setup().get()
+        assertEquals(privacy.getString(R.string.privacy_title), privacy.findViewById<TextView>(R.id.tvInfoTitle).text.toString())
+
+        val contactIntent = Intent(RuntimeEnvironment.getApplication(), InfoPageActivity::class.java)
+            .putExtra(InfoPageActivity.EXTRA_PAGE_TYPE, InfoPageActivity.PAGE_CONTACT)
+        val contact = Robolectric.buildActivity(InfoPageActivity::class.java, contactIntent).setup().get()
+        assertEquals(contact.getString(R.string.contact_title), contact.findViewById<TextView>(R.id.tvInfoTitle).text.toString())
+
+        val contactContainer = contact.findViewById<LinearLayout>(R.id.infoCardsContainer)
+        val allText = collectTexts(contactContainer)
+        assertTrue(allText.contains("Mst. Ajinkya Nitesh Furange"))
+        assertTrue(allText.contains("Computer Engineering Department"))
+        assertTrue(allText.contains("Vidyavardhini's Bhausaheb Vartak Polytechnic"))
+        assertTrue(allText.contains("+91 8108171769"))
+        assertTrue(allText.contains("furange.ajinkya@gmail.com"))
+    }
+
+    private fun collectTexts(view: View): String {
+        if (view is TextView) return view.text.toString()
+        if (view !is android.view.ViewGroup) return ""
+        val sb = StringBuilder()
+        for (i in 0 until view.childCount) {
+            sb.append(collectTexts(view.getChildAt(i))).append('\n')
+        }
+        return sb.toString()
     }
 
     @Test

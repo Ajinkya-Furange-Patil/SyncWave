@@ -2,9 +2,9 @@
 
 **Project:** SyncWave — Offline Mesh Multi-Device Synchronized Audio System  
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
-**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-006`)  
+**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-008`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
-**Document & Release Version:** `2.5.0`  
+**Document & Release Version:** `2.6.0`  
 **Last Updated:** `2026-12-16`  
 
 > **Ready-to-Use Android APK:** Download the latest signed, R8-minified APK (`arm64-v8a` / `armeabi-v7a`) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.
@@ -13,7 +13,7 @@
 
 ## 1. Document Suite Overview
 
-This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.5.0`, built with Kotlin + C++17 NDK + Oboe + Wi-Fi Direct / LAN UDP+TCP + Offline QR Join):
+This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.6.0`, built with Kotlin + C++17 NDK + Oboe + Wi-Fi Direct / LAN UDP+TCP + Offline QR Join + Interactive App Tour & User Manual):
 
 1. **Fixed Network Anchor (`192.168.49.1`) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable Wi-Fi Direct Group Owner and Master Clock while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the Wi-Fi Direct network. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
 2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations or Play Protect restricted permissions (`AudioManager.activePlaybackConfigurations`, zero `NotificationListenerService`).

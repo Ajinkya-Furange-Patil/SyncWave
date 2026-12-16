@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import com.syncwave.app.BuildConfig
 import com.syncwave.app.R
 import com.syncwave.app.databinding.FragmentProfileBinding
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
@@ -111,6 +112,27 @@ class ProfileFragment : Fragment(), RefreshableTab {
                 Toast.makeText(requireContext(), "Notification settings unavailable", Toast.LENGTH_SHORT).show()
             }
         }
+
+        binding.rowUserManual.setOnClickListener {
+            startActivity(Intent(requireContext(), UserManualActivity::class.java))
+        }
+
+        binding.rowPrivacyPolicy.setOnClickListener {
+            startActivity(
+                Intent(requireContext(), InfoPageActivity::class.java)
+                    .putExtra(InfoPageActivity.EXTRA_PAGE_TYPE, InfoPageActivity.PAGE_PRIVACY)
+            )
+        }
+
+        binding.rowContactUs.setOnClickListener {
+            startActivity(
+                Intent(requireContext(), InfoPageActivity::class.java)
+                    .putExtra(InfoPageActivity.EXTRA_PAGE_TYPE, InfoPageActivity.PAGE_CONTACT)
+            )
+        }
+
+        binding.tvProfileFooterVersion.text =
+            "SyncWave v${BuildConfig.VERSION_NAME} • MAD Mini / Micro Project"
 
         refreshUi()
     }

@@ -19,6 +19,13 @@ class SplashActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySplashBinding
     private var askedOnce = false
+    private var launchedTourThisSession = false
+
+    private val tourLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        showWelcomeOrMain()
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -90,6 +97,19 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun proceedNext() {
+        val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+        if (!prefs.getBoolean(Constants.PREF_TOUR_COMPLETED, false) && !launchedTourThisSession) {
+            launchedTourThisSession = true
+            tourLauncher.launch(
+                Intent(this, AppTourActivity::class.java)
+                    .putExtra(AppTourActivity.EXTRA_FROM_ONBOARDING, true)
+            )
+            return
+        }
+        showWelcomeOrMain()
+    }
+
+    private fun showWelcomeOrMain() {
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
         if (!prefs.getBoolean(Constants.PREF_ONBOARDED, false)) {
             binding.onboardingOverlay.visibility = View.VISIBLE
