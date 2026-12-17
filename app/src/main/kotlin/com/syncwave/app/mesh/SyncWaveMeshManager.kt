@@ -789,9 +789,10 @@ class SyncWaveMeshManager(
 
     private fun buildPacket(type: String, payload: JSONObject): ControlPacket {
         return ControlPacket(
-            protocolVersion = Constants.PROTOCOL_VERSION,
             type = type,
+            protocolVersion = Constants.PROTOCOL_VERSION,
             seq = seqCounter.getAndIncrement(),
+            senderTsMs = SystemClock.elapsedRealtime(),
             payload = payload
         )
     }
