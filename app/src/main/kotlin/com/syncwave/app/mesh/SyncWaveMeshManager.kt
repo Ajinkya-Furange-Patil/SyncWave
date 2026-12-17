@@ -109,7 +109,9 @@ class SyncWaveMeshManager(
                 sessionDao.insertSession(teamCode, "HOST")
             }
         }
-        NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = true)
+        if (NativeAudioBridge.isLoaded) {
+            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = true)
+        }
         activeTransport.startHosting(teamCode, deviceName, this)
         schedulePeriodicRecalibration(Constants.SYNC_RECALIBRATE_LIVE_MS)
     }
@@ -130,7 +132,9 @@ class SyncWaveMeshManager(
         clockSync.reset()
         activeTransport = primaryTransport
 
-        NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
+        if (NativeAudioBridge.isLoaded) {
+            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
+        }
         activeTransport.startJoining(teamCode, deviceName, this)
     }
 
@@ -142,7 +146,9 @@ class SyncWaveMeshManager(
         clockSync.reset()
         activeTransport = primaryTransport
 
-        NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
+        if (NativeAudioBridge.isLoaded) {
+            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
+        }
         activeTransport.startJoiningWithQr(qrPayload, deviceName, this)
         return parsed.roomCode
     }
@@ -162,9 +168,11 @@ class SyncWaveMeshManager(
         }
 
         activeTransport.stopAll()
-        runCatching {
-            NativeAudioBridge.nativeStopPlayback()
-            NativeAudioBridge.nativeStopSocket()
+        if (NativeAudioBridge.isLoaded) {
+            runCatching {
+                NativeAudioBridge.nativeStopPlayback()
+                NativeAudioBridge.nativeStopSocket()
+            }
         }
         verifiedPeers.clear()
         pingSamples.clear()
@@ -338,7 +346,9 @@ class SyncWaveMeshManager(
                 val theta = packet.payload.optLong("theta_ms", 0L)
                 val rtt = packet.payload.optLong("rtt_ms", 0L)
                 clockSync.applyCalibration(theta, rtt)
-                NativeAudioBridge.nativeSetSyncParams(theta, Constants.DEFAULT_JITTER_MS, 0)
+                if (NativeAudioBridge.isLoaded) {
+                    NativeAudioBridge.nativeSetSyncParams(theta, Constants.DEFAULT_JITTER_MS, 0)
+                }
             }
             ControlPacket.TYPE_OUTPUT_UPDATE -> {
                 val outType = runCatching {
@@ -386,7 +396,9 @@ class SyncWaveMeshManager(
                 val djId = packet.payload.optString("dj_id", DjTokenManager.ANCHOR_ID)
                 val jitter = packet.payload.optInt("jitter_ms", Constants.DEFAULT_JITTER_MS)
                 val source = packet.payload.optString("source_app", "System Audio")
-                NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                if (NativeAudioBridge.isLoaded) {
+                    NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                }
                 recordLiveSourceHistory(source)
                 mainHandler.post { listener?.onStreamStarted(streamId, djId, jitter, source) }
             }
@@ -412,7 +424,9 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_DJ_CHANGED -> {
                 val djId = packet.payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
                 val streamId = packet.payload.optInt("stream_id", 1)
-                NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                if (NativeAudioBridge.isLoaded) {
+                    NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                }
                 mainHandler.post { listener?.onActiveDjUpdated(djId, streamId) }
             }
             ControlPacket.TYPE_SESSION_ENDED -> {
@@ -561,6 +575,7 @@ class SyncWaveMeshManager(
     }
 
     private fun updateNativePeerTargets() {
+        if (!NativeAudioBridge.isLoaded) return
         val addrMap = activeTransport.getPeerAddresses()
         val ips = addrMap.values.map { NativeAudioBridge.inetToNetworkInt(it) }.filter { it != 0 }.toIntArray()
         NativeAudioBridge.nativeSetPeerTargets(ips)
@@ -622,9 +637,11 @@ class SyncWaveMeshManager(
     }
 
     override fun onActiveDjChanged(newDjId: String, newStreamId: Int) {
-        val djAddr = activeTransport.getPeerAddresses()[newDjId]
-        val djIpInt = if (newDjId == DjTokenManager.ANCHOR_ID) 0 else NativeAudioBridge.inetToNetworkInt(djAddr)
-        NativeAudioBridge.nativeSetRelaySource(djIpInt, newStreamId)
+        if (NativeAudioBridge.isLoaded) {
+            val djAddr = activeTransport.getPeerAddresses()[newDjId]
+            val djIpInt = if (newDjId == DjTokenManager.ANCHOR_ID) 0 else NativeAudioBridge.inetToNetworkInt(djAddr)
+            NativeAudioBridge.nativeSetRelaySource(djIpInt, newStreamId)
+        }
 
         verifiedPeers.replaceAll { id, peer -> peer.copy(isActiveDj = (id == newDjId)) }
         notifyPeers()

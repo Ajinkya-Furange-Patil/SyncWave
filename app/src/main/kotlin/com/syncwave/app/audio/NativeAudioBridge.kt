@@ -7,8 +7,16 @@ import java.nio.ByteOrder
 
 object NativeAudioBridge {
 
+    var isLoaded: Boolean = false
+        private set
+
     init {
-        System.loadLibrary("syncwave_core")
+        isLoaded = try {
+            System.loadLibrary("syncwave_core")
+            true
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
     }
 
     external fun nativeStartSocket(port: Int, isAnchor: Boolean): Boolean

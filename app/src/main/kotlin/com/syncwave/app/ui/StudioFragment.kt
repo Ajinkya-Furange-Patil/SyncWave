@@ -32,7 +32,7 @@ class StudioFragment : Fragment(), RefreshableTab {
                 b.seekTrackProgress.max = 100
             } else if (shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
                 val peak = shell.coreService?.latestLivePeakRms()
-                    ?: NativeAudioBridge.nativeGetLatestPeakRms()
+                    ?: if (NativeAudioBridge.isLoaded) NativeAudioBridge.nativeGetLatestPeakRms() else 0
                 b.waveformView.pushLivePeakRms(peak)
             } else {
                 val player = shell.coreService?.localPlayer
@@ -145,7 +145,9 @@ class StudioFragment : Fragment(), RefreshableTab {
         val theta = shell.app.meshManager.clockSync.thetaMs
         val jitter = shell.getSharedPreferences(Constants.PREFS_NAME, 0)
             .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-        NativeAudioBridge.nativeSetSyncParams(theta, jitter, offsetMs)
+        if (NativeAudioBridge.isLoaded) {
+            NativeAudioBridge.nativeSetSyncParams(theta, jitter, offsetMs)
+        }
         shell.coreService?.localPlayer?.setUserOffsetMs(offsetMs)
     }
 
