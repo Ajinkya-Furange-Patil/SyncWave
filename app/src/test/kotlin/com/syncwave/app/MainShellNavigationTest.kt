@@ -207,10 +207,11 @@ class MainShellNavigationTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `Home Saved Logs paginates at 10+ items and tapping opens that exact Room in Room section`() {
         val ctx = RuntimeEnvironment.getApplication()
         val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        Shadows.shadowOf(wifiMgr).setIsWifiEnabled(true)
+        wifiMgr.isWifiEnabled = true
 
         val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
         val activity = controller.get()
