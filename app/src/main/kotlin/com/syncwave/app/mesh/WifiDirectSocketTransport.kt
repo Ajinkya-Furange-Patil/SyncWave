@@ -653,25 +653,20 @@ class WifiDirectSocketTransport(
             Constants.SERVICE_TYPE_DNS_SD,
             record
         )
-        mgr.clearLocalServices(ch, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() {
-                runCatching {
-                    mgr.addLocalService(ch, serviceInfo, object : WifiP2pManager.ActionListener {
-                        override fun onSuccess() = onComplete()
-                        override fun onFailure(reason: Int) = onComplete()
-                    })
-                }.onFailure { onComplete() }
-            }
-
-            override fun onFailure(reason: Int) {
-                runCatching {
-                    mgr.addLocalService(ch, serviceInfo, object : WifiP2pManager.ActionListener {
-                        override fun onSuccess() = onComplete()
-                        override fun onFailure(reason: Int) = onComplete()
-                    })
-                }.onFailure { onComplete() }
-            }
-        })
+        val addSvc = {
+            runCatching {
+                mgr.addLocalService(ch, serviceInfo, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() = onComplete()
+                    override fun onFailure(reason: Int) = onComplete()
+                })
+            }.onFailure { onComplete() }
+        }
+        runCatching {
+            mgr.clearLocalServices(ch, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() = addSvc()
+                override fun onFailure(reason: Int) = addSvc()
+            })
+        }.onFailure { addSvc() }
     }
 
     @SuppressLint("MissingPermission")
