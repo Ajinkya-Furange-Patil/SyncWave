@@ -267,6 +267,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
         if (currentCode.isNotBlank() || hasSelectedAudio) {
             coreService?.stopAllAndSelf(notifyUi = false)
+                ?: app.meshManager.stopSession(broadcastEnd = true)
             clearSessionUiState()
         }
 
@@ -344,6 +345,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun endCurrentSession() {
         coreService?.stopAllAndSelf(notifyUi = false)
+            ?: app.meshManager.stopSession(broadcastEnd = true)
         clearSessionUiState()
         refreshVisibleFragment()
         switchTab(R.id.nav_home)
@@ -351,6 +353,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun endActiveSessionKeepingTab() {
         coreService?.stopAllAndSelf(notifyUi = false)
+            ?: app.meshManager.stopSession(broadcastEnd = true)
         clearSessionUiState()
         refreshVisibleFragment()
     }
