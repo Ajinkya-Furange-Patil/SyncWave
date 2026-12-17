@@ -1,5 +1,6 @@
 package com.syncwave.app.service
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -18,6 +19,7 @@ class SyncWaveTileService : TileService() {
         refreshTile()
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, MainShellActivity::class.java).apply {
