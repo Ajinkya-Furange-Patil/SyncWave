@@ -9,6 +9,7 @@ option(BUILD_HOST_TESTS "Build host C++ unit tests without Android NDK" OFF)
 if(BUILD_HOST_TESTS)
     enable_testing()
     add_executable(test_syncwave_core
+        ChaCha20Poly1305.cpp
         ImaAdpcmCodec.cpp
         JitterClockResampler.cpp
         tests/test_adpcm_ringbuffer.cpp
@@ -21,6 +22,7 @@ else()
     find_library(log-lib log)
 
     add_library(syncwave_core SHARED
+        ChaCha20Poly1305.cpp
         ImaAdpcmCodec.cpp
         JitterClockResampler.cpp
         OboePlaybackEngine.cpp

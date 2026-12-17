@@ -26,6 +26,7 @@ class MemberJoinActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMemberJoinBinding
     private lateinit var app: SyncWaveApplication
+    private var joinedSuccessfully = false
 
     private val qrScanLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -70,13 +71,24 @@ class MemberJoinActivity : AppCompatActivity() {
             if (!Constants.TEAM_CODE_REGEX.matches(code)) return@setOnClickListener
             connectWithPayload(qrPayload = null, manualCode = code)
         }
+
+        binding.tvToggleRoomKey.setOnClickListener {
+            val showing = binding.etRoomPasscode.visibility == View.VISIBLE
+            binding.etRoomPasscode.visibility = if (showing) View.GONE else View.VISIBLE
+            if (!showing) {
+                binding.etRoomPasscode.requestFocus()
+            } else {
+                binding.etRoomPasscode.setText("")
+            }
+        }
+
+        binding.tvJoinDiagnostics.setOnClickListener {
+            WaveyDialogs.showDiagnostics(this, app.meshManager.getDiagnosticsReport())
+        }
     }
 
     private fun connectWithPayload(qrPayload: String?, manualCode: String) {
-        val parsedQr = if (qrPayload != null) RoomQrCodec.parse(qrPayload) else null
-        val allowWithoutP2pLocation = parsedQr?.lanIps?.isNotEmpty() == true ||
-            RoomQrCodec.getLocalIpv4Addresses().isNotEmpty()
-        if (!ensureRadiosReady(requireLocation = !allowWithoutP2pLocation)) return
+        if (!ensureNetworkReady()) return
 
         binding.pbConnecting.visibility = View.VISIBLE
         binding.tvJoinStatus.text = getString(R.string.searching_team_fmt, manualCode)
@@ -86,6 +98,7 @@ class MemberJoinActivity : AppCompatActivity() {
         app.meshManager.listener = object : SyncWaveMeshManager.MeshEventListener {
             override fun onPeersUpdated(peers: List<PeerDevice>) {
                 if (peers.isNotEmpty()) {
+                    joinedSuccessfully = true
                     startActivity(Intent(this@MemberJoinActivity, MainShellActivity::class.java).putExtra("tab", "STUDIO"))
                     finish()
                 }
@@ -105,6 +118,15 @@ class MemberJoinActivity : AppCompatActivity() {
                 binding.btnScanRoomQr.isEnabled = true
             }
 
+            override fun onKeyRequiredForRoom(roomCode: String) {
+                binding.pbConnecting.visibility = View.GONE
+                binding.etRoomPasscode.visibility = View.VISIBLE
+                binding.etRoomPasscode.requestFocus()
+                binding.tvJoinStatus.setText(R.string.room_key_required_prompt)
+                binding.btnConnectMesh.isEnabled = true
+                binding.btnScanRoomQr.isEnabled = true
+            }
+
             override fun onActiveDjUpdated(djId: String, streamId: Int) = Unit
             override fun onDjApprovalPrompt(request: com.syncwave.app.mesh.PendingDjRequest) = Unit
             override fun onDjDecisionReceived(approved: Boolean, reason: String) = Unit
@@ -119,18 +141,18 @@ class MemberJoinActivity : AppCompatActivity() {
         if (qrPayload != null) {
             app.meshManager.startJoiningFromQr(qrPayload)
         } else {
-            app.meshManager.startJoining(manualCode)
+            val passcode = binding.etRoomPasscode.text?.toString().orEmpty().trim()
+            app.meshManager.startJoining(manualCode, passcode = passcode)
         }
     }
 
-    private fun ensureRadiosReady(requireLocation: Boolean): Boolean {
+    private fun ensureNetworkReady(): Boolean {
         val status = RadioCheckHelper.checkRadios(this)
-        val hasAnyLanIp = RoomQrCodec.getLocalIpv4Addresses().isNotEmpty()
-        if (!status.wifiEnabled && !hasAnyLanIp) {
+        if (!status.isLocalMeshReady) {
             WaveyDialogs.showAction(
                 context = this,
                 title = "Enable Wi-Fi",
-                message = "Turn on Wi-Fi (or connect to Host's Hotspot) to join a SyncWave Room.",
+                message = "Turn on Wi-Fi or connect to the Host's Hotspot to join a SyncWave Room.",
                 positiveLabel = "Open Wi-Fi",
                 negativeLabel = "Cancel"
             ) {
@@ -138,18 +160,16 @@ class MemberJoinActivity : AppCompatActivity() {
             }
             return false
         }
-        if (requireLocation && !RadioCheckHelper.isOsLocationEnabled(this)) {
-            WaveyDialogs.showAction(
-                context = this,
-                title = "Enable Location",
-                message = "Android phones require Location ON to discover nearby Wi-Fi Direct rooms cleanly.",
-                positiveLabel = "Settings",
-                negativeLabel = "Cancel"
-            ) {
-                runCatching { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
-            }
-            return false
-        }
         return true
+    }
+
+    override fun onDestroy() {
+        if (!joinedSuccessfully && isFinishing) {
+            app.meshManager.listener = null
+            if (app.meshManager.currentTeamCode.isNotEmpty()) {
+                app.meshManager.stopSession(broadcastEnd = false)
+            }
+        }
+        super.onDestroy()
     }
 }

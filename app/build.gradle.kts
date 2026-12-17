@@ -19,8 +19,8 @@ android {
         applicationId = "com.syncwave.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "2.8.0"
+        versionCode = 20
+        versionName = "3.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -36,6 +36,12 @@ android {
         viewBinding = true
         prefab = true
         buildConfig = true
+    }
+
+    dependenciesInfo {
+        // Strip encrypted Google dependency signing block for F-Droid / IzzyOnDroid reproducibility
+        includeInApk = false
+        includeInBundle = false
     }
 
     splits {
@@ -140,9 +146,6 @@ dependencies {
 
     // Low-latency native audio engine (C++ Prefab)
     implementation("com.google.oboe:oboe:1.9.0")
-
-    // Optional Google Nearby Connections fallback behind MeshTransport (SRS-2.6)
-    implementation("com.google.android.gms:play-services-nearby:19.3.0")
 
     // Pure-Java QR encode/decode (~60 KB post-R8, 100% offline)
     implementation("com.google.zxing:core:3.5.3")

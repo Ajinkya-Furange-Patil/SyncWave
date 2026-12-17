@@ -49,20 +49,20 @@ class AppTourActivity : AppCompatActivity() {
         listOf(
             TourSlide(
                 eyebrow = "STEP 1 • OVERVIEW",
-                title = "Group Audio Sync, Zero Internet",
-                summary = "Turn multiple Android phones into one synchronized speaker or headphone wall — works offline.",
+                title = "Group Audio Sync, Local Network Mesh",
+                summary = "Turn multiple Android phones into one synchronized speaker or headphone wall over local Wi-Fi or Hotspot — zero cloud servers.",
                 heroBgRes = R.color.sw_pastel_amber,
                 iconRes = R.drawable.ic_wavey_mascot,
                 bullets = listOf(
                     TourBullet(
                         "1",
                         "One Host, Up to 8 Friends",
-                        "Create a Room on one phone (Host) and invite friends nearby using a QR code or 4-digit Room ID."
+                        "Create a Room on one phone (Host) and connect friends over shared Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot."
                     ),
                     TourBullet(
                         "2",
                         "20ms Clock Synchronization",
-                        "SyncWave aligns playback timestamps over your local radio mesh so beats land together."
+                        "SyncWave aligns playback timestamps over TCP 45455 & UDP 45454 so beats land together."
                     ),
                     TourBullet(
                         "3",
@@ -74,24 +74,24 @@ class AppTourActivity : AppCompatActivity() {
             TourSlide(
                 eyebrow = "STEP 2 • CONNECT PHONES",
                 title = "3 Easy Ways to Join a Room",
-                summary = "Pick any method below depending on where you are with friends.",
+                summary = "Pick the network option that works best where you are.",
                 heroBgRes = R.color.sw_pastel_sky,
                 iconRes = R.drawable.ic_qr_scan,
                 bullets = listOf(
                     TourBullet(
                         "1",
-                        "Method A: Scan Room QR Code (Fastest)",
-                        "Host opens the Room tab -> Friend taps Join Room -> Scan Room QR Code for instant offline pairing."
+                        "Method A: Mobile Hotspot or Same Wi-Fi + QR",
+                        "Put both phones on the same Wi-Fi or Host's Hotspot -> Friend scans the Room QR to connect in < 1 second."
                     ),
                     TourBullet(
                         "2",
-                        "Method B: Hotspot / Shared Wi-Fi + Room ID",
-                        "Turn on Host Mobile Hotspot (or use same Wi-Fi) -> Friend enters the 4-digit Room ID (e.g., 4092)."
+                        "Method B: 1-Tap Instant Hotspot (No Router)",
+                        "No Wi-Fi around? Host taps 'Instant Hotspot' in Room tab -> Friend scans QR to join the local AP automatically."
                     ),
                     TourBullet(
                         "3",
-                        "Method C: Pure Offline Wi-Fi Direct",
-                        "Keep Wi-Fi + OS Location ON on both phones -> Host creates Room -> Friend enters 4-digit ID."
+                        "Method C: Typed 4-Digit ID (mDNS)",
+                        "On shared Wi-Fi/Hotspot, Friend simply types the 4-digit Room ID and mDNS finds the Host automatically."
                     )
                 )
             ),

@@ -60,18 +60,18 @@ class InfoPageActivity : AppCompatActivity() {
             buildHeroCard(
                 bgColorRes = R.color.sw_pastel_sky,
                 iconRes = R.drawable.ic_check_circle,
-                badge = "ZERO SERVERS • 100% OFFLINE",
-                title = "Your Audio & Data Stay On Your Devices",
-                subtitle = "SyncWave creates direct device-to-device rooms over local Wi-Fi Direct, Hotspot, or LAN. No accounts, analytics, ads, or cloud tracking are used."
+                badge = "ZERO SERVERS • LOCAL NETWORK ONLY",
+                title = "Your Audio & Data Stay On Your Local Network",
+                subtitle = "SyncWave creates direct device-to-device rooms over shared Wi-Fi, Mobile Hotspot, or Instant Local-Only Hotspot. No cloud servers, accounts, analytics, or external uploads are used."
             )
         )
 
         addSpacer(root, 14, dp)
         root.addView(
             buildSectionCard(
-                title = "1. Local Audio & Mesh Transmission",
-                body = "• Live Capture streams (YouTube, Instagram, WhatsApp, etc.) and local .mp3/.wav files travel solely between Host and joined peers on TCP 45455 / UDP 45454 & 45456.\n" +
-                    "• QR Codes (SW2|...) carry only your temporary 4-digit Room ID, local LAN IPv4 addresses, and ephemeral Wi-Fi Direct credentials — nothing leaves your room."
+                title = "1. Encrypted Local Audio & Mesh Transmission",
+                body = "• Room connections authenticate using ephemeral P-256 ECDH key exchange + HMAC-SHA256 challenge-response, with ChaCha20-Poly1305 encryption on TCP control/files (45455) and UDP live audio (45454).\n" +
+                    "• QR Codes (SW3|...) carry your 4-digit Room ID, local Wi-Fi/Hotspot IPv4 addresses, optional Instant Hotspot credentials, and an ephemeral 128-bit room secret — nothing leaves your local network."
             )
         )
 
@@ -79,7 +79,8 @@ class InfoPageActivity : AppCompatActivity() {
         root.addView(
             buildSectionCard(
                 title = "2. Permissions We Request & Why",
-                body = "• Wi-Fi, Nearby Wi-Fi & Location: Required by Android OS strictly for offline Wi-Fi Direct / DNS-SD peer discovery. SyncWave never reads or tracks your GPS coordinates.\n" +
+                body = "• Network & Wi-Fi Sockets (INTERNET, CHANGE_WIFI_MULTICAST_STATE, CHANGE_NETWORK_STATE): Required by Android OS at the kernel level to open local TCP/UDP sockets, discover peers via mDNS (NsdManager), and bind local 'no-internet' Hotspot connections. SyncWave never contacts external internet servers.\n" +
+                    "• Nearby Wi-Fi / Legacy Location: Used only when you start Instant Hotspot (LocalOnlyHotspot). SyncWave never reads or tracks your GPS coordinates.\n" +
                     "• Camera: Used only when you tap 'Scan Room QR Code' to decode Host QR codes offline on-device. No images or video frames are saved or uploaded.\n" +
                     "• Audio & Media Storage: Reads only the local music track or gallery avatar photo you explicitly pick.\n" +
                     "• Notifications & MediaProjection: Runs the foreground playback service and captures live system audio only during active sessions you start."

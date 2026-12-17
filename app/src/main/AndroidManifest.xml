@@ -2,15 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Zero-Internet Guarantee (TRD-SEC-03, SRS-1.4): block transitive INTERNET merges -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
+    <!-- Required by Android kernel (AID_INET) for local TCP/UDP sockets, mDNS, and Hotspot mesh -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Wi-Fi Direct & Local Network (TRD-PERM-01) -->
+    <!-- Wi-Fi, Multicast (mDNS/UDP), & Network Binding (TRD-PERM-01) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <!-- Legacy Bluetooth (API 26-30) -->
     <uses-permission
@@ -58,7 +58,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature
-        android:name="android.hardware.wifi.direct"
+        android:name="android.hardware.wifi"
         android:required="false" />
     <uses-feature
         android:name="android.hardware.camera"
@@ -113,14 +113,52 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.SyncBenchmarkActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ui.MainShellActivity"
             android:exported="false"
             android:launchMode="singleTop" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <service
             android:name=".service.SyncWaveCoreService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|mediaPlayback" />
+
+        <service
+            android:name=".service.SyncWaveTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_nav_studio"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".widget.SyncWaveWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/syncwave_widget_info" />
+        </receiver>
     </application>
 </manifest>

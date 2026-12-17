@@ -5,7 +5,7 @@
     <!-- Screen 01 & 02: Splash & Onboarding -->
     <string name="grant_permissions">Grant Permissions</string>
     <string name="open_app_settings">Open App Settings</string>
-    <string name="permissions_rationale">SyncWave needs Wi-Fi, Bluetooth, Audio, and Notification permissions for offline multi-device sync.</string>
+    <string name="permissions_rationale">SyncWave needs Wi-Fi, Audio, and Notification permissions for local multi-device sync.</string>
     <string name="wavey_greeting">Hi I\'m Wavey!\nWhat\'s your Room ID?</string>
     <string name="team_id_hint_short">4092</string>
     <string name="next">Next</string>
@@ -14,12 +14,15 @@
     <!-- Screen 03: Join Room & QR Scan -->
     <string name="enter_team_id">Enter your Room ID</string>
     <string name="team_id_display_fmt">ROOM-%1$s</string>
-    <string name="connect_nearby_peers">Turn on Wi-Fi &amp; Location (or join same Hotspot), then enter ID or scan QR</string>
+    <string name="connect_nearby_peers">Connect both phones to the same Wi-Fi or Host Hotspot (or scan Room QR), then tap Join Room</string>
     <string name="connect_mesh">Join Room</string>
     <string name="scan_room_qr">Scan Room QR Code</string>
     <string name="qr_scan_instruction">Point camera at Host\'s SyncWave Room QR Code</string>
-    <string name="searching_team_fmt">Searching for ROOM-%1$s…</string>
-    <string name="team_not_found_retry">Room not found. Ensure Wi-Fi &amp; Location are ON on both phones or scan the Host QR Code.</string>
+    <string name="room_key_hint">Enter Room Key (e.g., 8K4M2P)</string>
+    <string name="have_room_key">Enter Room Key</string>
+    <string name="room_key_required_prompt">This Room is Key Locked. Enter the Host\'s Room Key or scan the Host QR Code.</string>
+    <string name="searching_team_fmt">Connecting to ROOM-%1$s over local network…</string>
+    <string name="team_not_found_retry">Room not found. Ensure both phones are on the same Wi-Fi or Host Hotspot (without router AP isolation), or rescan the Host QR Code.</string>
 
     <!-- Screen 04: Pick Your Setup -->
     <string name="pick_your_setup">Pick your setup</string>
@@ -54,15 +57,38 @@
     <string name="team_empty_idle">No active room. Tap Host Room or Join Room on Home to connect devices.</string>
     <string name="team_waiting_peers_fmt">ROOM-%1$s is open. Ask friends to scan this QR or enter ID %1$s…</string>
     <string name="room_qr_title_fmt">Scan to Join ROOM-%1$s</string>
-    <string name="room_qr_sub">Works offline via Wi-Fi Direct or shared Hotspot/Wi-Fi</string>
-    <string name="regenerate_qr_code">Regenerate QR Code</string>
+    <string name="room_qr_sub">Connect via shared Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot (no internet server required)</string>
+    <string name="host_network_checking">Checking Host Wi-Fi / Hotspot IP…</string>
+    <string name="host_no_lan_ip_hint">No Wi-Fi/Hotspot IP yet — tap Instant Hotspot or here for diagnostics</string>
+    <string name="diagnostics_title">Connection Diagnostics</string>
+    <string name="diagnostics_action">Check Connection Diagnostics</string>
+    <string name="copy_report">Copy Report</string>
+    <string name="diagnostics_copied">Diagnostics copied to clipboard</string>
+    <string name="close_dialog">Close</string>
+    <string name="ok_label">OK</string>
+    <string name="remove_peer">Remove Peer</string>
+    <string name="regenerate_qr_code">Refresh QR</string>
+    <string name="start_instant_hotspot">Instant Hotspot</string>
+    <string name="stop_instant_hotspot">Stop Hotspot</string>
+    <string name="starting_instant_hotspot">Starting…</string>
+    <string name="instant_hotspot_ready_fmt">Instant Hotspot active: %1$s</string>
+    <string name="instant_hotspot_stopped">Instant Hotspot stopped</string>
     <string name="qr_fresh_fmt">QR Active • Refreshed %1$s</string>
-    <string name="qr_stale_warning">QR may have timed out — tap Regenerate QR Code</string>
+    <string name="qr_stale_warning">QR may have timed out — tap Refresh QR</string>
     <string name="qr_regenerated_toast">Fresh Room QR Code generated</string>
-    <string name="room_member_connecting_fmt">Connecting to ROOM-%1$s… Keep Wi-Fi enabled while pairing with Host.</string>
+    <string name="room_member_connecting_fmt">Connecting to ROOM-%1$s… Ensure both phones share the same Wi-Fi or Hotspot.</string>
     <string name="team_no_search_match">No connected peers match your search.</string>
     <string name="search_peers_hint">Search peers…</string>
     <string name="require_dj_approval">Require DJ Approval</string>
+    <string name="room_access_title">Room Access Security</string>
+    <string name="admission_ask">Ask Host</string>
+    <string name="admission_open">Open</string>
+    <string name="admission_key">Key Locked</string>
+    <string name="host_room_key_fmt">Room Key: %1$s</string>
+    <string name="new_key">New Key</string>
+    <string name="join_request_fmt">%1$s wants to join Room</string>
+    <string name="allow_label">Allow</string>
+    <string name="deny_label">Deny</string>
     <string name="dj_request_fmt">%1$s requests DJ</string>
     <string name="accept">Accept</string>
     <string name="decline">Decline</string>
@@ -121,9 +147,9 @@
     <string name="profile_section_preferences">PREFERENCES &amp; AUDIO</string>
     <string name="profile_section_guide_legal">HELP, GUIDE &amp; LEGAL</string>
     <string name="user_manual">User Manual</string>
-    <string name="user_manual_sub">Exact step-by-step guide for QR, Hotspot, Wi-Fi Direct &amp; DJ sync</string>
+    <string name="user_manual_sub">Exact step-by-step guide for Wi-Fi, Hotspot, QR, Instant Hotspot &amp; DJ sync</string>
     <string name="privacy_policy">Privacy Policy</string>
-    <string name="privacy_policy_sub">100% offline processing, permissions &amp; zero cloud tracking</string>
+    <string name="privacy_policy_sub">Local-network audio only, permission breakdown &amp; zero cloud tracking</string>
     <string name="contact_us">Contact Us</string>
     <string name="contact_us_sub">Developer details, college project info &amp; support</string>
 
@@ -162,4 +188,25 @@
     <string name="open_room_action">Open Room</string>
     <string name="active_room_badge">Active</string>
     <string name="capture_blocked_os">Protected or call audio blocked by Android policy</string>
+
+    <!-- Sync Lab & Benchmarks (Phase 3) -->
+    <string name="sync_lab_title">Sync Lab &amp; Benchmarks</string>
+    <string name="sync_lab_sub">Live C++ &amp; local sync telemetry, skew test &amp; CSV export</string>
+    <string name="sync_lab_card">Sync Lab &amp; Benchmarks</string>
+    <string name="sync_lab_card_sub">Inspect live skew (ms), packet health &amp; run 60s benchmark</string>
+    <string name="studio_open_sync_lab">Sync Lab &amp; Telemetry ›</string>
+    <string name="bench_start_15s">Start 15s</string>
+    <string name="bench_start_60s">Start 60s</string>
+    <string name="bench_stop_run">Stop</string>
+    <string name="bench_copy_markdown">Copy Markdown</string>
+    <string name="bench_export_csv">Export CSV</string>
+    <string name="bench_copied_toast">Markdown benchmark copied to clipboard</string>
+
+    <!-- HTTP Sidecar, QS Tile & Home Widget (Phase 4) -->
+    <string name="http_sidecar_title">Browser Audio Stream (:45457)</string>
+    <string name="http_sidecar_warning">Unencrypted HTTP LAN stream for desktop/TV browsers (enable only on trusted Wi-Fi/Hotspot)</string>
+    <string name="http_sidecar_copied">Browser stream URL copied to clipboard</string>
+    <string name="widget_idle_sub">Offline • Tap Open to Host or Join</string>
+    <string name="widget_open">Open</string>
+    <string name="widget_stop">Stop</string>
 </resources>

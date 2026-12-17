@@ -26,9 +26,11 @@ import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.cap.AudioSourceMonitor
 import com.syncwave.app.cap.UniversalCaptureEngine
 import com.syncwave.app.mesh.DjTokenManager
+import com.syncwave.app.mesh.HttpAudioSidecarServer
+import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.util.Constants
-import java.net.InetAddress
+import java.util.concurrent.Executors
 
 class SyncWaveCoreService : Service() {
 
@@ -59,9 +61,37 @@ class SyncWaveCoreService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var audioFocusRequest: AudioFocusRequest? = null
+    private val sidecarExecutor = Executors.newSingleThreadExecutor()
+    private var httpSidecar: HttpAudioSidecarServer? = null
+
+    @Volatile
+    var isHttpSidecarEnabled: Boolean = false
+        private set
 
     private var currentStatusText = "SyncWave Ready"
     private var isForegroundActive = false
+
+    private val localHeartbeatRunnable = object : Runnable {
+        override fun run() {
+            if (app.meshManager.isHost && localPlayer.isPlaying()) {
+                app.meshManager.broadcastPositionHeartbeat(
+                    hostElapsedMs = android.os.SystemClock.elapsedRealtime(),
+                    positionMs = localPlayer.currentPositionMs().toLong(),
+                    isPlaying = true
+                )
+                mainHandler.postDelayed(this, Constants.POSITION_HEARTBEAT_INTERVAL_MS)
+            }
+        }
+    }
+
+    fun startLocalHeartbeatLoop() {
+        mainHandler.removeCallbacks(localHeartbeatRunnable)
+        mainHandler.postDelayed(localHeartbeatRunnable, Constants.POSITION_HEARTBEAT_INTERVAL_MS)
+    }
+
+    fun stopLocalHeartbeatLoop() {
+        mainHandler.removeCallbacks(localHeartbeatRunnable)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -78,6 +108,7 @@ class SyncWaveCoreService : Service() {
                 if (active) {
                     val label = MediaSessionTrackerService.refreshActiveMediaLabel(this@SyncWaveCoreService)
                     sourceMonitor.currentSourceLabel = label
+                    httpSidecar?.sourceLabel = label
                     updateNotification("Syncing: $label")
                     if (captureEngine != null) {
                         app.meshManager.recordLiveSourceHistory(label)
@@ -130,10 +161,15 @@ class SyncWaveCoreService : Service() {
     }
 
     fun startMemberLiveListening(jitterMs: Int = Constants.DEFAULT_JITTER_MS) {
+        app.meshManager.activeJitterMs = jitterMs
         promoteForeground(withMediaProjection = false, statusText = "Listening Live • ROOM-${app.meshManager.currentTeamCode}")
         acquireBackgroundLocks()
         requestPlaybackAudioFocus()
-        NativeAudioBridge.nativeSetSyncParams(app.meshManager.clockSync.thetaMs, jitterMs, 0)
+        NativeAudioBridge.nativeSetSyncParams(
+            app.meshManager.clockSync.thetaMs,
+            jitterMs,
+            app.meshManager.userOffsetMs
+        )
         NativeAudioBridge.nativeStartPlayback()
     }
 
@@ -163,9 +199,15 @@ class SyncWaveCoreService : Service() {
         sourceMonitor.start()
         activeLiveStreamId = streamId
         activeLiveJitterMs = jitterMs
-        val anchorAddr = app.meshManager.getAnchorAddress()
-            ?: InetAddress.getByName(Constants.ANCHOR_GO_IP)
-        val anchorInt = NativeAudioBridge.inetToNetworkInt(anchorAddr)
+        app.meshManager.activeJitterMs = jitterMs
+        val anchorInt = if (isAnchor) {
+            0
+        } else {
+            val anchorAddr = app.meshManager.getAnchorAddress() ?: return false
+            val ipInt = NativeAudioBridge.inetToNetworkInt(anchorAddr)
+            if (ipInt == 0) return false
+            ipInt
+        }
 
         return captureEngine?.startCapture(
             projection = projection,
@@ -175,6 +217,8 @@ class SyncWaveCoreService : Service() {
             onStreamResumed = {
                 val srcLabel = MediaSessionTrackerService.refreshActiveMediaLabel(this)
                 sourceMonitor.currentSourceLabel = srcLabel
+                httpSidecar?.roomCode = app.meshManager.currentTeamCode
+                httpSidecar?.sourceLabel = srcLabel
                 app.meshManager.broadcastStreamStart(streamId, jitterMs, srcLabel)
                 mainHandler.post {
                     updateNotification("Syncing: $srcLabel")
@@ -187,8 +231,37 @@ class SyncWaveCoreService : Service() {
                     updateNotification("Standby • Silence detected")
                     liveUiListener?.onLiveCaptureStateChanged(false, "Standby • Silence detected")
                 }
+            },
+            onPcmFrame = { pcmBytes, len ->
+                httpSidecar?.pushPcmFrame(pcmBytes, len)
             }
         ) == true
+    }
+
+    fun setHttpSidecarEnabled(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) {
+        isHttpSidecarEnabled = enabled
+        sidecarExecutor.execute {
+            if (enabled) {
+                val server = httpSidecar ?: HttpAudioSidecarServer(Constants.HTTP_SIDECAR_PORT).also {
+                    httpSidecar = it
+                }
+                server.roomCode = app.meshManager.currentTeamCode
+                server.sourceLabel = sourceMonitor.currentSourceLabel
+                val started = server.start()
+                isHttpSidecarEnabled = started
+                mainHandler.post { onResult?.invoke(started) }
+            } else {
+                httpSidecar?.stop()
+                mainHandler.post { onResult?.invoke(false) }
+            }
+        }
+    }
+
+    fun httpSidecarBrowserUrl(): String? {
+        if (!isHttpSidecarEnabled) return null
+        val ip = RoomQrCodec.getLocalIpv4Addresses().firstOrNull() ?: return null
+        val port = httpSidecar?.boundPort?.takeIf { it > 0 } ?: Constants.HTTP_SIDECAR_PORT
+        return "http://$ip:$port/"
     }
 
     fun latestLivePeakRms(): Int {
@@ -233,6 +306,8 @@ class SyncWaveCoreService : Service() {
     }
 
     fun stopAllAndSelf(notifyUi: Boolean = false) {
+        stopLocalHeartbeatLoop()
+        setHttpSidecarEnabled(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
@@ -377,6 +452,9 @@ class SyncWaveCoreService : Service() {
     }
 
     override fun onDestroy() {
+        stopLocalHeartbeatLoop()
+        httpSidecar?.stop()
+        sidecarExecutor.shutdownNow()
         headsetReceiver.unregister()
         sourceMonitor.stop()
         localPlayer.destroy()

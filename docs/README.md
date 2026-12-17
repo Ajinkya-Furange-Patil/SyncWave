@@ -2,9 +2,9 @@
 
 **Project:** SyncWave — Offline Mesh Multi-Device Synchronized Audio System  
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
-**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-010`)  
+**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-011`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
-**Document & Release Version:** `2.8.0`  
+**Document & Release Version:** `3.4.0`  
 **Last Updated:** `2026-12-17`  
 
 > **Ready-to-Use Android APK:** Download the latest signed, R8-minified APK (`app-universal-release.apk` for all 32/64-bit ARM phones, plus `arm64-v8a` / `armeabi-v7a` splits) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.
@@ -13,9 +13,9 @@
 
 ## 1. Document Suite Overview
 
-This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.8.0`, built with Kotlin + C++17 NDK 16KB-aligned + Oboe + Hybrid Wi-Fi Direct / LAN Gateway+Subnet TCP / Nearby + Offline QR Regenerate):
+This folder contains the product, technical, and traceability specifications for **SyncWave** (`v3.0.0`, built with Kotlin + C++17 NDK 16KB-aligned + Oboe + Unified Local IP Mesh: Shared Wi-Fi / Mobile Hotspot / 1-Tap Instant Hotspot `LocalOnlyHotspot` + `NsdManager` mDNS + Direct Room QR IP):
 
-1. **Fixed Network Anchor (`192.168.49.1` / LAN Host) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable session coordinator and Master Reference Clock (over **Hotspot/Wi-Fi LAN `UDP 45456` + `TCP 45455`**, **Offline Room QR `SW2|...`**, **Wi-Fi Direct**, or **Nearby** fallback) while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the room. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
+1. **Fixed Network Anchor (Local Wi-Fi / Hotspot Host) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable session coordinator and Master Reference Clock over a unified local IPv4 mesh (**QR Direct IP `SW2|...`**, **`NsdManager` mDNS `_syncwave._tcp.` + UDP `45456` beacon**, **Shared Wi-Fi / Mobile Hotspot**, or **1-tap Instant Local-Only Hotspot** via `LocalOnlyHotspot` + Android 10+ `WifiNetworkSpecifier`) with `ConnectivityManager` Wi-Fi network binding (`bindProcessToNetwork`) so mobile data never hijacks local "no internet" sockets. Declares `android.permission.INTERNET`, `CHANGE_WIFI_MULTICAST_STATE`, and `CHANGE_NETWORK_STATE` solely for Android kernel local TCP/UDP socket & mDNS operation (zero cloud servers). Any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the room. Anchor auto-failover election is explicitly parked (`PARKED-01`); Anchor exit ends the session cleanly.
 2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations or Play Protect restricted permissions (`AudioManager.activePlaybackConfigurations`, zero `NotificationListenerService`).
 3. **Local File Pre-Buffer Mode (`SRS` Baseline):** Pre-buffers local `.mp3`/`.wav` files across peers and schedules exact `MediaPlayer.start()` triggers achieving `<= 20 ms` target (`<= 25 ms` SLA) skew across **both Host and Members**.
 4. **Custom Wavey UI, Guided Onboarding & Developer Info:** Features first-install 4-step **App Tour** (`AppTourActivity`), expandable **User Manual** (`UserManualActivity`), offline **Privacy Policy** & **Contact Us** (`InfoPageActivity`), infinite left-to-right `AnimatedCoralWaveView`, own-developed `WaveyDialogs`, 6 Wavey avatars + Gallery photo picker (`ProfileAvatarHelper`), real hardware readiness & signal-driven `WaveformView`, `"Room"` (`ROOM-XXXX`) UI terminology, and clean session teardown when deleting active logs.
@@ -27,7 +27,8 @@ This folder contains the product, technical, and traceability specifications for
 | **Technical Requirements Document** | [TRD.md](./TRD.md) | Kotlin + C++17 NDK (`AAudio`/Oboe) architecture, `AudioPlaybackCapture` core tap, Wi-Fi Direct UDP/TCP transport, background survival, DB DDL, and test suite | Android/NDK Developers, Systems Engineers, QA |
 | **Traceability & Verification Matrix** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | End-to-end bidirectional mapping (`SRS / STK ↔ PRD ↔ TRD ↔ Kotlin/C++ Modules ↔ Test Cases`) and ambiguity resolutions | All Teams, Evaluators, Maintainers |
 | **Implementation & Release Plan** | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Phase-by-phase build roadmap (Phases 0–8), QA gates, keystore signing, and GitHub Actions CI/CD `.apk` pipeline | Developers, DevOps, QA, Evaluators |
-| **Visual UI Mockup** | [image.png](./image.png) | Canonical 9-screen Wavey coral/cream pastel UI reference (`TRD-THEME-01`) | UI/UX, Android Developers |
+| **Wire Protocol & Security** | [WIRE_PROTOCOL.md](./WIRE_PROTOCOL.md) & [SECURITY.md](../SECURITY.md) | `v3` encrypted TCP/UDP/QR packet spec, ECDH/HKDF/ChaCha20-Poly1305 key schedule, and threat model | Security Auditors, Systems Engineers |
+| **Empirical Benchmarks** | [BENCHMARKS.md](./BENCHMARKS.md) | Sync Lab instrumentation methodology (`errMs`, RTT, local drift, PSS RAM) and verified two-device hardware skew table | Evaluators, QA, Performance Engineers |
 
 ---
 
@@ -52,7 +53,7 @@ Deprecated IDs **MUST NOT** be reused; mark them `[DEPRECATED]` and link to thei
 | Prefix | Document | Meaning | Example |
 | :--- | :--- | :--- | :--- |
 | `SRS-*` | [SRS.md](./SRS.md) | Baseline IEEE 830 requirement | `SRS-FR-5.1`, `SRS-NFR-1.1` |
-| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`010`) | `STK-01`, `STK-09` |
+| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`011`) | `STK-01`, `STK-10` |
 | `PRD-OBJ-*` / `PRD-FR-*` / `PRD-UX-*` / `PRD-NFR-*` | [PRD.md](./PRD.md) | Product objectives, functional specs, UX, and SLAs | `PRD-FR-09.1`, `PRD-NFR-09` |
 | `TRD-ARCH-*` / `TRD-BG-*` / `TRD-CAP-*` | [TRD.md](./TRD.md) | Architecture, background service, and universal OS capture specs | `TRD-CAP-01`, `TRD-BG-02` |
 | `TRD-MESH-*` / `TRD-DJ-*` / `TRD-SYNC-*` / `TRD-AUDIO-*` / `TRD-PROT-*` | [TRD.md](./TRD.md) | Transport, `DJ_TOKEN` handoff & C++ UDP relay, clock sync, audio DSP, wire formats | `TRD-DJ-01`, `TRD-PROT-07` |

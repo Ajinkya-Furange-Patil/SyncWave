@@ -94,6 +94,10 @@ class ProfileFragment : Fragment(), RefreshableTab {
             }
         }
 
+        binding.rowSyncLab.setOnClickListener {
+            startActivity(Intent(requireContext(), SyncBenchmarkActivity::class.java))
+        }
+
         binding.rowDeviceSettings.setOnClickListener {
             runCatching {
                 startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))

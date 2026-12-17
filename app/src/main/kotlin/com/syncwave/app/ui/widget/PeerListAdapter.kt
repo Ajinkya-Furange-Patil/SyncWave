@@ -10,7 +10,9 @@ import com.syncwave.app.databinding.ItemPeerCardBinding
 import com.syncwave.app.model.AudioOutputType
 import com.syncwave.app.model.PeerDevice
 
-class PeerListAdapter : RecyclerView.Adapter<PeerListAdapter.PeerVH>() {
+class PeerListAdapter(
+    private val onPeerClicked: ((PeerDevice) -> Unit)? = null
+) : RecyclerView.Adapter<PeerListAdapter.PeerVH>() {
 
     private val pastelColors = intArrayOf(
         R.color.sw_pastel_mint,
@@ -48,6 +50,9 @@ class PeerListAdapter : RecyclerView.Adapter<PeerListAdapter.PeerVH>() {
         } else {
             holder.binding.ivPeerOutput.setImageResource(R.drawable.ic_speaker)
             holder.binding.tvPeerOutput.text = holder.itemView.context.getString(R.string.speaker_badge)
+        }
+        holder.binding.peerCardRoot.setOnClickListener {
+            onPeerClicked?.invoke(peer)
         }
     }
 

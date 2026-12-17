@@ -43,7 +43,8 @@ class UniversalCaptureEngine(
         isAnchor: Boolean,
         relayAnchorIpv4NetOrder: Int,
         onStreamResumed: () -> Unit,
-        onStreamSilenced: () -> Unit
+        onStreamSilenced: () -> Unit,
+        onPcmFrame: ((ByteArray, Int) -> Unit)? = null
     ): Boolean {
         stopCapture()
 
@@ -141,6 +142,8 @@ class UniversalCaptureEngine(
                     // TRD-DJ-03: Member DJ converts local capture timestamp to Anchor clock
                     clockSync.toAnchorCaptureTime(nowElapsed)
                 }
+
+                onPcmFrame?.invoke(scratchBytes, frameBytes)
 
                 directBuf.rewind()
                 NativeAudioBridge.nativeSendAudioFrame(

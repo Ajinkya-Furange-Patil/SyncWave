@@ -6,8 +6,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
 import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.data.SessionDao
 import com.syncwave.app.data.TrackCacheManager
@@ -16,18 +14,33 @@ import com.syncwave.app.model.ControlPacket
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
 import com.syncwave.app.model.TrackMetadata
+import com.syncwave.app.security.AuthKind
+import com.syncwave.app.security.ChaCha20Poly1305
+import com.syncwave.app.security.RoomAdmissionMode
+import com.syncwave.app.security.RoomCrypto
+import com.syncwave.app.security.RoomCrypto.toHex
+import com.syncwave.app.service.SyncWaveTileService
 import com.syncwave.app.sync.ClockSample
 import com.syncwave.app.sync.ClockSyncProtocol
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
+import com.syncwave.app.widget.SyncWaveWidgetProvider
 import org.json.JSONObject
 import java.io.File
 import java.net.InetAddress
+import java.security.KeyPair
 import java.security.SecureRandom
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+
+data class PendingJoinRequest(
+    val endpointId: String,
+    val deviceName: String,
+    val createdAtMs: Long
+)
 
 class SyncWaveMeshManager(
     private val context: Context,
@@ -43,36 +56,52 @@ class SyncWaveMeshManager(
         fun onTrackMetadataReceived(meta: TrackMetadata)
         fun onTrackReadyForPlayback(meta: TrackMetadata, localFile: File)
         fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long)
+        fun onPositionHeartbeatReceived(hostElapsedMs: Long, positionMs: Long, isPlaying: Boolean) {}
         fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String)
         fun onStreamSilence(sourceApp: String)
         fun onSessionEnded(reason: String)
         fun onDiscoveryTimedOut()
         fun onError(message: String)
         fun onRoomQrUpdated(qrPayload: String) {}
+        fun onJoinApprovalPrompt(request: PendingJoinRequest) {}
+        fun onKeyRequiredForRoom(roomCode: String) {}
     }
+
+    private data class HostChallengeState(
+        val nonceH: ByteArray,
+        val nonceHHex: String,
+        val ecdhPair: KeyPair,
+        val pubHBase64: String
+    )
+
+    private data class PendingAdmission(
+        val endpointId: String,
+        val deviceName: String,
+        val outputType: AudioOutputType,
+        val sessionKeys: RoomCrypto.PeerSessionKeys,
+        val macH: String,
+        val timeoutRunnable: Runnable
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private val seqCounter = AtomicLong(1)
     private val burstCounter = AtomicInteger(1)
+    private val nextMemberSlot = AtomicInteger(1)
     private val secureRandom = SecureRandom()
 
-    private val primaryTransport: WifiDirectSocketTransport = WifiDirectSocketTransport(context, cacheManager)
-    private val fallbackTransport: NearbyConnectionsTransport = NearbyConnectionsTransport(context, cacheManager)
-    private val endpointTransports = ConcurrentHashMap<String, MeshTransport>()
+    private val transport: LanMeshTransport = LanMeshTransport(context, cacheManager)
 
     @Volatile
     private var anchorEndpointId: String = DjTokenManager.ANCHOR_ID
-    private var nearbyActiveForDiscovery = false
-    private var primaryTimedOut = false
-    private var nearbyTimedOut = false
-    private var nearbyBackupRunnable: Runnable? = null
 
     val clockSync = ClockSyncProtocol()
     val djTokenManager = DjTokenManager(mainHandler)
 
     private val verifiedPeers = ConcurrentHashMap<String, PeerDevice>()
     private val pendingAuthTimers = ConcurrentHashMap<String, Runnable>()
+    private val pendingHostChallenges = ConcurrentHashMap<String, HostChallengeState>()
+    private val pendingAdmissions = ConcurrentHashMap<String, PendingAdmission>()
     private val pingSamples = ConcurrentHashMap<String, MutableList<ClockSample>>()
 
     var listener: MeshEventListener? = null
@@ -86,91 +115,101 @@ class SyncWaveMeshManager(
         private set
     var activeTrackMeta: TrackMetadata? = null
         private set
+    private var activeTrackUri: Uri? = null
+    var activeLiveSourceLabel: String? = null
+        private set
+    private var activeLiveStreamId: Int = 1
+
+    @Volatile
+    var admissionMode: RoomAdmissionMode = RoomAdmissionMode.ASK_HOST
+    @Volatile
+    var roomSecret: String = ""
+        private set
+    @Volatile
+    var roomPasscode: String = ""
+        private set
+    private var roomAudioKey: ByteArray? = null
+
+    // Member handshake scratch state
+    private var joinQrSecret: String = ""
+    private var joinPasscode: String = ""
+    private var memberEcdhPair: KeyPair? = null
+    private var memberAuthKey: ByteArray? = null
+    private var memberNonceH: ByteArray? = null
+    private var memberNonceM: ByteArray? = null
+    private var memberNonceHHex: String = ""
+    private var memberNonceMHex: String = ""
+    private var memberPubH: String = ""
+    private var memberPubM: String = ""
+    private var memberSessionKeys: RoomCrypto.PeerSessionKeys? = null
+
+    @Volatile
+    var activeJitterMs: Int = Constants.DEFAULT_JITTER_MS
+    @Volatile
+    var userOffsetMs: Int = 0
+    @Volatile
+    var nativeUdpSocketReady: Boolean = false
+        private set
     var localOutputType: AudioOutputType = AudioOutputType.SPEAKER
+
+    val isInstantHotspotActive: Boolean
+        get() = transport.networkHelper.isInstantHotspotActive
+    val instantHotspotSsid: String
+        get() = transport.networkHelper.instantHotspotSsid
+    val instantHotspotPassphrase: String
+        get() = transport.networkHelper.instantHotspotPassphrase
 
     private var recalibrateRunnable: Runnable? = null
 
-    private val primaryCallback = createTransportCallback(primaryTransport, isNearby = false)
-    private val nearbyCallback = createTransportCallback(fallbackTransport, isNearby = true)
-
-    private fun createTransportCallback(transport: MeshTransport, isNearby: Boolean): MeshCallback {
-        return object : MeshCallback {
-            override fun onEndpointConnected(endpointId: String, remoteIp: InetAddress?) {
-                endpointTransports[endpointId] = transport
-                if (!isHost) {
-                    anchorEndpointId = endpointId
-                }
-                handleEndpointConnected(endpointId, transport)
+    private val transportCallback = object : MeshCallback {
+        override fun onEndpointConnected(endpointId: String, remoteIp: InetAddress?) {
+            if (!isHost) {
+                anchorEndpointId = endpointId
             }
+            handleEndpointConnected(endpointId)
+        }
 
-            override fun onEndpointDisconnected(endpointId: String) {
-                endpointTransports.remove(endpointId)
-                handleEndpointDisconnected(endpointId)
-            }
+        override fun onEndpointDisconnected(endpointId: String) {
+            handleEndpointDisconnected(endpointId)
+        }
 
-            override fun onControlPacketReceived(endpointId: String, jsonBytes: ByteArray) {
-                handleControlPacket(endpointId, jsonBytes, transport)
-            }
+        override fun onControlPacketReceived(endpointId: String, jsonBytes: ByteArray) {
+            handleControlPacket(endpointId, jsonBytes)
+        }
 
-            override fun onFileTransferProgress(endpointId: String, trackUuid: String, percent: Int) {
-                verifiedPeers[endpointId]?.let {
-                    verifiedPeers[endpointId] = it.copy(bufferProgressPct = percent)
-                    notifyPeers()
-                }
-            }
-
-            override fun onFileReceived(endpointId: String, meta: TrackMetadata, file: File) {
-                val ack = buildPacket(
-                    ControlPacket.TYPE_BUFFERED_READY,
-                    JSONObject()
-                        .put("track_uuid", meta.trackUuid)
-                        .put("verified_sha256", HashUtils.sha256Hex(file))
-                        .put("status", "READY")
-                )
-                transport.sendControlPacket(endpointId, ack.toUtf8Bytes())
-                mainHandler.post { listener?.onTrackReadyForPlayback(meta, file) }
-            }
-
-            override fun onDiscoveryTimedOut() {
-                if (isNearby) nearbyTimedOut = true else primaryTimedOut = true
-                if (!nearbyActiveForDiscovery || (primaryTimedOut && nearbyTimedOut)) {
-                    if (verifiedPeers.isEmpty()) {
-                        mainHandler.post { listener?.onDiscoveryTimedOut() }
-                    }
-                }
-            }
-
-            override fun onTransportFailed(reason: String) {
-                if (isNearby) {
-                    // Nearby backup failure should never disrupt primary Wi-Fi Direct / LAN hosting
-                    nearbyActiveForDiscovery = false
-                    nearbyTimedOut = true
-                    return
-                }
-                if (isGmsNearbyAvailable()) {
-                    nearbyActiveForDiscovery = true
-                    if (isHost) {
-                        fallbackTransport.startHosting(currentTeamCode, Build.MODEL, nearbyCallback)
-                    } else {
-                        fallbackTransport.startJoining(currentTeamCode, Build.MODEL, nearbyCallback)
-                    }
-                } else {
-                    mainHandler.post { listener?.onError(reason) }
-                }
-            }
-
-            override fun onHostInfoUpdated(qrPayload: String) {
-                currentRoomQrPayload = qrPayload
-                mainHandler.post { listener?.onRoomQrUpdated(qrPayload) }
+        override fun onFileTransferProgress(endpointId: String, trackUuid: String, percent: Int) {
+            verifiedPeers[endpointId]?.let {
+                verifiedPeers[endpointId] = it.copy(bufferProgressPct = percent)
+                notifyPeers()
             }
         }
-    }
 
-    private fun isGmsNearbyAvailable(): Boolean {
-        return runCatching {
-            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
-                ConnectionResult.SUCCESS
-        }.getOrDefault(false)
+        override fun onFileReceived(endpointId: String, meta: TrackMetadata, file: File) {
+            val ack = buildPacket(
+                ControlPacket.TYPE_BUFFERED_READY,
+                JSONObject()
+                    .put("track_uuid", meta.trackUuid)
+                    .put("verified_sha256", HashUtils.sha256Hex(file))
+                    .put("status", "READY")
+            )
+            transport.sendControlPacket(endpointId, ack.toUtf8Bytes())
+            mainHandler.post { listener?.onTrackReadyForPlayback(meta, file) }
+        }
+
+        override fun onDiscoveryTimedOut() {
+            if (verifiedPeers.isEmpty()) {
+                mainHandler.post { listener?.onDiscoveryTimedOut() }
+            }
+        }
+
+        override fun onTransportFailed(reason: String) {
+            mainHandler.post { listener?.onError(reason) }
+        }
+
+        override fun onHostInfoUpdated(qrPayload: String) {
+            currentRoomQrPayload = qrPayload
+            mainHandler.post { listener?.onRoomQrUpdated(qrPayload) }
+        }
     }
 
     fun generateTeamCode(): String {
@@ -178,6 +217,47 @@ class SyncWaveMeshManager(
             Constants.TEAM_CODE_MAX - Constants.TEAM_CODE_MIN + 1
         )
         return code.toString()
+    }
+
+    fun regenerateRoomPasscode(): String {
+        val next = RoomCrypto.generateRoomPasscode()
+        roomPasscode = next
+        return next
+    }
+
+    fun updateAdmissionMode(mode: RoomAdmissionMode) {
+        admissionMode = mode
+        if (mode == RoomAdmissionMode.KEY_LOCKED && roomPasscode.isBlank()) {
+            roomPasscode = RoomCrypto.generateRoomPasscode()
+        }
+    }
+
+    fun decidePendingJoin(endpointId: String, approved: Boolean) {
+        val pending = pendingAdmissions.remove(endpointId) ?: return
+        mainHandler.removeCallbacks(pending.timeoutRunnable)
+        if (!isHost) {
+            pending.sessionKeys.wipe()
+            return
+        }
+        if (!approved) {
+            pending.sessionKeys.wipe()
+            val reject = buildPacket(
+                ControlPacket.TYPE_ERROR_REJECT,
+                JSONObject()
+                    .put("error_code", "HOST_DECLINED")
+                    .put("message", "Host declined room join request")
+            )
+            transport.sendControlPacket(endpointId, reject.toUtf8Bytes())
+            mainHandler.postDelayed({ transport.disconnectEndpoint(endpointId) }, 120L)
+            return
+        }
+        completeHostAdmission(
+            endpointId = pending.endpointId,
+            deviceName = pending.deviceName,
+            outputType = pending.outputType,
+            sessionKeys = pending.sessionKeys,
+            macH = pending.macH
+        )
     }
 
     fun startHosting(
@@ -189,6 +269,15 @@ class SyncWaveMeshManager(
         isHost = true
         currentTeamCode = teamCode
         clockSync.reset()
+        nextMemberSlot.set(1)
+
+        roomSecret = RoomCrypto.generateRoomSecretBase64()
+        if (roomPasscode.isBlank()) {
+            roomPasscode = RoomCrypto.generateRoomPasscode()
+        }
+        val audioKey = RoomCrypto.generateRoomAudioKey()
+        roomAudioKey = audioKey
+        transport.setActiveRoomSecret(roomSecret)
 
         dbExecutor.execute {
             currentSessionId = if (reuseExistingSession) {
@@ -197,26 +286,78 @@ class SyncWaveMeshManager(
                 sessionDao.insertSession(teamCode, "HOST")
             }
         }
+        startNativeUdpSocket(isAnchor = true)
         if (NativeAudioBridge.isLoaded) {
-            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = true)
+            runCatching { NativeAudioBridge.nativeSetAudioKey(audioKey, 0) }
         }
-        primaryTransport.startHosting(teamCode, deviceName, primaryCallback)
-        if (isGmsNearbyAvailable()) {
-            runCatching {
-                fallbackTransport.startHosting(teamCode, deviceName, nearbyCallback)
-            }
-        }
+        transport.startHosting(teamCode, deviceName, transportCallback)
         schedulePeriodicRecalibration(Constants.SYNC_RECALIBRATE_LIVE_MS)
+    }
+
+    fun startInstantHotspot(onResult: (Boolean, String?) -> Unit) {
+        transport.startInstantHotspot(onResult)
+    }
+
+    fun stopInstantHotspot() {
+        transport.stopInstantHotspot()
     }
 
     fun regenerateHostQr() {
         if (!isHost || currentTeamCode.isBlank()) return
-        primaryTransport.refreshHostAdvertisement()
+        transport.refreshHostAdvertisement()
     }
 
     fun getAnchorAddress(): InetAddress? {
-        val map = primaryTransport.getPeerAddresses()
+        val map = transport.getPeerAddresses()
         return map[anchorEndpointId] ?: map[DjTokenManager.ANCHOR_ID]
+    }
+
+    fun getPeerIp(endpointId: String): String? {
+        return transport.getPeerAddresses()[endpointId]?.hostAddress
+    }
+
+    fun getPeerSnapshot(): List<PeerDevice> {
+        return verifiedPeers.values.toList()
+    }
+
+    fun kickPeer(endpointId: String) {
+        if (!isHost || !verifiedPeers.containsKey(endpointId)) return
+        val reject = buildPacket(
+            ControlPacket.TYPE_ERROR_REJECT,
+            JSONObject()
+                .put("error_code", "HOST_REMOVED")
+                .put("message", "Removed from room by Host")
+        )
+        transport.sendControlPacket(endpointId, reject.toUtf8Bytes())
+        mainHandler.postDelayed({ transport.disconnectEndpoint(endpointId) }, 120L)
+    }
+
+    fun getDiagnosticsReport(): String {
+        val snap = transport.getDiagnosticsSnapshot()
+        val ifaces = if (snap.localInterfaces.isEmpty()) {
+            "None (connect Wi-Fi, Mobile Hotspot, or start Instant Hotspot)"
+        } else {
+            snap.localInterfaces.joinToString(", ") { "${it.ifaceName}: ${it.ip}" }
+        }
+        val role = when {
+            currentTeamCode.isBlank() -> "Idle (no active room)"
+            isHost -> "Host • ROOM-$currentTeamCode (${admissionMode.name})"
+            else -> "Member • ROOM-$currentTeamCode"
+        }
+        return buildString {
+            appendLine("Role: $role")
+            appendLine("Security: ECDH P-256 + HMAC-SHA256 + ChaCha20-Poly1305")
+            appendLine("Local IPs: $ifaces")
+            appendLine("Hotspot AP: ${snap.instantHotspotSsid.ifBlank { if (transport.networkHelper.hasHotspotInterfaceActive()) "Phone Hotspot Active" else "Off" }}")
+            appendLine("Wi-Fi Binding: ${if (snap.wifiBound) "Bound to local Wi-Fi" else "System default"}")
+            appendLine("Gateways Probed: ${snap.gateways.joinToString(", ")}")
+            appendLine("TCP Control (${Constants.TCP_CONTROL_PORT}): ${if (snap.tcpServerListening) "Listening" else if (snap.connectedSocketCount > 0) "Connected (${snap.connectedSocketCount})" else "Not listening"}")
+            appendLine("mDNS (NsdManager): ${snap.nsdStatus}")
+            appendLine("UDP Beacon (${Constants.UDP_DISCOVERY_PORT}): ${if (snap.udpDiscoveryActive) "Listening" else if (isHost && snap.running) "Broadcasting" else "Idle"}")
+            appendLine("UDP Audio (${Constants.UDP_AUDIO_PORT}): ${if (nativeUdpSocketReady) "Socket ready" else if (!NativeAudioBridge.isLoaded) "Native lib unavailable" else "Not bound"}")
+            appendLine("Verified Peers: ${verifiedPeers.size}")
+            append("Status: ${snap.lastNote}")
+        }
     }
 
     fun recordLiveSourceHistory(sourceLabel: String) {
@@ -227,19 +368,18 @@ class SyncWaveMeshManager(
         }
     }
 
-    fun startJoining(teamCode: String, deviceName: String = Build.MODEL) {
+    fun startJoining(teamCode: String, deviceName: String = Build.MODEL, passcode: String = "") {
         require(Constants.TEAM_CODE_REGEX.matches(teamCode)) { "Room ID must be 4 digits" }
         stopSession(broadcastEnd = false)
         isHost = false
         currentTeamCode = teamCode
+        joinQrSecret = ""
+        joinPasscode = passcode.trim()
         anchorEndpointId = DjTokenManager.ANCHOR_ID
         clockSync.reset()
 
-        if (NativeAudioBridge.isLoaded) {
-            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
-        }
-        primaryTransport.startJoining(teamCode, deviceName, primaryCallback)
-        scheduleNearbyBackupDiscovery(teamCode, deviceName)
+        startNativeUdpSocket(isAnchor = false)
+        transport.startJoining(teamCode, deviceName, transportCallback)
     }
 
     fun startJoiningFromQr(qrPayload: String, deviceName: String = Build.MODEL): String? {
@@ -247,68 +387,75 @@ class SyncWaveMeshManager(
         stopSession(broadcastEnd = false)
         isHost = false
         currentTeamCode = parsed.roomCode
+        joinQrSecret = parsed.roomSecret
+        joinPasscode = ""
         anchorEndpointId = DjTokenManager.ANCHOR_ID
         clockSync.reset()
 
-        if (NativeAudioBridge.isLoaded) {
-            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = false)
-        }
-        primaryTransport.startJoiningWithQr(qrPayload, deviceName, primaryCallback)
-        scheduleNearbyBackupDiscovery(parsed.roomCode, deviceName)
+        startNativeUdpSocket(isAnchor = false)
+        transport.startJoiningWithQr(qrPayload, deviceName, transportCallback)
         return parsed.roomCode
     }
 
-    private fun scheduleNearbyBackupDiscovery(teamCode: String, deviceName: String) {
-        nearbyBackupRunnable?.let { mainHandler.removeCallbacks(it) }
-        nearbyActiveForDiscovery = false
-        primaryTimedOut = false
-        nearbyTimedOut = false
-
-        if (!isGmsNearbyAvailable()) return
-        val r = Runnable {
-            if (!isHost && verifiedPeers.isEmpty() && currentTeamCode == teamCode) {
-                nearbyActiveForDiscovery = true
-                runCatching {
-                    fallbackTransport.startJoining(teamCode, deviceName, nearbyCallback)
-                }
+    private fun startNativeUdpSocket(isAnchor: Boolean) {
+        if (!NativeAudioBridge.isLoaded) {
+            nativeUdpSocketReady = false
+            return
+        }
+        val started = runCatching {
+            NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = isAnchor)
+        }.getOrDefault(false)
+        nativeUdpSocketReady = started
+        if (!started) {
+            mainHandler.post {
+                listener?.onError("Unable to open local UDP audio socket (port ${Constants.UDP_AUDIO_PORT})")
             }
         }
-        nearbyBackupRunnable = r
-        mainHandler.postDelayed(r, 4_500L)
     }
 
     fun stopSession(broadcastEnd: Boolean = true) {
         recalibrateRunnable?.let { mainHandler.removeCallbacks(it) }
         recalibrateRunnable = null
-        nearbyBackupRunnable?.let { mainHandler.removeCallbacks(it) }
-        nearbyBackupRunnable = null
         pendingAuthTimers.values.forEach { mainHandler.removeCallbacks(it) }
         pendingAuthTimers.clear()
+        pendingHostChallenges.clear()
+        pendingAdmissions.values.forEach {
+            mainHandler.removeCallbacks(it.timeoutRunnable)
+            it.sessionKeys.wipe()
+        }
+        pendingAdmissions.clear()
 
         if (broadcastEnd && isHost && verifiedPeers.isNotEmpty()) {
             val packet = buildPacket(
                 ControlPacket.TYPE_SESSION_ENDED,
                 JSONObject().put("reason", "ANCHOR_CLOSED")
             )
-            broadcastAcrossTransports(verifiedPeers.keys.toList(), packet.toUtf8Bytes())
+            transport.broadcastControlPacket(verifiedPeers.keys.toList(), packet.toUtf8Bytes())
         }
 
-        primaryTransport.stopAll()
-        fallbackTransport.stopAll()
-        endpointTransports.clear()
-        nearbyActiveForDiscovery = false
-        primaryTimedOut = false
-        nearbyTimedOut = false
+        transport.stopAll()
+        transport.setActiveRoomSecret("")
 
         if (NativeAudioBridge.isLoaded) {
             runCatching {
+                NativeAudioBridge.nativeSetAudioKey(null, 0)
                 NativeAudioBridge.nativeStopPlayback()
                 NativeAudioBridge.nativeStopSocket()
             }
         }
+        nativeUdpSocketReady = false
+        wipeMemberPendingCrypto()
+        roomAudioKey?.fill(0)
+        roomAudioKey = null
+        roomSecret = ""
+        joinQrSecret = ""
+        joinPasscode = ""
         verifiedPeers.clear()
         pingSamples.clear()
         activeTrackMeta = null
+        activeTrackUri = null
+        activeLiveSourceLabel = null
+        activeLiveStreamId = 1
         currentTeamCode = ""
         currentRoomQrPayload = ""
         currentSessionId = -1L
@@ -319,40 +466,31 @@ class SyncWaveMeshManager(
         notifyPeers()
     }
 
-    private fun sendControlToEndpoint(endpointId: String, bytes: ByteArray) {
-        val t = endpointTransports[endpointId] ?: primaryTransport
-        t.sendControlPacket(endpointId, bytes)
-    }
-
-    private fun broadcastAcrossTransports(endpointIds: List<String>, bytes: ByteArray) {
-        if (endpointIds.isEmpty()) return
-        val grouped = endpointIds.groupBy { endpointTransports[it] ?: primaryTransport }
-        grouped.forEach { (transport, ids) ->
-            transport.broadcastControlPacket(ids, bytes)
-        }
+    private fun wipeMemberPendingCrypto() {
+        memberAuthKey?.fill(0)
+        memberAuthKey = null
+        memberNonceH?.fill(0)
+        memberNonceH = null
+        memberNonceM?.fill(0)
+        memberNonceM = null
+        memberSessionKeys?.wipe()
+        memberSessionKeys = null
+        memberEcdhPair = null
+        memberNonceHHex = ""
+        memberNonceMHex = ""
+        memberPubH = ""
+        memberPubM = ""
     }
 
     fun broadcastLocalTrack(uri: Uri, meta: TrackMetadata) {
         activeTrackMeta = meta
-        val metaPacket = buildPacket(
-            ControlPacket.TYPE_TRACK_METADATA,
-            JSONObject().apply {
-                put("track_uuid", meta.trackUuid)
-                put("file_name", meta.fileName)
-                put("title", meta.title)
-                put("artist", meta.artist)
-                put("mime_type", meta.mimeType)
-                put("file_size", meta.fileSize)
-                put("duration_ms", meta.durationMs)
-                put("sha256", meta.sha256)
-            }
-        )
+        activeTrackUri = uri
+        activeLiveSourceLabel = null
+        val metaPacket = buildTrackMetadataPacket(meta)
         val targets = verifiedPeers.keys.toList()
-        broadcastAcrossTransports(targets, metaPacket.toUtf8Bytes())
-
-        val grouped = targets.groupBy { endpointTransports[it] ?: primaryTransport }
-        grouped.forEach { (transport, ids) ->
-            transport.sendFile(ids, uri, meta)
+        transport.broadcastControlPacket(targets, metaPacket.toUtf8Bytes())
+        if (targets.isNotEmpty()) {
+            transport.sendFile(targets, uri, meta)
         }
 
         dbExecutor.execute {
@@ -365,6 +503,22 @@ class SyncWaveMeshManager(
         }
     }
 
+    private fun buildTrackMetadataPacket(meta: TrackMetadata): ControlPacket {
+        return buildPacket(
+            ControlPacket.TYPE_TRACK_METADATA,
+            JSONObject().apply {
+                put("track_uuid", meta.trackUuid)
+                put("file_name", meta.fileName)
+                put("title", meta.title)
+                put("artist", meta.artist)
+                put("mime_type", meta.mimeType)
+                put("file_size", meta.fileSize)
+                put("duration_ms", meta.durationMs)
+                put("sha256", meta.sha256)
+            }
+        )
+    }
+
     fun broadcastPlaybackCommand(command: String, targetTimeMs: Long, positionMs: Long) {
         val pkt = buildPacket(
             ControlPacket.TYPE_PLAYBACK_CMD,
@@ -374,11 +528,45 @@ class SyncWaveMeshManager(
                 put("position_ms", positionMs)
             }
         )
-        broadcastAcrossTransports(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+    }
+
+    fun broadcastPositionHeartbeat(hostElapsedMs: Long, positionMs: Long, isPlaying: Boolean) {
+        if (!isHost) return
+        val targets = verifiedPeers.keys.toList()
+        if (targets.isEmpty()) return
+        val pkt = buildPacket(
+            ControlPacket.TYPE_POSITION_HEARTBEAT,
+            JSONObject().apply {
+                put("host_elapsed_ms", hostElapsedMs)
+                put("position_ms", positionMs)
+                put("is_playing", isPlaying)
+            }
+        )
+        transport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
+    }
+
+    fun requestClockSyncBurstNow() {
+        if (currentTeamCode.isBlank()) return
+        if (isHost) {
+            verifiedPeers.keys.forEach { startClockBurst(it) }
+        } else if (verifiedPeers.containsKey(anchorEndpointId)) {
+            startClockBurst(anchorEndpointId)
+        }
     }
 
     fun broadcastStreamStart(streamId: Int, jitterMs: Int, sourceApp: String) {
-        val pkt = buildPacket(
+        activeLiveStreamId = streamId
+        activeJitterMs = jitterMs
+        activeLiveSourceLabel = sourceApp
+        activeTrackMeta = null
+        activeTrackUri = null
+        val pkt = buildStreamStartPacket(streamId, jitterMs, sourceApp)
+        transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+    }
+
+    private fun buildStreamStartPacket(streamId: Int, jitterMs: Int, sourceApp: String): ControlPacket {
+        return buildPacket(
             ControlPacket.TYPE_STREAM_START,
             JSONObject().apply {
                 put("stream_id", streamId)
@@ -391,7 +579,6 @@ class SyncWaveMeshManager(
                 put("source_app", sourceApp)
             }
         )
-        broadcastAcrossTransports(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
     }
 
     fun broadcastStreamSilence(sourceApp: String) {
@@ -401,7 +588,7 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_STREAM_SILENCE,
             JSONObject().put("source_app", sourceApp)
         )
-        broadcastAcrossTransports(targets, pkt.toUtf8Bytes())
+        transport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
     }
 
     fun sendOutputUpdate(type: AudioOutputType, label: String) {
@@ -414,7 +601,7 @@ class SyncWaveMeshManager(
                 put("device_label", label)
             }
         )
-        sendControlToEndpoint(anchorEndpointId, pkt.toUtf8Bytes())
+        transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
     }
 
     fun requestDjRole(mode: ShareMode, deviceName: String = Build.MODEL) {
@@ -427,10 +614,10 @@ class SyncWaveMeshManager(
                 put("mode", mode.name)
             }
         )
-        sendControlToEndpoint(anchorEndpointId, pkt.toUtf8Bytes())
+        transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
     }
 
-    private fun handleEndpointConnected(endpointId: String, transport: MeshTransport) {
+    private fun handleEndpointConnected(endpointId: String) {
         if (isHost && verifiedPeers.size >= Constants.MAX_PEERS) {
             val reject = buildPacket(
                 ControlPacket.TYPE_ERROR_REJECT,
@@ -441,40 +628,50 @@ class SyncWaveMeshManager(
             return
         }
 
-        // Enforce 3,000ms handshake timeout (TRD-MESH-04)
+        val timeoutMs = if (isHost) Constants.HANDSHAKE_TIMEOUT_MS else Constants.ADMISSION_REQUEST_TIMEOUT_MS + 3_000L
         val timeout = Runnable {
             if (!verifiedPeers.containsKey(endpointId)) {
                 transport.disconnectEndpoint(endpointId)
             }
         }
         pendingAuthTimers[endpointId] = timeout
-        mainHandler.postDelayed(timeout, Constants.HANDSHAKE_TIMEOUT_MS)
+        mainHandler.postDelayed(timeout, timeoutMs)
 
-        if (!isHost) {
-            val hs = buildPacket(
-                ControlPacket.TYPE_HANDSHAKE,
+        if (isHost) {
+            val nonceH = RoomCrypto.randomBytes(32)
+            val nonceHHex = nonceH.toHex()
+            val pair = RoomCrypto.generateEcdhKeyPair()
+            val pubH = RoomCrypto.encodePublicKey(pair)
+            pendingHostChallenges[endpointId] = HostChallengeState(nonceH, nonceHHex, pair, pubH)
+
+            val challenge = buildPacket(
+                ControlPacket.TYPE_HANDSHAKE_CHALLENGE,
                 JSONObject().apply {
-                    put("team_code", currentTeamCode)
-                    put("device_name", Build.MODEL)
-                    put("role", "MEMBER")
-                    put("udp_port", Constants.UDP_AUDIO_PORT)
-                    put("output_type", localOutputType.name)
-                    put("token", HashUtils.handshakeToken(currentTeamCode))
+                    put("room_code", currentTeamCode)
+                    put("nonce_h", nonceHHex)
+                    put("ecdh_pub_h", pubH)
+                    put("admission_mode", admissionMode.name)
+                    put("requires_key", admissionMode == RoomAdmissionMode.KEY_LOCKED)
                 }
             )
-            transport.sendControlPacket(endpointId, hs.toUtf8Bytes())
+            transport.sendControlPacket(endpointId, challenge.toUtf8Bytes())
         }
     }
 
     private fun handleEndpointDisconnected(endpointId: String) {
         pendingAuthTimers.remove(endpointId)?.let { mainHandler.removeCallbacks(it) }
+        pendingHostChallenges.remove(endpointId)
+        pendingAdmissions.remove(endpointId)?.let {
+            mainHandler.removeCallbacks(it.timeoutRunnable)
+            it.sessionKeys.wipe()
+        }
         val wasVerified = verifiedPeers.remove(endpointId) != null
         updateNativePeerTargets()
 
         if (!isHost && endpointId == anchorEndpointId) {
             if (!wasVerified && currentTeamCode.isNotEmpty()) {
-                // Socket probe failed before verified handshake; keep searching other LAN/P2P paths
-                primaryTransport.resetWrongRoomCandidate(endpointId)
+                wipeMemberPendingCrypto()
+                transport.resetWrongRoomCandidate(endpointId)
                 return
             }
             StopSessionOnAnchorExit {
@@ -490,18 +687,20 @@ class SyncWaveMeshManager(
         notifyPeers()
     }
 
-    private fun handleControlPacket(endpointId: String, jsonBytes: ByteArray, transport: MeshTransport) {
+    private fun handleControlPacket(endpointId: String, jsonBytes: ByteArray) {
         val packet = ControlPacket.parse(String(jsonBytes, Charsets.UTF_8)) ?: return
         when (packet.type) {
-            ControlPacket.TYPE_HANDSHAKE -> handleHandshake(endpointId, packet.payload, transport)
-            ControlPacket.TYPE_PING -> handlePing(endpointId, packet.payload, transport)
+            ControlPacket.TYPE_HANDSHAKE_CHALLENGE -> handleHandshakeChallenge(endpointId, packet.payload)
+            ControlPacket.TYPE_HANDSHAKE_AUTH -> handleHandshakeAuth(endpointId, packet.payload)
+            ControlPacket.TYPE_HANDSHAKE_OK -> handleHandshakeOk(endpointId, packet.payload)
+            ControlPacket.TYPE_PING -> handlePing(endpointId, packet.payload)
             ControlPacket.TYPE_PONG -> handlePong(endpointId, packet.payload)
             ControlPacket.TYPE_SYNC_RESULT -> {
                 val theta = packet.payload.optLong("theta_ms", 0L)
                 val rtt = packet.payload.optLong("rtt_ms", 0L)
                 clockSync.applyCalibration(theta, rtt)
                 if (NativeAudioBridge.isLoaded) {
-                    NativeAudioBridge.nativeSetSyncParams(theta, Constants.DEFAULT_JITTER_MS, 0)
+                    NativeAudioBridge.nativeSetSyncParams(theta, activeJitterMs, userOffsetMs)
                 }
             }
             ControlPacket.TYPE_OUTPUT_UPDATE -> {
@@ -545,11 +744,22 @@ class SyncWaveMeshManager(
                 val posMs = packet.payload.optLong("position_ms")
                 mainHandler.post { listener?.onPlaybackCommandReceived(cmd, targetTime, posMs) }
             }
+            ControlPacket.TYPE_POSITION_HEARTBEAT -> {
+                if (!isHost) {
+                    val hostElapsed = packet.payload.optLong("host_elapsed_ms")
+                    val posMs = packet.payload.optLong("position_ms")
+                    val isPlaying = packet.payload.optBoolean("is_playing", false)
+                    mainHandler.post {
+                        listener?.onPositionHeartbeatReceived(hostElapsed, posMs, isPlaying)
+                    }
+                }
+            }
             ControlPacket.TYPE_STREAM_START -> {
                 val streamId = packet.payload.optInt("stream_id", 1)
                 val djId = packet.payload.optString("dj_id", DjTokenManager.ANCHOR_ID)
                 val jitter = packet.payload.optInt("jitter_ms", Constants.DEFAULT_JITTER_MS)
                 val source = packet.payload.optString("source_app", "System Audio")
+                activeJitterMs = jitter
                 if (NativeAudioBridge.isLoaded) {
                     NativeAudioBridge.nativeSetExpectedStreamId(streamId)
                 }
@@ -591,7 +801,13 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_ERROR_REJECT -> {
                 val errCode = packet.payload.optString("error_code")
                 if (errCode == "WRONG_ROOM" && !isHost && verifiedPeers.isEmpty()) {
-                    primaryTransport.resetWrongRoomCandidate(endpointId)
+                    transport.resetWrongRoomCandidate(endpointId)
+                    return
+                }
+                if (errCode == "KEY_REQUIRED" && !isHost && verifiedPeers.isEmpty()) {
+                    val code = currentTeamCode
+                    stopSession(broadcastEnd = false)
+                    mainHandler.post { listener?.onKeyRequiredForRoom(code) }
                     return
                 }
                 val msg = packet.payload.optString("message", "Connection rejected")
@@ -601,65 +817,307 @@ class SyncWaveMeshManager(
         }
     }
 
-    private fun handleHandshake(endpointId: String, payload: JSONObject, transport: MeshTransport) {
-        val code = payload.optString("team_code")
-        val token = payload.optString("token")
-        val expected = HashUtils.handshakeToken(currentTeamCode)
-        if (code != currentTeamCode || token != expected) {
+    private fun handleHandshakeChallenge(endpointId: String, payload: JSONObject) {
+        if (isHost) return
+        val roomCode = payload.optString("room_code")
+        if (roomCode != currentTeamCode) {
             val reject = buildPacket(
                 ControlPacket.TYPE_ERROR_REJECT,
                 JSONObject().put("error_code", "WRONG_ROOM").put("message", "Room ID mismatch")
             )
             transport.sendControlPacket(endpointId, reject.toUtf8Bytes())
-            mainHandler.postDelayed({ transport.disconnectEndpoint(endpointId) }, 120)
+            transport.resetWrongRoomCandidate(endpointId)
             return
         }
 
-        pendingAuthTimers.remove(endpointId)?.let { mainHandler.removeCallbacks(it) }
-        if (!isHost) {
-            nearbyBackupRunnable?.let { mainHandler.removeCallbacks(it) }
-            nearbyBackupRunnable = null
-            // Cleanly stop the unused backup discovery transport while preserving the winner
-            if (transport === primaryTransport) {
-                fallbackTransport.stopAll()
-            } else {
-                primaryTransport.stopAll()
-            }
+        val requiresKey = payload.optBoolean("requires_key", false)
+        if (requiresKey && joinQrSecret.isBlank() && joinPasscode.isBlank()) {
+            val code = currentTeamCode
+            stopSession(broadcastEnd = false)
+            mainHandler.post { listener?.onKeyRequiredForRoom(code) }
+            return
         }
+
+        val nonceHHex = payload.optString("nonce_h")
+        val nonceH = RoomCrypto.hexToBytes(nonceHHex) ?: run {
+            transport.resetWrongRoomCandidate(endpointId)
+            return
+        }
+        val pubH = payload.optString("ecdh_pub_h")
+
+        val kind = when {
+            joinQrSecret.isNotBlank() -> AuthKind.QR
+            joinPasscode.isNotBlank() -> AuthKind.KEY
+            else -> AuthKind.CODE
+        }
+
+        val pair = RoomCrypto.generateEcdhKeyPair()
+        val pubM = RoomCrypto.encodePublicKey(pair)
+        val nonceM = RoomCrypto.randomBytes(32)
+        val nonceMHex = nonceM.toHex()
+
+        val ecdhSecret = runCatching { RoomCrypto.computeEcdhSharedSecret(pair, pubH) }.getOrNull() ?: run {
+            transport.resetWrongRoomCandidate(endpointId)
+            return
+        }
+        val authKey = RoomCrypto.deriveAuthKey(kind, currentTeamCode, joinQrSecret, joinPasscode)
+        val macM = RoomCrypto.computeHandshakeProof(authKey, "M", currentTeamCode, nonceHHex, nonceMHex, pubH, pubM)
+        val keys = RoomCrypto.deriveControlKeys(ecdhSecret, authKey, nonceH, nonceM, 0)
+        ecdhSecret.fill(0)
+
+        wipeMemberPendingCrypto()
+        memberEcdhPair = pair
+        memberAuthKey = authKey
+        memberNonceH = nonceH
+        memberNonceM = nonceM
+        memberNonceHHex = nonceHHex
+        memberNonceMHex = nonceMHex
+        memberPubH = pubH
+        memberPubM = pubM
+        memberSessionKeys = keys
+
+        val authPkt = buildPacket(
+            ControlPacket.TYPE_HANDSHAKE_AUTH,
+            JSONObject().apply {
+                put("room_code", currentTeamCode)
+                put("device_name", Build.MODEL)
+                put("output_type", localOutputType.name)
+                put("nonce_m", nonceMHex)
+                put("ecdh_pub_m", pubM)
+                put("auth_kind", kind.name)
+                put("mac_m", macM)
+            }
+        )
+        transport.sendControlPacket(endpointId, authPkt.toUtf8Bytes())
+    }
+
+    private fun handleHandshakeAuth(endpointId: String, payload: JSONObject) {
+        if (!isHost) return
+        val challenge = pendingHostChallenges.remove(endpointId) ?: return
+        val roomCode = payload.optString("room_code")
+        if (roomCode != currentTeamCode) {
+            val reject = buildPacket(
+                ControlPacket.TYPE_ERROR_REJECT,
+                JSONObject().put("error_code", "WRONG_ROOM").put("message", "Room ID mismatch")
+            )
+            transport.sendControlPacket(endpointId, reject.toUtf8Bytes())
+            mainHandler.postDelayed({ transport.disconnectEndpoint(endpointId) }, 120L)
+            return
+        }
+
+        val kindStr = payload.optString("auth_kind", AuthKind.CODE.name)
+        val kind = runCatching { AuthKind.valueOf(kindStr) }.getOrDefault(AuthKind.CODE)
+
+        if (kind == AuthKind.CODE && admissionMode == RoomAdmissionMode.KEY_LOCKED) {
+            val reject = buildPacket(
+                ControlPacket.TYPE_ERROR_REJECT,
+                JSONObject()
+                    .put("error_code", "KEY_REQUIRED")
+                    .put("message", "Room is key-locked. Enter Room Key or scan QR.")
+            )
+            transport.sendControlPacket(endpointId, reject.toUtf8Bytes())
+            mainHandler.postDelayed({ transport.disconnectEndpoint(endpointId) }, 120L)
+            return
+        }
+
+        val nonceMHex = payload.optString("nonce_m")
+        val nonceM = RoomCrypto.hexToBytes(nonceMHex) ?: return
+        val pubM = payload.optString("ecdh_pub_m")
+        val macM = payload.optString("mac_m")
+
+        val authKey = RoomCrypto.deriveAuthKey(kind, currentTeamCode, roomSecret, roomPasscode)
+        val expectedMacM = RoomCrypto.computeHandshakeProof(
+            authKey, "M", currentTeamCode, challenge.nonceHHex, nonceMHex, challenge.pubHBase64, pubM
+        )
+        if (!RoomCrypto.verifyProofConstantTime(expectedMacM, macM)) {
+            authKey.fill(0)
+            val errCode = if (kind == AuthKind.KEY) "INVALID_KEY" else "WRONG_ROOM"
+            val msg = if (kind == AuthKind.KEY) "Incorrect Room Key" else "Room authentication failed"
+            val reject = buildPacket(
+                ControlPacket.TYPE_ERROR_REJECT,
+                JSONObject().put("error_code", errCode).put("message", msg)
+            )
+            transport.sendControlPacket(endpointId, reject.toUtf8Bytes())
+            mainHandler.postDelayed({ transport.disconnectEndpoint(endpointId) }, 120L)
+            return
+        }
+
+        val ecdhSecret = runCatching { RoomCrypto.computeEcdhSharedSecret(challenge.ecdhPair, pubM) }.getOrNull()
+        if (ecdhSecret == null) {
+            authKey.fill(0)
+            transport.disconnectEndpoint(endpointId)
+            return
+        }
+
+        val slot = ((nextMemberSlot.getAndIncrement() - 1) % 250) + 1
+        val sessionKeys = RoomCrypto.deriveControlKeys(ecdhSecret, authKey, challenge.nonceH, nonceM, slot)
+        ecdhSecret.fill(0)
+
+        val macH = RoomCrypto.computeHandshakeProof(
+            authKey, "H", currentTeamCode, challenge.nonceHHex, nonceMHex, challenge.pubHBase64, pubM
+        )
+        authKey.fill(0)
 
         val devName = payload.optString("device_name", "Peer")
         val outType = runCatching {
             AudioOutputType.valueOf(payload.optString("output_type", "SPEAKER"))
         }.getOrDefault(AudioOutputType.SPEAKER)
 
+        pendingAuthTimers.remove(endpointId)?.let { mainHandler.removeCallbacks(it) }
+
+        if (kind == AuthKind.CODE && admissionMode == RoomAdmissionMode.ASK_HOST) {
+            val timeout = Runnable {
+                decidePendingJoin(endpointId, approved = false)
+            }
+            pendingAdmissions[endpointId] = PendingAdmission(
+                endpointId = endpointId,
+                deviceName = devName,
+                outputType = outType,
+                sessionKeys = sessionKeys,
+                macH = macH,
+                timeoutRunnable = timeout
+            )
+            mainHandler.postDelayed(timeout, Constants.ADMISSION_REQUEST_TIMEOUT_MS)
+            mainHandler.post {
+                listener?.onJoinApprovalPrompt(
+                    PendingJoinRequest(endpointId, devName, System.currentTimeMillis())
+                )
+            }
+            return
+        }
+
+        completeHostAdmission(endpointId, devName, outType, sessionKeys, macH)
+    }
+
+    private fun completeHostAdmission(
+        endpointId: String,
+        deviceName: String,
+        outputType: AudioOutputType,
+        sessionKeys: RoomCrypto.PeerSessionKeys,
+        macH: String
+    ) {
+        val audioKey = roomAudioKey ?: RoomCrypto.generateRoomAudioKey().also { roomAudioKey = it }
+        val encNonce = RoomCrypto.randomBytes(ChaCha20Poly1305.NONCE_BYTES)
+        val aad = "SW3_AUDIO_KEY|$currentTeamCode|${sessionKeys.senderSlot}".toByteArray(Charsets.UTF_8)
+        val (cipher, tag) = ChaCha20Poly1305.seal(sessionKeys.ctrlHostToMember, encNonce, aad, audioKey)
+
+        val ack = buildPacket(
+            ControlPacket.TYPE_HANDSHAKE_OK,
+            JSONObject().apply {
+                put("room_code", currentTeamCode)
+                put("device_name", Build.MODEL)
+                put("mac_h", macH)
+                put("sender_slot", sessionKeys.senderSlot)
+                put("enc_audio_nonce", Base64.getEncoder().encodeToString(encNonce))
+                put("enc_audio_key", Base64.getEncoder().encodeToString(cipher))
+                put("enc_audio_tag", Base64.getEncoder().encodeToString(tag))
+            }
+        )
+
+        val kH2M = sessionKeys.ctrlHostToMember.copyOf()
+        val kM2H = sessionKeys.ctrlMemberToHost.copyOf()
+        sessionKeys.wipe()
+
+        transport.sendHandshakeOkAndEnableEncryption(
+            endpointId = endpointId,
+            handshakeOkBytes = ack.toUtf8Bytes(),
+            txKey = kH2M,
+            rxKey = kM2H
+        ) {
+            kH2M.fill(0)
+            kM2H.fill(0)
+
+            verifiedPeers[endpointId] = PeerDevice(
+                endpointId = endpointId,
+                deviceName = deviceName,
+                outputType = outputType,
+                outputLabel = if (outputType == AudioOutputType.HEADSET) "Headset" else "Speaker"
+            )
+            val peerIp = transport.getPeerAddresses()[endpointId]
+            transport.networkHelper.bindProcessForSession(isHost = true, peerIp = peerIp)
+            updateNativePeerTargets()
+            notifyPeers()
+
+            dbExecutor.execute {
+                sessionDao.updatePeakPeerCount(currentSessionId, verifiedPeers.size)
+            }
+            startClockBurst(endpointId)
+
+            val lateTrack = activeTrackMeta
+            val lateUri = activeTrackUri
+            val lateSource = activeLiveSourceLabel
+            if (lateTrack != null && lateUri != null) {
+                transport.sendControlPacket(endpointId, buildTrackMetadataPacket(lateTrack).toUtf8Bytes())
+                transport.sendFile(listOf(endpointId), lateUri, lateTrack)
+            } else if (lateSource != null) {
+                transport.sendControlPacket(
+                    endpointId,
+                    buildStreamStartPacket(activeLiveStreamId, activeJitterMs, lateSource).toUtf8Bytes()
+                )
+            }
+        }
+    }
+
+    private fun handleHandshakeOk(endpointId: String, payload: JSONObject) {
+        if (isHost) return
+        val authKey = memberAuthKey ?: return
+        val keys = memberSessionKeys ?: return
+
+        val macH = payload.optString("mac_h")
+        val expectedMacH = RoomCrypto.computeHandshakeProof(
+            authKey, "H", currentTeamCode, memberNonceHHex, memberNonceMHex, memberPubH, memberPubM
+        )
+        if (!RoomCrypto.verifyProofConstantTime(expectedMacH, macH)) {
+            stopSession(broadcastEnd = false)
+            mainHandler.post { listener?.onError("Host verification failed") }
+            return
+        }
+
+        val senderSlot = payload.optInt("sender_slot", 1)
+        val encNonce = runCatching { Base64.getDecoder().decode(payload.optString("enc_audio_nonce")) }.getOrNull()
+        val encCipher = runCatching { Base64.getDecoder().decode(payload.optString("enc_audio_key")) }.getOrNull()
+        val encTag = runCatching { Base64.getDecoder().decode(payload.optString("enc_audio_tag")) }.getOrNull()
+        if (encNonce == null || encCipher == null || encTag == null) {
+            stopSession(broadcastEnd = false)
+            mainHandler.post { listener?.onError("Malformed session key packet") }
+            return
+        }
+
+        val aad = "SW3_AUDIO_KEY|$currentTeamCode|$senderSlot".toByteArray(Charsets.UTF_8)
+        val audioKey = ChaCha20Poly1305.open(keys.ctrlHostToMember, encNonce, aad, encCipher, encTag)
+        if (audioKey == null || audioKey.size != ChaCha20Poly1305.KEY_BYTES) {
+            stopSession(broadcastEnd = false)
+            mainHandler.post { listener?.onError("Session decryption failed") }
+            return
+        }
+
+        // Enable TCP encryption synchronously on readLoop BEFORE next frame arrives
+        transport.enableMemberEncryptionImmediately(
+            endpointId = endpointId,
+            txKey = keys.ctrlMemberToHost,
+            rxKey = keys.ctrlHostToMember
+        )
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeSetAudioKey(audioKey, senderSlot) }
+        }
+        roomAudioKey = audioKey
+        wipeMemberPendingCrypto()
+
+        pendingAuthTimers.remove(endpointId)?.let { mainHandler.removeCallbacks(it) }
+        transport.markHandshakeVerified()
+
+        val devName = payload.optString("device_name", "Host")
         verifiedPeers[endpointId] = PeerDevice(
             endpointId = endpointId,
             deviceName = devName,
-            outputType = outType,
-            outputLabel = if (outType == AudioOutputType.HEADSET) "Headset" else "Speaker"
+            outputType = AudioOutputType.SPEAKER,
+            outputLabel = "Speaker"
         )
         updateNativePeerTargets()
         notifyPeers()
 
-        if (isHost) {
-            dbExecutor.execute {
-                sessionDao.updatePeakPeerCount(currentSessionId, verifiedPeers.size)
-            }
-            val ack = buildPacket(
-                ControlPacket.TYPE_HANDSHAKE,
-                JSONObject().apply {
-                    put("team_code", currentTeamCode)
-                    put("device_name", Build.MODEL)
-                    put("role", "HOST")
-                    put("token", expected)
-                }
-            )
-            transport.sendControlPacket(endpointId, ack.toUtf8Bytes())
-            startClockBurst(endpointId)
-        } else {
-            dbExecutor.execute {
-                currentSessionId = sessionDao.openOrTouchSession(currentTeamCode, "MEMBER")
-            }
+        dbExecutor.execute {
+            currentSessionId = sessionDao.openOrTouchSession(currentTeamCode, "MEMBER")
         }
     }
 
@@ -676,12 +1134,12 @@ class SyncWaveMeshManager(
                         .put("sample_idx", i)
                         .put("t1_ms", SystemClock.elapsedRealtime())
                 )
-                sendControlToEndpoint(endpointId, ping.toUtf8Bytes())
+                transport.sendControlPacket(endpointId, ping.toUtf8Bytes())
             }, i * Constants.SYNC_BURST_SPACING_MS)
         }
     }
 
-    private fun handlePing(endpointId: String, payload: JSONObject, transport: MeshTransport) {
+    private fun handlePing(endpointId: String, payload: JSONObject) {
         val t2 = SystemClock.elapsedRealtime()
         val pong = buildPacket(
             ControlPacket.TYPE_PONG,
@@ -712,19 +1170,32 @@ class SyncWaveMeshManager(
             if (list.size >= Constants.SYNC_SAMPLES_PER_BURST) {
                 val res = clockSync.selectBestSample(sample.burstId, list.toList())
                 if (res != null) {
-                    val syncPkt = buildPacket(
-                        ControlPacket.TYPE_SYNC_RESULT,
-                        JSONObject().apply {
-                            put("burst_id", res.burstId)
-                            put("theta_ms", res.thetaMs)
-                            put("rtt_ms", res.rttMs)
-                            put("quality", res.quality.name)
+                    if (isHost) {
+                        val syncPkt = buildPacket(
+                            ControlPacket.TYPE_SYNC_RESULT,
+                            JSONObject().apply {
+                                put("burst_id", res.burstId)
+                                put("theta_ms", res.thetaMs)
+                                put("rtt_ms", res.rttMs)
+                                put("quality", res.quality.name)
+                            }
+                        )
+                        transport.sendControlPacket(endpointId, syncPkt.toUtf8Bytes())
+                        verifiedPeers[endpointId]?.let { p ->
+                            verifiedPeers[endpointId] = p.copy(syncRttMs = res.rttMs, syncQuality = res.quality)
+                            notifyPeers()
                         }
-                    )
-                    sendControlToEndpoint(endpointId, syncPkt.toUtf8Bytes())
-                    verifiedPeers[endpointId]?.let { p ->
-                        verifiedPeers[endpointId] = p.copy(syncRttMs = res.rttMs, syncQuality = res.quality)
-                        notifyPeers()
+                    } else {
+                        // Member-initiated Sync Lab RTT probe: flip sign since T1/T4 were peer clock
+                        val peerTheta = -res.thetaMs
+                        clockSync.applyCalibration(peerTheta, res.rttMs)
+                        if (NativeAudioBridge.isLoaded) {
+                            NativeAudioBridge.nativeSetSyncParams(peerTheta, activeJitterMs, userOffsetMs)
+                        }
+                        verifiedPeers[endpointId]?.let { p ->
+                            verifiedPeers[endpointId] = p.copy(syncRttMs = res.rttMs, syncQuality = res.quality)
+                            notifyPeers()
+                        }
                     }
                 }
             }
@@ -746,7 +1217,7 @@ class SyncWaveMeshManager(
 
     private fun updateNativePeerTargets() {
         if (!NativeAudioBridge.isLoaded) return
-        val addrMap = primaryTransport.getPeerAddresses()
+        val addrMap = transport.getPeerAddresses()
         val ips = addrMap.values.map { NativeAudioBridge.inetToNetworkInt(it) }.filter { it != 0 }.toIntArray()
         NativeAudioBridge.nativeSetPeerTargets(ips)
     }
@@ -760,12 +1231,13 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_DJ_DECISION,
             JSONObject().put("approved", approved).put("reason", reason)
         )
-        sendControlToEndpoint(requesterId, pkt.toUtf8Bytes())
+        transport.sendControlPacket(requesterId, pkt.toUtf8Bytes())
     }
 
     override fun onActiveDjChanged(newDjId: String, newStreamId: Int) {
+        activeLiveStreamId = newStreamId
         if (NativeAudioBridge.isLoaded) {
-            val djAddr = primaryTransport.getPeerAddresses()[newDjId]
+            val djAddr = transport.getPeerAddresses()[newDjId]
             val djIpInt = if (newDjId == DjTokenManager.ANCHOR_ID) 0 else NativeAudioBridge.inetToNetworkInt(djAddr)
             NativeAudioBridge.nativeSetRelaySource(djIpInt, newStreamId)
         }
@@ -777,13 +1249,15 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_DJ_CHANGED,
             JSONObject().put("active_dj_id", newDjId).put("stream_id", newStreamId)
         )
-        broadcastAcrossTransports(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
         mainHandler.post { listener?.onActiveDjUpdated(newDjId, newStreamId) }
     }
 
     private fun notifyPeers() {
         mainHandler.post {
             listener?.onPeersUpdated(verifiedPeers.values.toList())
+            SyncWaveWidgetProvider.refreshAllWidgets(context)
+            SyncWaveTileService.requestTileRefresh(context)
         }
     }
 

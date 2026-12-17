@@ -1,0 +1,6 @@
+SyncWave v3.4.0:
+- Added ChaCha20-Poly1305 encryption, ECDH P-256 handshake, HKDF-SHA256 key derivation, SW3 QR secrets, and Ask Host / Open / Key Locked admission modes.
+- Added Connection Diagnostics, Host Peer Inspector / Remove Peer, and in-app Sync Lab & Benchmarks with empirical CSV/Markdown export.
+- Added closed-loop 5s local-track drift correction via PlaybackParams and C++ resampler atomic telemetry counters.
+- Added opt-in unencrypted HTTP Browser Audio Sidecar (:45457), Android Quick Settings Tile, and Home Screen Widget.
+- Updated F-Droid / IzzyOnDroid Fastlane metadata, removed Google DependencyInfoBlock, and published Apache-2.0 License and Security Model.

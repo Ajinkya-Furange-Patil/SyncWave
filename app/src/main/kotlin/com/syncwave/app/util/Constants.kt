@@ -1,29 +1,30 @@
 package com.syncwave.app.util
 
 object Constants {
-    const val PROTOCOL_VERSION = 2
+    const val PROTOCOL_VERSION = 3
     const val HANDSHAKE_SALT = "SYNCWAVE_V1_"
 
     val TEAM_CODE_REGEX = Regex("^[0-9]{4}$")
     const val TEAM_CODE_MIN = 1000
     const val TEAM_CODE_MAX = 9999
 
-    const val SERVICE_TYPE_DNS_SD = "_syncwave._udp"
+    const val SERVICE_TYPE_NSD = "_syncwave._tcp."
+    const val NSD_SERVICE_PREFIX = "SyncWave-"
     const val TXT_TEAM_KEY = "sw_team"
     const val TXT_VERSION_KEY = "v"
-    const val NEARBY_SERVICE_PREFIX = "com.syncwave.mesh.TEAM_"
-    const val PEER_NAME_PREFIX = "SW_"
 
     const val TCP_CONTROL_PORT = 45455
     const val UDP_AUDIO_PORT = 45454
     const val UDP_DISCOVERY_PORT = 45456
-    const val ANCHOR_GO_IP = "192.168.49.1"
+    const val HTTP_SIDECAR_PORT = 45457
     const val QR_PREFIX = "SW2|"
+    const val QR_PREFIX_V3 = "SW3|"
 
     const val MAX_PEERS = 8
     const val DISCOVERY_DNS_SD_MS = 6_000L
     const val DISCOVERY_TIMEOUT_MS = 20_000L
     const val HANDSHAKE_TIMEOUT_MS = 3_000L
+    const val ADMISSION_REQUEST_TIMEOUT_MS = 15_000L
     const val DJ_REQUEST_TIMEOUT_MS = 10_000L
 
     // Clock sync & Audio scheduling (TRD-SYNC, TRD-AUDIO)
@@ -37,6 +38,9 @@ object Constants {
     const val PLAY_LEAD_TIME_MS = 1_200L
     const val CONTROL_LEAD_TIME_MS = 150L
     const val SEEK_LEAD_TIME_MS = 300L
+    const val POSITION_HEARTBEAT_INTERVAL_MS = 5_000L
+    const val SYNC_DRIFT_DEADBAND_MS = 5L
+    const val SYNC_DRIFT_HARD_SEEK_MS = 18L
 
     const val MAX_USER_OFFSET_MS = 10
     const val MAX_EXTENDED_OFFSET_MS = 200
@@ -67,5 +71,6 @@ object Constants {
     const val PREF_ONBOARDED = "onboarded"
     const val PREF_TOUR_COMPLETED = "tour_completed"
     const val PREF_REQUIRE_DJ_APPROVAL = "require_dj_approval"
+    const val PREF_ROOM_ADMISSION_MODE = "room_admission_mode"
     const val PREF_JITTER_MS = "jitter_ms"
 }

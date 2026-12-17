@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ChaCha20Poly1305.hpp"
 #include "ImaAdpcmCodec.hpp"
 #include "LockFreeRingBuffer.hpp"
 #include <atomic>
@@ -21,6 +22,7 @@ public:
     void setPeerTargets(const std::vector<uint32_t>& ipv4NetworkOrder) noexcept;
     void setRelaySource(uint32_t activeDjIpv4NetOrder, uint32_t activeStreamId) noexcept;
     void setExpectedStreamId(uint32_t streamId) noexcept;
+    void setAudioKey(const uint8_t* keyBytes, size_t keyLen, uint8_t senderSlot) noexcept;
 
     bool sendAudioFrame(
         const int16_t* pcmStereo,
@@ -35,8 +37,21 @@ public:
         return latestPeakRms_.load(std::memory_order_acquire);
     }
 
+    uint64_t rxPackets() const noexcept {
+        return rxPackets_.load(std::memory_order_relaxed);
+    }
+
+    uint64_t lostSeqPackets() const noexcept {
+        return lostSeqPackets_.load(std::memory_order_relaxed);
+    }
+
+    uint64_t authRejectPackets() const noexcept {
+        return authRejectPackets_.load(std::memory_order_relaxed);
+    }
+
 private:
     void rxLoop() noexcept;
+    bool acceptReplayWindow(uint32_t streamId, uint8_t senderSlot, uint32_t seq) noexcept;
 
     LockFreeRingBuffer& ring_;
     ImaAdpcmCodec encoder_;
@@ -47,6 +62,24 @@ private:
     std::atomic<uint32_t> activeDjIpv4_{0};
     std::atomic<uint32_t> activeStreamId_{0};
     std::atomic<uint16_t> latestPeakRms_{0};
+
+    std::mutex keyMutex_;
+    bool hasAudioKey_ = false;
+    uint8_t audioKey_[kChaChaKeyBytes]{};
+    uint8_t localSenderSlot_ = 0;
+
+    // Sliding 64-frame replay detector per active (streamId, senderSlot)
+    uint32_t replayStreamId_ = 0;
+    uint8_t replaySenderSlot_ = 255;
+    uint32_t replayMinSeq_ = 0;
+    uint32_t replayMaxSeq_ = 0;
+    uint64_t replayMask_ = 0;
+    uint64_t streamRxCount_ = 0;
+    uint64_t accumulatedLost_ = 0;
+
+    std::atomic<uint64_t> rxPackets_{0};
+    std::atomic<uint64_t> lostSeqPackets_{0};
+    std::atomic<uint64_t> authRejectPackets_{0};
 
     std::mutex peersMutex_;
     std::vector<uint32_t> peerIpv4s_;

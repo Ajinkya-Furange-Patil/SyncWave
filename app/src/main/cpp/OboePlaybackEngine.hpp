@@ -31,6 +31,9 @@ public:
 
     static int64_t bootTimeMs() noexcept;
 
+    const JitterClockResampler& resampler() const noexcept { return resampler_; }
+    bool isRunning() const noexcept { return running_.load(std::memory_order_acquire); }
+
 private:
     LockFreeRingBuffer& ring_;
     JitterClockResampler resampler_;

@@ -130,4 +130,53 @@ Java_com_syncwave_app_audio_NativeAudioBridge_nativeGetLatestPeakRms(
     return gSocket ? static_cast<jint>(gSocket->latestPeakRms()) : 0;
 }
 
+JNIEXPORT void JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativeSetAudioKey(
+    JNIEnv* env, jobject /*thiz*/, jbyteArray keyBytes, jint senderSlot
+) {
+    if (!gSocket) return;
+    if (!keyBytes) {
+        gSocket->setAudioKey(nullptr, 0, 0);
+        return;
+    }
+    const jsize len = env->GetArrayLength(keyBytes);
+    if (len != static_cast<jsize>(syncwave::kChaChaKeyBytes)) {
+        gSocket->setAudioKey(nullptr, 0, 0);
+        return;
+    }
+    uint8_t buf[syncwave::kChaChaKeyBytes]{};
+    env->GetByteArrayRegion(keyBytes, 0, len, reinterpret_cast<jbyte*>(buf));
+    gSocket->setAudioKey(buf, sizeof(buf), static_cast<uint8_t>(senderSlot));
+    syncwave::ChaCha20Poly1305::secureZero(buf, sizeof(buf));
+}
+
+JNIEXPORT jlongArray JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativeGetSyncTelemetry(
+    JNIEnv* env, jobject /*thiz*/
+) {
+    // [errMs, ringFillMs, resampleDrops, resampleInserts, hardSnaps, plcFrames, rxPackets, lostSeqPackets, authRejectPackets]
+    jlong out[9]{};
+    const int64_t fillMs = static_cast<int64_t>((gRing.availableToRead() / 2) * 1000ULL / 48000ULL);
+    out[1] = fillMs;
+    if (gOboe) {
+        const auto& r = gOboe->resampler();
+        out[0] = r.lastErrMs();
+        if (r.lastRingFillMs() > 0) out[1] = r.lastRingFillMs();
+        out[2] = static_cast<jlong>(r.resampleDrops());
+        out[3] = static_cast<jlong>(r.resampleInserts());
+        out[4] = static_cast<jlong>(r.hardSnaps());
+        out[5] = static_cast<jlong>(r.plcFrames());
+    }
+    if (gSocket) {
+        out[6] = static_cast<jlong>(gSocket->rxPackets());
+        out[7] = static_cast<jlong>(gSocket->lostSeqPackets());
+        out[8] = static_cast<jlong>(gSocket->authRejectPackets());
+    }
+    jlongArray arr = env->NewLongArray(9);
+    if (arr) {
+        env->SetLongArrayRegion(arr, 0, 9, out);
+    }
+    return arr;
+}
+
 } // extern "C"

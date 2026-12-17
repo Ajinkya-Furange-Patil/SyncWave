@@ -25,6 +25,9 @@ data class ControlPacket(
 
     companion object {
         const val TYPE_HANDSHAKE = "HANDSHAKE"
+        const val TYPE_HANDSHAKE_CHALLENGE = "HANDSHAKE_CHALLENGE"
+        const val TYPE_HANDSHAKE_AUTH = "HANDSHAKE_AUTH"
+        const val TYPE_HANDSHAKE_OK = "HANDSHAKE_OK"
         const val TYPE_PING = "PING"
         const val TYPE_PONG = "PONG"
         const val TYPE_SYNC_RESULT = "SYNC_RESULT"
@@ -32,6 +35,7 @@ data class ControlPacket(
         const val TYPE_BUFFERED_READY = "BUFFERED_READY"
         const val TYPE_ENTER_STUDIO = "ENTER_STUDIO"
         const val TYPE_PLAYBACK_CMD = "PLAYBACK_CMD"
+        const val TYPE_POSITION_HEARTBEAT = "POSITION_HEARTBEAT"
         const val TYPE_OUTPUT_UPDATE = "OUTPUT_UPDATE"
         const val TYPE_STREAM_START = "STREAM_START"
         const val TYPE_STREAM_SILENCE = "STREAM_SILENCE"
@@ -49,7 +53,7 @@ data class ControlPacket(
                 val type = obj.optString("type", "")
                 if (type.isBlank()) return null
                 val ver = obj.optInt("protocol_version", -1)
-                if (ver != 1 && ver != Constants.PROTOCOL_VERSION) return null
+                if (ver !in 1..Constants.PROTOCOL_VERSION) return null
                 ControlPacket(
                     type = type,
                     protocolVersion = ver,

@@ -1,0 +1,1 @@
+Synchronized offline multi-phone audio over local Wi-Fi, Hotspot & QR mesh.

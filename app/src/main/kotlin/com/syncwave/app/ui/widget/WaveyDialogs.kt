@@ -1,7 +1,10 @@
 package com.syncwave.app.ui.widget
 
 import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.text.Editable
@@ -62,6 +65,20 @@ object WaveyDialogs {
         btnNeg.setOnClickListener { dialog.dismiss() }
         dialog.show()
         animateEntrance(view, fromBottom = false)
+    }
+
+    fun showDiagnostics(context: Context, report: String) {
+        showAction(
+            context = context,
+            title = context.getString(R.string.diagnostics_title),
+            message = report,
+            positiveLabel = context.getString(R.string.copy_report),
+            negativeLabel = context.getString(R.string.close_dialog)
+        ) {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cb?.setPrimaryClip(ClipData.newPlainText("SyncWave Diagnostics", report))
+            Toast.makeText(context, R.string.diagnostics_copied, Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun showJitterSelector(

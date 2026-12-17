@@ -2,6 +2,7 @@ package com.syncwave.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Looper
 import android.view.View
@@ -10,6 +11,9 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.ChipGroup
+import com.syncwave.app.mesh.PendingJoinRequest
+import com.syncwave.app.mesh.RoomAdmissionMode
 import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.ui.AppTourActivity
 import com.syncwave.app.ui.HomeFragment
@@ -27,6 +31,8 @@ import com.syncwave.app.util.Constants
 import com.syncwave.app.ui.widget.AnimatedCoralWaveView
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveformView
+import java.net.Inet4Address
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -247,15 +253,67 @@ class MainShellNavigationTest {
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
         assertEquals("Room: ROOM-2005", activity.findViewById<TextView>(R.id.tvTeamHeader).text.toString())
 
-        // Host QR card & Regenerate QR button must be visible and responsive
+        // Host QR card, Refresh QR & Instant Hotspot controls must be visible
         val regenBtn = activity.findViewById<MaterialButton>(R.id.btnRegenerateQr)
+        val hotspotBtn = activity.findViewById<MaterialButton>(R.id.btnInstantHotspot)
+        val hostNetInfo = activity.findViewById<TextView>(R.id.tvHostNetworkInfo)
         assertEquals(View.VISIBLE, regenBtn.visibility)
+        assertEquals(View.VISIBLE, hotspotBtn.visibility)
+        assertEquals(View.VISIBLE, hostNetInfo.visibility)
         regenBtn.performClick()
         assertEquals("2005", activity.app.meshManager.currentTeamCode)
 
         // Switching to a fresh room after ending session replaces previous room cleanly
         activity.endActiveSessionKeepingTab()
         assertEquals("", activity.app.meshManager.currentTeamCode)
+    }
+
+    @Test
+    fun `TeamFragment Room Access Security chips, key visibility, and join approval banner work cleanly`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiMgr.isWifiEnabled = true
+
+        val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
+        val activity = controller.get()
+        assertTrue(activity.openSavedRoom("2015", "HOST"))
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val chipGroup = activity.findViewById<ChipGroup>(R.id.chipGroupAdmission)
+        val passcodeRow = activity.findViewById<View>(R.id.llHostRoomPasscode)
+        val passcodeText = activity.findViewById<TextView>(R.id.tvHostRoomPasscode)
+        val joinCard = activity.findViewById<View>(R.id.cardIncomingJoinRequest)
+
+        assertEquals(View.GONE, passcodeRow.visibility)
+        assertEquals(View.GONE, joinCard.visibility)
+
+        chipGroup.check(R.id.chipAdmissionKey)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(RoomAdmissionMode.KEY_LOCKED, activity.app.meshManager.admissionMode)
+        assertEquals(View.VISIBLE, passcodeRow.visibility)
+        val firstKey = passcodeText.text.toString()
+        assertTrue(firstKey.startsWith("Room Key:"))
+
+        activity.findViewById<MaterialButton>(R.id.btnRegenPasscode).performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(passcodeText.text.toString().startsWith("Room Key:"))
+
+        activity.onJoinApprovalPrompt(PendingJoinRequest("peer_demo", "Pixel Demo"))
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, joinCard.visibility)
+        assertTrue(
+            activity.findViewById<TextView>(R.id.tvIncomingJoinName).text.toString().contains("Pixel Demo")
+        )
+        activity.findViewById<MaterialButton>(R.id.btnAcceptJoin).performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.GONE, joinCard.visibility)
+
+        chipGroup.check(R.id.chipAdmissionOpen)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(RoomAdmissionMode.OPEN, activity.app.meshManager.admissionMode)
+        assertEquals(View.GONE, passcodeRow.visibility)
+    }
         assertTrue(activity.openSavedRoom("2009", "HOST"))
         activity.supportFragmentManager.executePendingTransactions()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -305,5 +363,51 @@ class MainShellNavigationTest {
         studioWave.layout(0, 0, 960, 520)
         studioWave.pushLivePeakRms(6000)
         studioWave.clearSignal()
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `Manifest declares INTERNET, multicast, and network change permissions for local IP mesh`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val pkgInfo = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS)
+        val perms = pkgInfo.requestedPermissions?.toSet().orEmpty()
+        assertTrue(perms.contains(android.Manifest.permission.INTERNET))
+        assertTrue(perms.contains(android.Manifest.permission.CHANGE_WIFI_MULTICAST_STATE))
+        assertTrue(perms.contains(android.Manifest.permission.CHANGE_NETWORK_STATE))
+        assertEquals("_syncwave._tcp.", Constants.SERVICE_TYPE_NSD)
+    }
+
+    @Test
+    fun `RoomQrCodec filters cellular and CGNAT interfaces while preserving LAN and Hotspot IPv4s`() {
+        assertTrue(RoomQrCodec.isExcludedInterfaceName("rmnet_data0"))
+        assertTrue(RoomQrCodec.isExcludedInterfaceName("ccmni0"))
+        assertTrue(RoomQrCodec.isExcludedInterfaceName("tun0"))
+        assertFalse(RoomQrCodec.isExcludedInterfaceName("wlan0"))
+        assertFalse(RoomQrCodec.isExcludedInterfaceName("ap0"))
+        assertFalse(RoomQrCodec.isExcludedInterfaceName("swlan0"))
+        assertTrue(RoomQrCodec.isHotspotInterfaceName("ap0"))
+        assertTrue(RoomQrCodec.isHotspotInterfaceName("swlan0"))
+
+        assertTrue(RoomQrCodec.isLocalLanIpv4(InetAddress.getByName("192.168.43.1") as Inet4Address))
+        assertTrue(RoomQrCodec.isLocalLanIpv4(InetAddress.getByName("192.168.1.25") as Inet4Address))
+        assertTrue(RoomQrCodec.isLocalLanIpv4(InetAddress.getByName("10.0.0.5") as Inet4Address))
+        assertFalse(RoomQrCodec.isLocalLanIpv4(InetAddress.getByName("100.64.10.2") as Inet4Address))
+        assertFalse(RoomQrCodec.isLocalLanIpv4(InetAddress.getByName("127.0.0.1") as Inet4Address))
+        assertFalse(RoomQrCodec.isLocalLanIpv4(InetAddress.getByName("169.254.10.2") as Inet4Address))
+    }
+
+    @Test
+    fun `Phase 1 diagnostics report and MemberJoinActivity diagnostics trigger render cleanly`() {
+        val ctx = RuntimeEnvironment.getApplication() as com.syncwave.app.SyncWaveApplication
+        val report = ctx.meshManager.getDiagnosticsReport()
+        assertTrue(report.contains("Role:"))
+        assertTrue(report.contains("TCP Control (45455):"))
+        assertTrue(report.contains("mDNS (NsdManager):"))
+        assertTrue(report.contains("UDP Audio (45454):"))
+
+        val join = Robolectric.buildActivity(MemberJoinActivity::class.java).setup().get()
+        val diagBtn = join.findViewById<TextView>(R.id.tvJoinDiagnostics)
+        assertEquals(View.VISIBLE, diagBtn.visibility)
+        diagBtn.performClick()
     }
 }

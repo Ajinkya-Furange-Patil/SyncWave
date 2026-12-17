@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PLAN-001` |
-| **Version** | `1.7.0` |
+| **Version** | `1.8.0` |
 | **Effective Date** | `2026-12-17` |
-| **Target Specification** | [PRD.md](./PRD.md) (`v2.8.0`), [TRD.md](./TRD.md) (`v2.8.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.8.0`), [image.png](./image.png) |
-| **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Wi-Fi Direct UDP/TCP |
+| **Target Specification** | [PRD.md](./PRD.md) (`v3.1.0`), [TRD.md](./TRD.md) (`v3.1.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v3.1.0`), [image.png](./image.png) |
+| **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Unified Local IP Mesh (TCP/UDP + `NsdManager` mDNS + `LocalOnlyHotspot`) |
 | **Delivery Target** | Signed, R8-Minified Production `.apk` (`<= 5.0 MB` `arm64-v8a`) built & released via **GitHub Actions CI/CD** |
 
 ---
@@ -18,7 +18,7 @@
 All development proceeds incrementally through **9 gated phases (`Phase 0` → `Phase 8`)**, ensuring every layer is unit-tested and physically verified before adding higher-level complexity.
 
 ### 1.1 GitHub Repository & Branch Workflow
-- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.8.0`) trigger automated signed `.apk` publishing (Universal + `arm64-v8a` + `armeabi-v7a`).
+- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v3.0.0`) trigger automated signed `.apk` publishing (Universal + `arm64-v8a` + `armeabi-v7a`).
 - **`develop`:** Integration branch for completed phases.
 - **`feat/phase-<N>-<slug>`:** Short-lived phase/feature branches (e.g., `feat/phase-2-cpp-audio-core`, `feat/phase-6-dj-token`).
 - **Rule of Done per Phase:** Code compiles without warnings, all phase `TC-*` tests pass, R8/footprint check shows no regression, and PR links back to `PRD-*` / `TRD-*` IDs.
@@ -312,13 +312,28 @@ jobs:
           generate_release_notes: true
 ```
 
-#### 8.4 Final Release & MSBTE Verification Checklist (Updated for `v2.8.0`)
-1. Tag and push release commit: `git tag -a v2.8.0 -m "SyncWave v2.8.0 — Hybrid Mesh, QR Regenerate, Clean Notifs & Universal APK" && git push origin v2.8.0`.
-2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` pass cleanly, verify `arm64-v8a` APK size `<= 5.0 MB` and Universal APK (`app-universal-release.apk`) built cleanly, and download from **GitHub Releases**.
-3. Sideload `app-universal-release.apk` onto `>= 2` physical Android phones (any 32-bit or 64-bit ARM chipset) and run final smoke checks:
-   - Google Play Protect clean install (zero `NotificationListenerService` fraud block),
-   - First-install 4-step **App Tour** (`AppTourActivity`) -> smooth `AnimatedCoralWaveView` welcome + custom `WaveyDialogs` Profile & Avatar Editor (6 Wavey avatars + Gallery picker),
-   - Multi-path Room join via **Offline Room QR Scan** (`QrScannerActivity`), **Shared Hotspot/Wi-Fi LAN (`UDP 45456`/`TCP 45455`)**, or **Wi-Fi Direct** (`ROOM-XXXX`),
-   - **Profile -> User Manual**, **Privacy Policy**, and **Contact Us** (`Mst. Ajinkya Nitesh Furange`, Computer Engineering Department, Vidyavardhini's Bhausaheb Vartak Polytechnic),
-   - Live YouTube/Instagram/WhatsApp playback with screen off (`SyncWaveCoreService`), real-time `WaveformView` tracking, and `Standby • Silence detected` peer broadcast,
-   - Member `DJ_TOKEN` Tap-to-Approve handoff & Anchor exit clean stop, plus Local `.mp3`/`.wav` pre-buffer sync + SQLite history inspection.
+#### 8.4 Final Release, Empirical Benchmark & IzzyOnDroid Verification Checklist (`v3.4.0` / `CR-2026-016`)
+1. Commit all Phase 1–5 changes cleanly, push to `main`, and verify the `ci-verify` workflow (`cmake`/`ctest`, `gradle testDebugUnitTest lintDebug`, `assembleDebug`) passes green on GitHub Actions.
+2. Tag and push the final release tag to trigger `build-signed-release-apk`:
+   ```bash
+   git tag -a v3.4.0 -m "SyncWave v3.4.0 — Encrypted LAN Mesh, Drift Telemetry, Sync Lab & Sidecar"
+   git push origin main --tags
+   ```
+3. Confirm GitHub Actions `build-signed-release-apk` signs and uploads `arm64-v8a`, `armeabi-v7a`, and `universal` release APKs (`arm64-v8a <= 5.0 MB`) + `SHA256SUMS.txt`, with `dependenciesInfo` stripped (`F-Droid` / `IzzyOnDroid` reproducible).
+4. **Two-Phone Physical Verification & Benchmark Capture (Required Before Publishing Table Rows):**
+   - Sideload `app-universal-release.apk` (or ABI split) onto `>= 2` physical Android phones.
+   - Verify Room Pairing via: (a) Shared Wi-Fi + `SW3|` QR Scan, (b) Host Mobile Hotspot / 1-Tap Instant Hotspot, (c) Manual 4-digit ID with **`Ask Host`** and **`Key Locked`** admission, and (d) Connection Diagnostics + **Remove Peer**.
+   - Run two 60-second captures in **Profile -> Sync Lab & Benchmarks** (`Live System Audio` + `Local MP3 Track`), tap **Copy Markdown** + **Export CSV**, and commit the measured rows into [`BENCHMARKS.md`](./BENCHMARKS.md) + phone screenshots into `fastlane/metadata/android/en-US/images/phoneScreenshots/` and `README.md`.
+   - Test **Browser Audio Stream (`:45457`)** in Chrome/VLC on a laptop/second device on the same LAN, plus **Quick Settings Tile** and **Home Screen Widget**.
+5. Submit repository metadata (`fastlane/metadata/android/en-US/`) + `v3.4.0` tag for **IzzyOnDroid** / **F-Droid** listing.
+
+---
+
+## 3. Multi-Phase Completeness Roadmap (`v3.0.1` → `v3.4.0`)
+
+- **Phase 1 (`v3.0.1` — Implemented):** In-app Connection Diagnostics (`LanMeshTransport.getDiagnosticsSnapshot()`, `SyncWaveMeshManager.getDiagnosticsReport()`, `WaveyDialogs.showDiagnostics`) + Host Peer Inspector & Remove Peer (`kickPeer`).
+- **Phase 2 (`v3.1.0` — Implemented):** `ECDH P-256` + `HMAC-SHA256` challenge-response + `HKDF-SHA256` + C++17/Kotlin `ChaCha20-Poly1305` wire encryption (`FRAME_ENC` + `UDP v3`) + Host Member Admission (`Ask Host`/`Open`/`Key Locked`) + `LICENSE` (`Apache-2.0`) + `SECURITY.md` + `docs/WIRE_PROTOCOL.md`.
+- **Phase 3 (`v3.2.0` — Implemented):** JNI `JitterClockResampler` / `UdpStreamSocket` live atomic telemetry (`nativeGetSyncTelemetry`), closed-loop `POSITION_HEARTBEAT` + `PlaybackParams` drift control (`LocalSyncDriftMath`), and `SyncBenchmarkActivity` (`15s`/`60s` runner + Markdown & `FileProvider` CSV export) documented in [BENCHMARKS.md](./BENCHMARKS.md).
+- **Phase 4 (`v3.3.0` — Implemented):** Unencrypted Opt-In HTTP Browser Audio Sidecar (`HttpAudioSidecarServer` `:45457`), Quick Settings Tile (`SyncWaveTileService`), and Home Widget (`SyncWaveWidgetProvider`), verified via `Phase4SidecarAndSystemUiTest`.
+- **Phase 5 (`v3.4.0` — Implemented):** Root `README.md`, `THIRD_PARTY_LICENSES.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, `fastlane/metadata/android/en-US/`, and `dependenciesInfo { includeInApk = false }` F-Droid / IzzyOnDroid packaging.
+- **Phase 6 (Release Tag & Physical Validation Checklist):** Trigger `v3.4.0` CI release build, collect empirical 60s two-phone skew/RTT traces & screenshots on hardware, and submit to IzzyOnDroid / F-Droid.

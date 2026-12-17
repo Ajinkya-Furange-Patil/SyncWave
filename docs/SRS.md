@@ -8,6 +8,8 @@
 
 **Document Standard:** IEEE Std 830-1998 (Adapted for Mobile Systems Engineering)
 
+> **Architectural Evolution Note (`v3.0.0`):** This document preserves the original `v1.0` academic baseline specification. For current production requirements—including Kotlin + C++17 NDK `Oboe` live capture (`API 29+`), `DJ_TOKEN` handoff, and the **v3.0.0 Unified Local IP Mesh** (replacing `play-services-nearby` / Wi-Fi Direct with `NsdManager` mDNS, Shared Wi-Fi / Mobile Hotspot, Instant Local-Only Hotspot `LocalOnlyHotspot` + `WifiNetworkSpecifier`, and kernel-required `android.permission.INTERNET` for local TCP/UDP sockets with zero cloud servers)—see [PRD.md](./PRD.md), [TRD.md](./TRD.md), and [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md).
+
 ---
 
 ## 1. INTRODUCTION

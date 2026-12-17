@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-TRD-001` |
-| **Version** | `2.8.0` |
+| **Version** | `3.1.0` |
 | **Effective Date** | `2026-12-17` |
 | **Status** | `Released & Verified` |
-| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-010`), [image.png](./image.png) |
+| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-011`), [image.png](./image.png) |
 | **Companion Documents** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
 | **Target Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), `minSdk=26` (`API 29+` Live Host), `targetSdk=34`, AGP `8.x` |
 
@@ -28,6 +28,9 @@
 | `2.6.0` | `2026-12-16` | `CR-2026-008` | First-install 4-step App Tour (`AppTourActivity` + `PREF_TOUR_COMPLETED`), expandable **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and Profile `PREFERENCES & AUDIO` + `HELP, GUIDE & LEGAL` sections. | SyncWave Systems Architecture |
 | `2.7.0` | `2026-12-17` | `CR-2026-009` | Paced Studio `WaveformView` (`72` bars @ `140 ms`, `196dp` height, perceptual `sqrt` curve), `NestedScrollView` Home history container, `10`-item/page pagination + `SavedLogsActivity`, `SessionDao.openOrTouchSession` / `insertLiveSourceIfMissing`, and direct tap-to-open Saved Room in `TeamFragment` (`MainShellActivity.openSavedRoom`). | SyncWave Systems Architecture |
 | `2.8.0` | `2026-12-17` | `CR-2026-010` | Deep root fixes: Host **Regenerate QR** (`refreshHostAdvertisement`, `btnRegenerateQr`), notification state reset (`syncRoomNotification` + `cancel`), `MulticastLock` + Gateway + `/24` LAN TCP sweep, `isGroupOwner` Stage 2, concurrent `Nearby` dual-transport (`SyncWaveMeshManager`), `shutdown(SHUT_RDWR)` native UDP stop, `16 KB` ARM64 ELF alignment (`-Wl,-z,max-page-size=16384`), and Universal APK (`isUniversalApk = true`). | SyncWave Systems Architecture |
+| `3.0.0` | `2026-12-17` | `CR-2026-011` | **Unified Local IP Mesh & Root-Cause Socket Fix:** Restored kernel-required `INTERNET`, `CHANGE_WIFI_MULTICAST_STATE`, and `CHANGE_NETWORK_STATE` manifest permissions; removed `play-services-nearby` / `NearbyConnectionsTransport` and flaky `WifiDirectSocketTransport` main loop + `192.168.49.1` assumption; introduced `LanMeshTransport` (`NsdManager` `_syncwave._tcp.`, QR direct IP, UDP `45456` beacon, delayed Wi-Fi `/24` sweep) + `LocalNetworkHelper` (`LocalOnlyHotspot`, `WifiNetworkSpecifier`, `bindProcessToNetwork`); filtered cellular/CGNAT IPs in `RoomQrCodec`; fixed Host Hotspot readiness gate, late-joiner catch-up, and `SYNC_RESULT` sync-param retention. | SyncWave Systems Architecture |
+| `3.0.1` | `2026-12-17` | `CR-2026-012` | **Phase 1 Connection Diagnostics & Peer Kick:** Added `LanMeshTransport.getDiagnosticsSnapshot()`, `SyncWaveMeshManager.getDiagnosticsReport()` / `kickPeer()`, `PeerListAdapter` tap handler, and `WaveyDialogs.showDiagnostics()` in `TeamFragment` & `MemberJoinActivity`. | SyncWave Systems Architecture |
+| `3.1.0` | `2026-12-17` | `CR-2026-013` | **Phase 2 Authenticated Encryption & Admission Control:** Added C++17 & Kotlin `ChaCha20Poly1305`, `RoomCrypto` (ECDH P-256 + HMAC-SHA256 + HKDF-SHA256), `SW3\|` QR secret, `FRAME_ENC` encrypted TCP/chunked files, `v3` `1,010 B` encrypted UDP audio (`UdpStreamSocket.cpp`), replay window, Host `Ask Host`/`Open`/`Key Locked` admission UI, `LICENSE` (`Apache-2.0`), `SECURITY.md`, and `docs/WIRE_PROTOCOL.md`. | SyncWave Systems Architecture |
 
 ---
 
@@ -37,7 +40,7 @@
 To achieve minimum compute (CPU/RAM), minimum storage (`<= 5.0 MB` arm64 APK), and strict Android background persistence:
 - **UI & Android OS Shell (`Kotlin` + XML `ViewBinding`):** Compiles directly to ART bytecode (`< 150 KB` stdlib post-R8), avoids cross-platform runtime engines (Flutter/React Native add `15–40 MB` binary + `60–120 MB` RAM) and avoids Jetpack Compose/Hilt/Room code-gen bloat.
 - **Audio DSP, Ring Buffer & UDP Streaming Core (`C++17` via Android NDK + `Oboe`/`AAudio`):** Eliminates JVM garbage-collection jitter on real-time `20 ms` audio callbacks, fixes audio memory to a pre-allocated `256 KB` lock-free circular RAM buffer (`0 bytes` disk cache in Live Mode), and runs 4:1 IMA-ADPCM compression at `< 1%` CPU.
-- **Primary Transport (`Wi-Fi Direct` + Native POSIX UDP/TCP Sockets):** Removes mandatory Google Play Services (`play-services-nearby`) overhead while keeping `NearbyConnectionsTransport` pluggable behind `MeshTransport`.
+- **Primary Transport (`LanMeshTransport` + Native POSIX UDP/TCP Sockets):** Operates standalone over local Wi-Fi, Mobile Hotspot, or 1-tap `LocalOnlyHotspot` with `NsdManager` mDNS (`_syncwave._tcp.`) and `ConnectivityManager` Wi-Fi network binding—completely removing `play-services-nearby` and flaky `WifiP2pManager` P2P negotiation overhead.
 
 ### 1.2 Four-Layer Architecture (`TRD-ARCH-01`)
 
@@ -53,7 +56,7 @@ To achieve minimum compute (CPU/RAM), minimum storage (`<= 5.0 MB` arm64 APK), a
 |  SyncWaveCoreService (Foreground: mediaProjection | mediaPlayback, WifiLock, WakeLock)|
 |  AudioSourceMonitor (AudioPlaybackCallback + optional MediaSessionListenerService)    |
 |  UniversalCaptureEngine (MediaProjection + AudioPlaybackCaptureConfiguration API 29+) |
-|  SyncWaveMeshManager <-> MeshTransport (WifiDirectSocketTransport | NearbyFallback)   |
+|  SyncWaveMeshManager <-> MeshTransport (LanMeshTransport + LocalNetworkHelper)           |
 |  ClockSyncProtocol (5-sample Min-RTT Filter) | HeadsetStateReceiver (BroadcastRx)     |
 +-------------------------------------------+-------------------------------------------+
                                             | JNI Boundary (Zero-Copy DirectByteBuffer)
@@ -82,7 +85,7 @@ Source tree under `app/src/main/`:
 | `kotlin/.../ui/widget/` | `WaveformView`, `PeerListAdapter`, `SessionHistoryAdapter` | Canvas waveform & RecyclerView adapters | `TRD-AUDIO-08`, `TRD-UI-02..05` |
 | `kotlin/.../service/` | `SyncWaveCoreService`, `MediaSessionTrackerService` | Dual-type Foreground Service (`mediaProjection\|mediaPlayback`), locks, optional app-title listener | `TRD-BG-01..04`, `TRD-CAP-02` |
 | `kotlin/.../cap/` | `UniversalCaptureEngine`, `AudioSourceMonitor` | `MediaProjection` + `AudioPlaybackCapture`, `AudioPlaybackCallback`, silence/DRM detector | `TRD-CAP-01..04` |
-| `kotlin/.../mesh/` | `MeshTransport`, `WifiDirectSocketTransport`, `NearbyConnectionsTransport`, `RoomQrCodec`, `SyncWaveMeshManager`, `DjTokenManager` | Multi-path P2P + LAN UDP `45456` / TCP `45455`, QR codec (`SW2\|`), `DJ_TOKEN` state machine, Nearby fallback | `TRD-ARCH-03`, `TRD-MESH-*`, `TRD-DJ-*` |
+| `kotlin/.../mesh/` | `MeshTransport`, `LanMeshTransport`, `LocalNetworkHelper`, `RoomQrCodec`, `SyncWaveMeshManager`, `DjTokenManager` | Unified local IP mesh (`NsdManager` `_syncwave._tcp.`, `TCP 45455`, `UDP 45456` beacon), `LocalOnlyHotspot` / `WifiNetworkSpecifier`, `bindProcessToNetwork`, QR codec (`SW2\|`), `DJ_TOKEN` state machine | `TRD-ARCH-03`, `TRD-MESH-*`, `TRD-DJ-*` |
 | `kotlin/.../sync/` | `ClockSyncProtocol`, `ClockSample`, `SyncState` | 5-sample Ping/Pong, min-RTT $\theta$, periodic recalibration | `TRD-SYNC-01..05` |
 | `kotlin/.../audio/` | `NativeAudioBridge`, `LocalPlayerController`, `PlaybackScheduler`, `HeadsetStateReceiver`, `WaveformExtractor` | JNI bridge to C++ engine; `MediaPlayer` local-file scheduler; headset BroadcastReceiver | `TRD-AUDIO-01..10` |
 | `kotlin/.../data/` | `TeamDbHelper`, `SessionDao`, `TrackCacheManager` | SQLite CRUD & Local-Mode private cache cleanup | `TRD-DB-01..03`, `TRD-SEC-02` |
@@ -125,8 +128,7 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 | `minSdk` | `26` (`API 29+` runtime-gated for Live Universal Host) | Full Member/Local support on Android 8+; Live Capture Host on Android 10+ |
 | NDK / CMake | NDK `26.3.11579264`, CMake `3.22+`, `c++_shared` STL (`-Os`, `-ffunction-sections`) | Small stripped native library while matching `Oboe` Prefab runtime expectations |
 | `minifyEnabled` / `shrinkResources` | `true` (R8 full mode) + ABI splits (`arm64-v8a`, `armeabi-v7a`) | Keeps release `arm64-v8a` APK `<= 5.0 MB` (`~3.76 MiB` / `3,947,171 B` in `v2.6.0`) |
-| Core Libraries | `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `com.google.oboe:oboe:1.9.0`, `com.google.zxing:core:3.5.3` (`~60 KB` post-R8), `org.json` | Zero Compose/RxJava/Dagger/Room/ML Kit bloat |
-| Optional Fallback Dependency | `com.google.android.gms:play-services-nearby:19.3.0` | Google Nearby Connections P2P fallback behind `MeshTransport` |
+| Core Libraries | `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `com.google.oboe:oboe:1.9.0`, `com.google.zxing:core:3.5.3` (`~60 KB` post-R8), `org.json` | Zero Compose/RxJava/Dagger/Room/ML Kit/GMS Nearby bloat |
 
 ---
 
@@ -136,7 +138,10 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 
 | Permission | Manifest `maxSdkVersion` | Runtime / Special Grant | Purpose |
 | :--- | :--- | :--- | :--- |
-| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `ACCESS_NETWORK_STATE` | None | Install-time | Wi-Fi Direct (`WifiP2pManager`) & local subnet checks |
+| `INTERNET` | None | Install-time | **Required by Android kernel (`AID_INET`)** to open local `TCP 45455`, `UDP 45454/45456`, and `NsdManager` sockets even for zero-cloud LAN/Hotspot traffic |
+| `CHANGE_WIFI_MULTICAST_STATE` | None | Install-time | Required by `WifiManager.MulticastLock` for `NsdManager` mDNS (`224.0.0.251`) and UDP discovery beacons |
+| `CHANGE_NETWORK_STATE` | None | Install-time | Required by `ConnectivityManager.requestNetwork()` (`WifiNetworkSpecifier`) for 1-tap Instant Hotspot auto-join |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `ACCESS_NETWORK_STATE` | None | Install-time | Wi-Fi / Hotspot state, `LocalOnlyHotspot`, & `LinkProperties` gateway discovery |
 | `BLUETOOTH`, `BLUETOOTH_ADMIN` | `maxSdkVersion="30"` | Install-time | Legacy BT state & Nearby fallback (`API 26–30`) |
 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | `maxSdkVersion="32"` | Runtime (`API 26–32`) | Required by OS for Wi-Fi P2P / BLE peer discovery (`API <= 32`) |
 | `NEARBY_WIFI_DEVICES` | None (`neverForLocation` on `33+`) | Runtime (`API 33+`) | Required for `WifiP2pManager` & Wi-Fi Direct DNS-SD on Android `13+` |
@@ -160,10 +165,9 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 
 ### 3.3 Hardware Radio Readiness Gate (`TRD-PERM-03`)
 Before `startHosting()` / `startJoining()`:
-1. Verify `WifiManager.isWifiEnabled() == true`.
-2. On `API <= 32`, verify `LocationManager.isLocationEnabled() == true` (mandatory for Wi-Fi P2P discovery on Android 8–12).
-3. If `NearbyConnectionsTransport` fallback is invoked, verify `BluetoothAdapter.isEnabled() == true`.
-4. Prompt actionable OS Settings shortcuts on any disabled radio.
+1. Verify `LocalNetworkHelper.isLocalNetworkReady()` (`WifiManager.isWifiEnabled == true` **OR** `RoomQrCodec.getLocalIpv4Addresses().isNotEmpty()`), ensuring Mobile Hotspot Hosts can host even when Wi-Fi client mode is off.
+2. OS Location (`LocationManager.isLocationEnabled()`) is **not** required to host/join over shared Wi-Fi, Mobile Hotspot, QR IP, or `NsdManager` mDNS — only checked on `API <= 32` when the user explicitly starts **Instant Hotspot (`LocalOnlyHotspot`)**.
+3. Prompt actionable OS Wi-Fi/Hotspot Settings shortcuts if neither Wi-Fi nor a local IP interface is active.
 
 ### 3.4 Android 13/14+ BroadcastReceiver Registration Rule (`TRD-PERM-04`)
 On `targetSdk = 34`, all dynamic receivers listening to OS system broadcasts (`WifiP2pManager` intents, `AudioManager.ACTION_HEADSET_PLUG`, `BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED`, `BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED`) **MUST** be registered via `ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)` to prevent `SecurityException` crashes on Android 13/14+. Internal app-only broadcasts **MUST** use `RECEIVER_NOT_EXPORTED`.
@@ -234,14 +238,15 @@ val audioRecord = AudioRecord.Builder()
 
 ---
 
-## 6. Offline Mesh Networking & State Machines (`TRD-MESH`)
+## 6. Local IP Mesh Networking & State Machines (`TRD-MESH`)
 
 ### 6.1 Discovery, Addressing & Topology (`TRD-MESH-01`)
-- **Primary Transport (`WifiDirectSocketTransport` — Multi-Path Discovery & QR Fast-Join):**
-  - **Path 0 (Offline QR Payload + LAN IPv4 / API 29+ Direct Group, `RoomQrCodec`):** Host generates `SW2|<roomCode>|<lanIpsCsv>|<p2pSsid>|<p2pPassphrase>` QR rendered in `TeamFragment`. Member scans via offline Camera2 + ZXing `QrScannerActivity`, probes encoded `lanIps` on `TCP 45455` in parallel, and on `API 29+` invokes `WifiP2pConfig.Builder().setNetworkName(...).setPassphrase(...)`.
-  - **Path 1 (Hotspot / Shared Wi-Fi LAN Beacon, `UDP 45456` + `TCP 45455`):** Host broadcasts `SW_ROOM|<roomCode>|<hostName>|45455` every interval and keeps `ServerSocket(45455)` running even when Mobile Hotspot prevents `WifiP2pManager.createGroup()` (eliminates SoftAP split-brain). Member listens on `UDP 45456` and connects immediately over LAN IP.
-  - **Path 2 (Wi-Fi Direct DNS-SD & Peer Fallback, `0–20 s`):** Host clears stale groups via `removeGroup()`, runs `createGroup()`, extracts SSID/passphrase with `requestGroupInfo()`, registers `WifiP2pDnsSdServiceInfo` (`_syncwave._udp`, `sw_team=XXXX`, `v=2`), and calls `discoverPeers()` to wake OEM P2P probe responders (`ColorOS` / `HyperOS` / `OneUI`). Member runs `discoverServices()` + `discoverPeers()` with a `5,000 ms` `lastP2pConnectAttemptMs` anti-spam guard to avoid canceling in-flight WPS negotiation.
-  - **Path 3 (`NearbyConnectionsTransport` Fallback):** Activated when `WifiP2pManager` is unavailable (`createGroup()` hardware failure without active LAN IPv4), using `Strategy.P2P_CLUSTER` (`serviceId = "com.syncwave.mesh.TEAM_" + teamCode`).
+- **Primary Transport (`LanMeshTransport` + `LocalNetworkHelper` — Unified Local IP Mesh):**
+  - **Interface Filtering & Binding (`RoomQrCodec` & `LocalNetworkHelper`):** Enumerates non-cellular, non-VPN RFC1918 IPv4 interfaces (prioritizing `ap*`/`swlan*`/`softap*` Hotspot interfaces, then `wlan*`, excluding `rmnet*`/`ccmni*`/`tun*` and `100.64.0.0/10` CGNAT). Binds client sockets and `ConnectivityManager.bindProcessToNetwork(wifiNetwork)` so cellular mobile data never hijacks local "no-internet" Wi-Fi/Hotspot sockets (including native C++ `UdpStreamSocket`), while preserving Dual-STA/AP SoftAP routing on Host.
+  - **Path 1 (Direct QR IPv4 Payload, `RoomQrCodec`):** Host generates `SW2|<roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>` QR rendered in `TeamFragment` and opens IPv4 `ServerSocket(45455)` (`0.0.0.0`) + C++ `UdpStreamSocket(45454)`. Member scans via Camera2 + ZXing `QrScannerActivity` and immediately connects TCP `45455` to all `lanIps` + `LinkProperties`/`dhcpInfo` gateways in parallel (`< 500 ms`).
+  - **Path 2 (mDNS `NsdManager` `_syncwave._tcp.` + UDP `45456` Beacon):** Host registers `_syncwave._tcp.` (`SyncWave-XXXX`, TXT `sw_team=XXXX`, `sw_ip=<primaryIp>`) via `NsdManager` and sends non-cellular local broadcast UDP `45456` beacons. Member runs serialized `NsdManager` resolution + `MulticastLock`-protected UDP beacon listener for typed 4-digit Room IDs.
+  - **Path 3 (1-Tap Instant Hotspot — `LocalOnlyHotspot` + `WifiNetworkSpecifier`):** When no router/Hotspot is present, Host taps **"Instant Hotspot"** in `TeamFragment` (`WifiManager.startLocalOnlyHotspot()`), embedding SoftAP SSID/WPA2 passphrase into the QR and displaying them on screen. On `API 29+`, if direct LAN TCP hasn't connected within `1,200 ms`, Member invokes `WifiNetworkSpecifier` + `ConnectivityManager.requestNetwork()`, binds to that `Network`, and connects TCP `45455`.
+  - **Path 4 (Last-Resort Delayed `/24` Local Wi-Fi Sweep):** Triggered only after `3,500 ms` if QR/mDNS/gateway/Hotspot haven't connected, using a cancellable per-session executor strictly on non-cellular local subnets (shut down immediately upon `markHandshakeVerified()` or `stopAll()`).
 - **Room Code (`AMB-01`):** Random 4 digits `[1000, 9999]`, regex `^[0-9]{4}$`, UI label `ROOM-XXXX` (persisted in SQLite `team_code` for schema continuity).
 
 ### 6.2 Host & Member Lifecycle State Machines (`TRD-MESH-02`)
@@ -280,17 +285,17 @@ stateDiagram-v2
 ### 6.3 Capacity, Timeouts, Teardown & Dropout Rules (`TRD-MESH-03..06`)
 - **`TRD-MESH-03` (Cluster Capacity):** `MAX_PEERS = 8` verified Members. Excess connections receive `ERROR_REJECT(ROOM_FULL)` and immediate socket closure.
 - **`TRD-MESH-04` (Timeouts):** Discovery timeout `15,000 ms` (with 1-tap Retry); Handshake timeout `3,000 ms` after TCP connect.
-- **`TRD-MESH-05` (Graceful Teardown):** `"End Session"` broadcasts `SESSION_ENDED`, closes C++ UDP/TCP sockets, calls `MediaProjection.stop()`, removes Wi-Fi P2P group (`removeGroup()`), stops `SyncWaveCoreService`, releases `WakeLock`/`WifiLock`, and deletes `getCacheDir()/syncwave_tracks/` within `<= 2,000 ms`.
+- **`TRD-MESH-05` (Graceful Teardown):** `"End Session"` broadcasts `SESSION_ENDED`, closes C++ UDP/TCP sockets, calls `MediaProjection.stop()`, releases `LocalOnlyHotspotReservation` / `WifiNetworkSpecifier` `NetworkCallback`, calls `bindProcessToNetwork(null)`, stops `SyncWaveCoreService`, releases `WakeLock`/`WifiLock`/`MulticastLock`, and deletes `getCacheDir()/syncwave_tracks/` within `<= 2,000 ms`.
 - **`TRD-MESH-06` (Dropout & Late Joiner):** Disconnected Member is evicted from `activePeers` without pausing Host or surviving Members (`SRS-NFR-2.1`). If the disconnected Member held `DJ_TOKEN`, Anchor automatically reclaims `DJ_TOKEN` (`DJ_REVOKE`) so the room stays unblocked. Late joiners in Live Mode immediately receive `STREAM_START` (plus `active_dj_id`) after `SYNC_RESULT` and begin rendering from the next incoming `20 ms` UDP frame; in Local Mode they receive `TRACK_METADATA` + file transfer + catch-up `PLAY`.
 
 ### 6.4 Fixed-Anchor Dynamic Broadcaster Handoff (`TRD-DJ`)
 
 - **`TRD-DJ-01` (`DJ_TOKEN` State Machine & Default Approval Policy):**
-  - Anchor (`192.168.49.1`) is sole arbiter of `activeDjEndpointId` (initially `ANCHOR`) and `djPolicy` (`REQUIRE_APPROVAL = true` default; toggleable to `OPEN_TAKEOVER` by Anchor Host).
+  - Anchor (Host's dynamic local Wi-Fi/Hotspot IPv4) is sole arbiter of `activeDjEndpointId` (initially `ANCHOR`) and `djPolicy` (`REQUIRE_APPROVAL = true` default; toggleable to `OPEN_TAKEOVER` by Anchor Host).
   - Under `REQUIRE_APPROVAL`, incoming `DJ_REQUEST` opens an Anchor notification/banner (`"Accept"` / `"Decline"`, auto-expires after `10,000 ms` with `DJ_DECISION(DECLINED_TIMEOUT)`). Anchor may also send `DJ_REVOKE` at any time (`"Reclaim DJ"`).
 - **`TRD-DJ-02` (C++ Zero-Decode UDP Relay & Stale-Packet Guard):**
-  - When `activeDjEndpointId != ANCHOR`, the active Member DJ sends **one single** `992 B` UDP stream (`48.4 KiB/s`) to Anchor `192.168.49.1:45454`.
-  - Anchor's `UdpStreamSocket.cpp` validates **both** `source_ip == activeDjIp` AND `packet.stream_id == activeStreamId` (dropping spoofed or stale packets from an immediately preceding DJ during `< 150 ms` swaps), copies the raw datagram via `sendto()` to all other connected Member IPs (`< 0.1 ms` hop, `< 0.2%` CPU, **zero ADPCM decode/re-encode**), and pushes one copy into Anchor's own `LockFreeRingBuffer` for local `Oboe` playback. Avoids OEM `ap_isolate` client-to-client Wi-Fi Direct drops (`AMB-12`).
+  - When `activeDjEndpointId != ANCHOR`, the active Member DJ sends **one single** `992 B` UDP stream (`48.4 KiB/s`) to Anchor's resolved TCP socket IP (`getAnchorAddress():45454`).
+  - Anchor's `UdpStreamSocket.cpp` validates **both** `source_ip == activeDjIp` AND `packet.stream_id == activeStreamId` (dropping spoofed or stale packets from an immediately preceding DJ during `< 150 ms` swaps), copies the raw datagram via `sendto()` to all other connected Member IPs (`< 0.1 ms` hop, `< 0.2%` CPU, **zero ADPCM decode/re-encode**), and pushes one copy into Anchor's own `LockFreeRingBuffer` for local `Oboe` playback. Avoids router `ap_isolate` client-to-client drops (`AMB-12`).
 - **`TRD-DJ-03` (Master Anchor Clock Normalization — Live & Local Modes):**
   - **Live Mode:** When Member B acts as DJ, Member B tags each UDP frame's `capture_ts_host_ms` in **Anchor Clock Time**:
     $$T_{\text{capture\_anchor}} = \text{elapsedRealtime}_{\text{DJ}}() - \theta_{\text{DJ}}$$
@@ -475,11 +480,13 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 | `TRD-UI-09` | `AppTourActivity` | Cream pastel canvas; `Tour X of 4` pill + `Skip Tour`; horizontal swipe + `Back`/`Next Step`/`Start SyncWave`; 4 pastel cards + numbered checklist rows explaining Overview, 3 Connect Methods, Audio Sources, and DJ/Studio; persists `PREF_TOUR_COMPLETED` |
 | `TRD-UI-10` | `UserManualActivity` | Scrollable collapsible Wavey cards (`+`/`−` toggle) + top `Replay Interactive App Tour` banner; numbered steps for QR Join, Hotspot/Wi-Fi LAN (`UDP 45456` / `TCP 45455`), Offline Wi-Fi Direct, Live Any-App Capture, Local Track Sync, DJ Handoff, Sync Slider, and Battery Optimization |
 | `TRD-UI-11` | `InfoPageActivity` (`PRIVACY` / `CONTACT`) | Single Activity (`EXTRA_PAGE_TYPE`): Privacy Policy (`100%` offline zero-tracking statement, permission purposes, `allowBackup="false"`, log deletion) or Contact Us (Developer `Mst. Ajinkya Nitesh Furange`, `Computer Engineering Department`, `Vidyavardhini's Bhausaheb Vartak Polytechnic`, MAD Mini/Micro Project attribution, tap-to-dial/copy `+91 8108171769`, tap-to-email/copy `furange.ajinkya@gmail.com`) |
+| `TRD-UI-12` | `SyncBenchmarkActivity` | Cream pastel live telemetry dashboard (`NativeAudioBridge.getSyncTelemetry()`, `LocalPlayerController` drift/start-delta, `Debug.getPss()`), `15s`/`60s` empirical sampler (`SyncBenchmarkRecorder`), Clipboard Markdown export & `FileProvider` CSV sharing (`Profile -> Sync Lab & Benchmarks`, `Studio -> Sync Lab & Telemetry`) |
+| `TRD-UI-13` | `SyncWaveTileService` & `SyncWaveWidgetProvider` | Quick Settings `TileService` (`API 34+` `PendingIntent` safe) + Home Screen `AppWidgetProvider` (`Open`/`Stop` intents) synchronized with active Room & peer count, plus opt-in unencrypted HTTP `:45457` HTML5 WAV streamer (`HttpAudioSidecarServer`) in `TeamFragment` |
 
 ### 11.3 Security & Isolation (`TRD-SEC-01..03`)
-- **`TRD-SEC-01` (Room & Token Auth):** Discovery scoped to `sw_team=XXXX`; `HANDSHAKE` verifies SHA-256 token before opening UDP stream or accepting control frames.
+- **`TRD-SEC-01` (Room & Token Auth):** Discovery scoped to `SyncWave-XXXX` / `sw_team=XXXX`; `HANDSHAKE` verifies SHA-256 token before opening UDP stream or accepting control frames.
 - **`TRD-SEC-02` (Cache & Path Safety):** Local Mode caches strictly inside `getCacheDir()/syncwave_tracks/<uuid>.<ext>` (extension whitelist `.mp3`/`.wav`; incoming `file_name` never used in paths). Live Mode writes **0 bytes** to disk.
-- **`TRD-SEC-03` (Zero External Network Access):** Manifest omits `android.permission.INTERNET`, ensuring offline P2P confinement (`SRS-1.4`).
+- **`TRD-SEC-03` (Local-Network-Only Socket Confinement):** Manifest declares `android.permission.INTERNET`, `CHANGE_WIFI_MULTICAST_STATE`, and `CHANGE_NETWORK_STATE` solely because Android's Linux kernel (`AID_INET`) requires `INTERNET` for any TCP/UDP/mDNS socket (even LAN-only traffic). SyncWave opens **zero** cloud/WAN endpoints and binds client sockets to the local Wi-Fi/Hotspot `Network` (`SRS-1.4`).
 
 ### 11.4 Error Handling Catalog (`TRD-ERR-01`)
 | Error Code | Condition | System Response |
@@ -533,7 +540,7 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 | `TC-FUNC-04` | Local track pre-buffer gate | Select `4 MB` `.mp3`; assert `"READY TO SYNC PLAYBACK"` unlocks only after `BUFFERED_READY`. | `PRD-FR-04.1..04` |
 | `TC-FUNC-05` | Local Play/Pause/Seek/Stop | Execute Play -> Pause -> Seek (`01:15`) -> Stop from Host; verify synchronized execution `<= 25 ms`. | `PRD-FR-06.1`, `PRD-FR-06.3` |
 | `TC-FUNC-06` | Headset / Speaker sensing | Plug/unplug wired & BT headset on Member; assert Host peer badge updates within `1 s`. | `PRD-FR-07.1..03`, `TRD-AUDIO-09` |
-| `TC-NET-01` | Offline Wi-Fi P2P connect | Airplane mode + Wi-Fi enabled (no router); join `TEAM-XXXX`; assert `<= 8 s` connect with zero GMS dependency. | `PRD-NFR-02`, `TRD-MESH-01` |
+| `TC-NET-01` | Local Hotspot/Wi-Fi connect | Shared Wi-Fi or Host Hotspot (no internet needed); join `ROOM-XXXX` via QR or `NsdManager`; assert `<= 8 s` connect with zero GMS dependency. | `PRD-NFR-02`, `TRD-MESH-01` |
 | `TC-NET-02` | `4 MB` transfer benchmark | Transfer `4.0 MB` `.mp3` over Wi-Fi Direct TCP socket; assert `<= 5.0 s`. | `PRD-NFR-03`, `TRD-NFR-03` |
 | `TC-NET-03` | Peer dropout isolation | Force-kill Member B mid-stream/playback; assert `0 ms` glitch on Host and Member A. | `PRD-NFR-04`, `TRD-MESH-06` |
 | `TC-SYNC-02` | Local Mode acoustic skew | Dual-mic recording of click `.wav` across Host & Member speakers; assert peak onset delta `<= 25 ms` (`<= 20 ms` target). | `PRD-NFR-01`, `TRD-NFR-01` |

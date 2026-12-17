@@ -61,6 +61,12 @@ class StudioFragment : Fragment(), RefreshableTab {
         val shell = requireActivity() as MainShellActivity
         pendingStaticPeaks?.let { binding.waveformView.setStaticPeaks(it) }
 
+        val openSyncLab = View.OnClickListener {
+            startActivity(android.content.Intent(requireContext(), SyncBenchmarkActivity::class.java))
+        }
+        binding.tvStudioDelayBanner.setOnClickListener(openSyncLab)
+        binding.btnOpenSyncLab.setOnClickListener(openSyncLab)
+
         binding.fabPlayPause.setOnClickListener {
             if (!shell.app.meshManager.isHost) return@setOnClickListener
             val playing = shell.coreService?.localPlayer?.isPlaying() == true
@@ -142,9 +148,11 @@ class StudioFragment : Fragment(), RefreshableTab {
 
     private fun applyUserOffset(offsetMs: Int) {
         val shell = activity as? MainShellActivity ?: return
+        shell.app.meshManager.userOffsetMs = offsetMs
         val theta = shell.app.meshManager.clockSync.thetaMs
         val jitter = shell.getSharedPreferences(Constants.PREFS_NAME, 0)
             .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+        shell.app.meshManager.activeJitterMs = jitter
         if (NativeAudioBridge.isLoaded) {
             NativeAudioBridge.nativeSetSyncParams(theta, jitter, offsetMs)
         }

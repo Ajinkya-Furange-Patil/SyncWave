@@ -27,10 +27,12 @@ import com.syncwave.app.audio.WaveformExtractor
 import com.syncwave.app.databinding.ActivityMainShellBinding
 import com.syncwave.app.mesh.DjTokenManager
 import com.syncwave.app.mesh.PendingDjRequest
+import com.syncwave.app.mesh.PendingJoinRequest
 import com.syncwave.app.mesh.SyncWaveMeshManager
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
 import com.syncwave.app.model.TrackMetadata
+import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.service.SyncWaveCoreService
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
@@ -55,6 +57,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     var latestPeers: List<PeerDevice> = emptyList()
         private set
     var pendingDjRequest: PendingDjRequest? = null
+        private set
+    var pendingJoinRequest: PendingJoinRequest? = null
         private set
     var activeDjLabel: String = ""
         private set
@@ -214,11 +218,11 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun startHostSession(): Boolean {
         val radios = RadioCheckHelper.checkRadios(this)
-        if (!radios.wifiEnabled) {
+        if (!radios.isLocalMeshReady) {
             WaveyDialogs.showAction(
                 context = this,
-                title = "Enable Wi-Fi",
-                message = "Wi-Fi must be enabled for offline hosting.",
+                title = "Enable Wi-Fi or Hotspot",
+                message = "Turn on Wi-Fi, connect to a router, or enable Mobile Hotspot to host a SyncWave room.",
                 positiveLabel = "Open Settings",
                 negativeLabel = "Cancel"
             ) {
@@ -229,6 +233,13 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
         app.meshManager.djTokenManager.requireHostApproval =
             prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
+        val savedMode = runCatching {
+            RoomAdmissionMode.valueOf(
+                prefs.getString(Constants.PREF_ROOM_ADMISSION_MODE, RoomAdmissionMode.ASK_HOST.name)
+                    ?: RoomAdmissionMode.ASK_HOST.name
+            )
+        }.getOrDefault(RoomAdmissionMode.ASK_HOST)
+        app.meshManager.updateAdmissionMode(savedMode)
 
         val code = app.meshManager.generateTeamCode()
         activeDjLabel = "You (Host)"
@@ -252,11 +263,11 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         }
 
         val radios = RadioCheckHelper.checkRadios(this)
-        if (!radios.wifiEnabled) {
+        if (!radios.isLocalMeshReady) {
             WaveyDialogs.showAction(
                 context = this,
-                title = "Enable Wi-Fi",
-                message = "Wi-Fi must be enabled to connect to ROOM-$teamId.",
+                title = "Enable Wi-Fi or Hotspot",
+                message = "Turn on Wi-Fi or Mobile Hotspot to connect to ROOM-$teamId.",
                 positiveLabel = "Open Settings",
                 negativeLabel = "Cancel"
             ) {
@@ -323,6 +334,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
             app.meshManager.broadcastPlaybackCommand("PLAY", targetTime, pos)
             coreService?.localPlayer?.executeSyncedCommand("PLAY", targetTime, pos, isHost = true)
+            coreService?.startLocalHeartbeatLoop()
         }
     }
 
@@ -332,6 +344,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
             app.meshManager.broadcastPlaybackCommand("PAUSE", targetTime, pos)
             coreService?.localPlayer?.executeSyncedCommand("PAUSE", targetTime, pos, isHost = true)
+            coreService?.stopLocalHeartbeatLoop()
         }
     }
 
@@ -358,14 +371,26 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         refreshVisibleFragment()
     }
 
+    private fun pendingPeersReset() {
+        pendingJoinRequest = null
+    }
+
+    fun clearPendingJoinRequest() {
+        pendingJoinRequest = null
+        refreshVisibleFragment()
+    }
+
     private fun clearSessionUiState() {
         latestPeers = emptyList()
         pendingDjRequest = null
+        pendingJoinRequest = null
         activeDjLabel = ""
         activeSourceLabel = ""
         activeTrackTitle = ""
+        pendingPeersReset()
         hasSelectedAudio = false
         currentBufferPct = 0
+        app.meshManager.userOffsetMs = 0
         studioFragment.clearAudioVisuals()
         runCatching {
             val nm = getSystemService(android.app.NotificationManager::class.java)
@@ -490,6 +515,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         refreshVisibleFragment()
     }
 
+    override fun onJoinApprovalPrompt(request: PendingJoinRequest) {
+        pendingJoinRequest = request
+        Toast.makeText(this, getString(R.string.join_request_fmt, request.deviceName), Toast.LENGTH_SHORT).show()
+        refreshVisibleFragment()
+    }
+
     override fun onDjDecisionReceived(approved: Boolean, reason: String) {
         if (approved && !app.meshManager.isHost) {
             Toast.makeText(this, "DJ Approved! Select Live Capture or Track", Toast.LENGTH_SHORT).show()
@@ -522,6 +553,10 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     override fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long) {
         coreService?.localPlayer?.executeSyncedCommand(command, targetTimeAnchorMs, positionMs, isHost = false)
         switchTab(R.id.nav_studio)
+    }
+
+    override fun onPositionHeartbeatReceived(hostElapsedMs: Long, positionMs: Long, isPlaying: Boolean) {
+        coreService?.localPlayer?.onHostPositionHeartbeat(hostElapsedMs, positionMs, isPlaying)
     }
 
     override fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String) {

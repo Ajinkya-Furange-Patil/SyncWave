@@ -178,13 +178,13 @@ class HomeFragment : Fragment(), RefreshableTab {
         b.tvHelloUser.text = getString(R.string.hello_user_fmt, userName)
         ProfileAvatarHelper.bindAvatar(ctx, b.ivHomeAvatar)
 
-        // Real hardware & permission readiness (zero hardcoded 100%)
+        // Real network & permission readiness (zero hardcoded 100%)
         val permsOk = PermissionHelper.hasAllMandatoryPermissions(ctx)
         val radios = RadioCheckHelper.checkRadios(ctx)
         var pct = 0
         if (permsOk) pct += 34
-        if (radios.wifiEnabled) pct += 33
-        if (radios.locationReady) pct += 33
+        if (radios.isLocalMeshReady) pct += 33
+        if (radios.hasLocalNetwork) pct += 33
 
         val teamCode = shell.app.meshManager.currentTeamCode
         val peerCount = shell.latestPeers.size
@@ -194,14 +194,14 @@ class HomeFragment : Fragment(), RefreshableTab {
                 "Active: ROOM-$teamCode • $peerCount peer(s) synced"
             teamCode.isNotBlank() ->
                 "ROOM-$teamCode open • Waiting for peers"
-            !radios.wifiEnabled ->
-                "$pct% Ready • Enable Wi-Fi to host or join"
+            !radios.isLocalMeshReady ->
+                "$pct% Ready • Enable Wi-Fi or Hotspot to host or join"
             !permsOk ->
                 "$pct% Ready • Grant missing permissions"
-            !radios.locationReady ->
-                "$pct% Ready • Enable Location for Wi-Fi P2P"
+            !radios.hasLocalNetwork ->
+                "$pct% Ready • Join Wi-Fi / Hotspot (or use Instant Hotspot)"
             else ->
-                "100% Hardware Ready • Offline Mesh Idle"
+                "100% Network Ready • Local Wi-Fi / Hotspot Mesh"
         }
 
         loadHistory()

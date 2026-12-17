@@ -7,11 +7,13 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.syncwave.app.util.Constants
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 
 /**
  * Encodes, parses, and renders SyncWave Room QR payloads:
- * `SW2|<4-digit-roomCode>|<lanIpsCsv>|<p2pSsid>|<p2pPassphrase>`
+ * - v3: `SW3|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>|<128bitSecretB64>`
+ * - v2 (legacy): `SW2|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>`
  */
 object RoomQrCodec {
 
@@ -19,52 +21,141 @@ object RoomQrCodec {
         val roomCode: String,
         val lanIps: List<String>,
         val p2pSsid: String,
-        val p2pPassphrase: String
+        val p2pPassphrase: String,
+        val roomSecret: String = ""
+    )
+
+    data class LocalInterfaceIp(
+        val ifaceName: String,
+        val ip: String,
+        val address: Inet4Address,
+        val prefixLength: Int,
+        val broadcast: InetAddress?,
+        val priority: Int
     )
 
     fun encode(
         roomCode: String,
         lanIps: List<String>,
         p2pSsid: String = "",
-        p2pPassphrase: String = ""
+        p2pPassphrase: String = "",
+        roomSecret: String = ""
     ): String {
         val cleanIps = lanIps.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(",")
-        return "${Constants.QR_PREFIX}$roomCode|$cleanIps|${p2pSsid.replace("|", "")}|${p2pPassphrase.replace("|", "")}"
+        val cleanSsid = p2pSsid.replace("|", "")
+        val cleanPass = p2pPassphrase.replace("|", "")
+        val cleanSecret = roomSecret.replace("|", "").trim()
+        return if (cleanSecret.isNotEmpty()) {
+            "${Constants.QR_PREFIX_V3}$roomCode|$cleanIps|$cleanSsid|$cleanPass|$cleanSecret"
+        } else {
+            "${Constants.QR_PREFIX}$roomCode|$cleanIps|$cleanSsid|$cleanPass"
+        }
     }
 
     fun parse(raw: String?): RoomQrPayload? {
         val trimmed = raw?.trim().orEmpty()
         if (Constants.TEAM_CODE_REGEX.matches(trimmed)) {
-            return RoomQrPayload(trimmed, emptyList(), "", "")
+            return RoomQrPayload(trimmed, emptyList(), "", "", "")
         }
-        if (!trimmed.startsWith(Constants.QR_PREFIX)) return null
-        val parts = trimmed.split("|", limit = 5)
+        val isV3 = trimmed.startsWith(Constants.QR_PREFIX_V3)
+        val isV2 = trimmed.startsWith(Constants.QR_PREFIX)
+        if (!isV3 && !isV2) return null
+        val parts = trimmed.split("|", limit = 6)
         if (parts.size < 2) return null
         val code = parts[1].trim()
         if (!Constants.TEAM_CODE_REGEX.matches(code)) return null
         val ips = parts.getOrNull(2).orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
         val ssid = parts.getOrNull(3).orEmpty().trim()
         val pass = parts.getOrNull(4).orEmpty().trim()
-        return RoomQrPayload(code, ips, ssid, pass)
+        val secret = if (isV3) parts.getOrNull(5).orEmpty().trim() else ""
+        return RoomQrPayload(code, ips, ssid, pass, secret)
     }
 
-    fun getLocalIpv4Addresses(): List<String> {
-        val result = mutableListOf<String>()
+    fun isHotspotInterfaceName(name: String): Boolean {
+        val n = name.lowercase()
+        return n.startsWith("ap") ||
+            n.startsWith("swlan") ||
+            n.startsWith("softap") ||
+            n.startsWith("sap")
+    }
+
+    fun isExcludedInterfaceName(name: String): Boolean {
+        val n = name.lowercase()
+        return n.startsWith("rmnet") ||
+            n.startsWith("ccmni") ||
+            n.startsWith("pdp") ||
+            n.startsWith("wwan") ||
+            n.startsWith("clat") ||
+            n.startsWith("v4-") ||
+            n.startsWith("tun") ||
+            n.startsWith("tap") ||
+            n.startsWith("ppp") ||
+            n.startsWith("ipsec") ||
+            n.startsWith("wg") ||
+            n.startsWith("dummy")
+    }
+
+    fun isLocalLanIpv4(addr: Inet4Address): Boolean {
+        if (addr.isLoopbackAddress || addr.isLinkLocalAddress || addr.isMulticastAddress) return false
+        val b = addr.address
+        val first = b[0].toInt() and 0xFF
+        val second = b[1].toInt() and 0xFF
+        // Exclude Carrier-Grade NAT (100.64.0.0/10) commonly used by mobile cellular links
+        if (first == 100 && second in 64..127) return false
+        return addr.isSiteLocalAddress
+    }
+
+    fun getLocalInterfaceIps(): List<LocalInterfaceIp> {
+        val items = mutableListOf<LocalInterfaceIp>()
         runCatching {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
             while (interfaces.hasMoreElements()) {
                 val iface = interfaces.nextElement()
                 if (!iface.isUp || iface.isLoopback) continue
-                val addrs = iface.inetAddresses
-                while (addrs.hasMoreElements()) {
-                    val addr = addrs.nextElement()
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        addr.hostAddress?.let { result.add(it) }
-                    }
+                val ifaceName = iface.name.orEmpty()
+                if (isExcludedInterfaceName(ifaceName)) continue
+
+                val lower = ifaceName.lowercase()
+                val prio = when {
+                    isHotspotInterfaceName(lower) -> 0
+                    lower.startsWith("wlan") || lower.startsWith("wifi") -> 1
+                    lower.startsWith("p2p") -> 2
+                    lower.startsWith("eth") || lower.startsWith("rndis") -> 3
+                    else -> 4
+                }
+
+                iface.interfaceAddresses.forEach { ia ->
+                    val v4 = ia.address as? Inet4Address ?: return@forEach
+                    if (!isLocalLanIpv4(v4)) return@forEach
+                    val host = v4.hostAddress ?: return@forEach
+                    val prefix = ia.networkPrefixLength.toInt().coerceIn(8, 30)
+                    val bcast = ia.broadcast ?: computeBroadcast(v4, prefix)
+                    items.add(LocalInterfaceIp(ifaceName, host, v4, prefix, bcast, prio))
                 }
             }
         }
-        return result.distinct()
+        return items.sortedBy { it.priority }.distinctBy { it.ip }
+    }
+
+    fun getLocalIpv4Addresses(): List<String> {
+        return getLocalInterfaceIps().map { it.ip }
+    }
+
+    private fun computeBroadcast(addr: Inet4Address, prefixLength: Int): InetAddress? {
+        val bytes = addr.address
+        val mask = if (prefixLength == 0) 0 else (-1 shl (32 - prefixLength))
+        val ipInt = ((bytes[0].toInt() and 0xFF) shl 24) or
+            ((bytes[1].toInt() and 0xFF) shl 16) or
+            ((bytes[2].toInt() and 0xFF) shl 8) or
+            (bytes[3].toInt() and 0xFF)
+        val bcast = ipInt or mask.inv()
+        val bBytes = byteArrayOf(
+            ((bcast shr 24) and 0xFF).toByte(),
+            ((bcast shr 16) and 0xFF).toByte(),
+            ((bcast shr 8) and 0xFF).toByte(),
+            (bcast and 0xFF).toByte()
+        )
+        return runCatching { InetAddress.getByAddress(bBytes) }.getOrNull()
     }
 
     fun generateQrBitmap(payload: String, sizePx: Int = 512): Bitmap? {
