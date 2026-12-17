@@ -30,7 +30,7 @@ else()
 
     target_include_directories(syncwave_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_options(syncwave_core PRIVATE -Os -ffunction-sections -fdata-sections -fvisibility=hidden)
-    target_link_options(syncwave_core PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+    target_link_options(syncwave_core PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384)
     target_link_libraries(syncwave_core
         oboe::oboe
         ${log-lib}

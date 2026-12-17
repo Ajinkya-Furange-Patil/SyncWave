@@ -31,6 +31,7 @@ interface MeshTransport {
     fun broadcastControlPacket(endpointIds: List<String>, jsonBytes: ByteArray)
     fun sendFile(endpointIds: List<String>, audioFileUri: Uri, meta: TrackMetadata): Long
     fun getPeerAddresses(): Map<String, InetAddress>
+    fun refreshHostAdvertisement() {}
     fun disconnectEndpoint(endpointId: String)
     fun stopAll()
 }

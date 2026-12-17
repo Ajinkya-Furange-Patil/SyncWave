@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-TRD-001` |
-| **Version** | `2.7.0` |
+| **Version** | `2.8.0` |
 | **Effective Date** | `2026-12-17` |
 | **Status** | `Released & Verified` |
-| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-009`), [image.png](./image.png) |
+| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-010`), [image.png](./image.png) |
 | **Companion Documents** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
 | **Target Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), `minSdk=26` (`API 29+` Live Host), `targetSdk=34`, AGP `8.x` |
 
@@ -27,6 +27,7 @@
 | `2.5.0` | `2026-12-16` | `CR-2026-007` | Multi-path Room connection (`WifiDirectSocketTransport`: LAN UDP `45456` broadcast beacon + parallel direct TCP + DNS-SD/peers + API 29+ `WifiP2pConfig.Builder` direct group credentials), offline QR generator/Camera2 scanner (`RoomQrCodec`, `QrScannerActivity`, optional `CAMERA`), and `"Room"` UI naming. | SyncWave Systems Architecture |
 | `2.6.0` | `2026-12-16` | `CR-2026-008` | First-install 4-step App Tour (`AppTourActivity` + `PREF_TOUR_COMPLETED`), expandable **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and Profile `PREFERENCES & AUDIO` + `HELP, GUIDE & LEGAL` sections. | SyncWave Systems Architecture |
 | `2.7.0` | `2026-12-17` | `CR-2026-009` | Paced Studio `WaveformView` (`72` bars @ `140 ms`, `196dp` height, perceptual `sqrt` curve), `NestedScrollView` Home history container, `10`-item/page pagination + `SavedLogsActivity`, `SessionDao.openOrTouchSession` / `insertLiveSourceIfMissing`, and direct tap-to-open Saved Room in `TeamFragment` (`MainShellActivity.openSavedRoom`). | SyncWave Systems Architecture |
+| `2.8.0` | `2026-12-17` | `CR-2026-010` | Deep root fixes: Host **Regenerate QR** (`refreshHostAdvertisement`, `btnRegenerateQr`), notification state reset (`syncRoomNotification` + `cancel`), `MulticastLock` + Gateway + `/24` LAN TCP sweep, `isGroupOwner` Stage 2, concurrent `Nearby` dual-transport (`SyncWaveMeshManager`), `shutdown(SHUT_RDWR)` native UDP stop, `16 KB` ARM64 ELF alignment (`-Wl,-z,max-page-size=16384`), and Universal APK (`isUniversalApk = true`). | SyncWave Systems Architecture |
 
 ---
 

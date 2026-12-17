@@ -5,7 +5,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-RTM-001` |
-| **Version** | `2.7.0` |
+| **Version** | `2.8.0` |
 | **Effective Date** | `2026-12-17` |
 | **Status** | `Released & Verified` |
 | **Linked Specifications** | [SRS.md](./SRS.md), [PRD.md](./PRD.md), [TRD.md](./TRD.md), [README.md](./README.md) |
@@ -25,6 +25,7 @@
 | `2.5.0` | `2026-12-16` | `CR-2026-007` | Multi-path P2P + LAN UDP `45456` discovery, offline Camera2 + ZXing Room QR join (`RoomQrCodec`, `QrScannerActivity`), direct API 29+ Wi-Fi P2P group join, and full UI rename from `"Team"` to `"Room"`. | SyncWave Systems QA & Architecture |
 | `2.6.0` | `2026-12-16` | `CR-2026-008` | Added first-install 4-step interactive App Tour (`AppTourActivity`), expandable **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and organized Profile settings layout (`PREFERENCES & AUDIO` + `HELP, GUIDE & LEGAL`). | SyncWave Systems QA & Architecture |
 | `2.7.0` | `2026-12-17` | `CR-2026-009` | Paced Studio `WaveformView` (`72` bars @ `140 ms`), fixed Home `NestedScrollView` history height, `10`-item pagination + `SavedLogsActivity`, live source SQLite logging, and tap-to-open Saved Room directly in **Room** tab (`openSavedRoom`). | SyncWave Systems QA & Architecture |
+| `2.8.0` | `2026-12-17` | `CR-2026-010` | Regenerate QR Code + group refresh, stale notification reset, hybrid dual-transport mesh (`MulticastLock`, Gateway/LAN TCP sweep, `isGroupOwner`, concurrent `Nearby`), `16 KB` ARM64 ELF alignment, and Universal APK (`arm64-v8a` + `armeabi-v7a`). | SyncWave Systems QA & Architecture |
 
 ---
 
@@ -107,6 +108,7 @@
 | `STK-06` (`CR-2026-007`) | **Implemented:** Multi-path P2P/LAN (`UDP 45456`/`TCP 45455`), Offline Room QR Join & `"Room"` rename | `PRD §3.2`, `PRD-UX-03..04` | `TRD-PERM-01` (`CAMERA`), `TRD-MESH-01`, `TRD-UI-03..04` | `RoomQrCodec`, `QrScannerActivity`, `WifiDirectSocketTransport`, `TeamFragment`, `MemberJoinActivity` | `MainShellNavigationTest` (QR Codec & Scanner) |
 | `STK-07` (`CR-2026-008`) | **Implemented:** First-Install App Tour, User Manual, Privacy Policy & Contact Us | `PRD-UX-08`, `PRD-UX-10..11` | `TRD-UI-08..11` | `AppTourActivity`, `UserManualActivity`, `InfoPageActivity`, `SplashActivity`, `ProfileFragment` | `MainShellNavigationTest` (Tour, Manual, Privacy & Contact) |
 | `STK-08` (`CR-2026-009`) | **Implemented:** Calm Studio Waveform (`72` bars / `140 ms`), Paginated Home/History (`10/page`) & Saved Room Tap-to-Open | `PRD-UX-02..03`, `PRD-UX-05` | `TRD-DB-02`, `TRD-UI-02`, `TRD-UI-05` | `WaveformView`, `HomeFragment`, `SavedLogsActivity`, `SessionHistoryAdapter`, `SessionDao`, `MainShellActivity.openSavedRoom` | `TeamDbAndCacheTest`, `MainShellNavigationTest` (Pagination & Room Reopen) |
+| `STK-09` (`CR-2026-010`) | **Implemented:** Hybrid 3-Path Mesh (`Nearby` + LAN `/24` TCP + `isGroupOwner`), Regenerate QR, Clean Notifs & Universal 16KB APK | `PRD-UX-03..04`, `PRD §8` | `TRD-MESH-01`, `TRD-BG-01`, `TRD §2` | `WifiDirectSocketTransport`, `SyncWaveMeshManager`, `NearbyConnectionsTransport`, `SyncWaveCoreService`, `TeamFragment`, `CMakeLists.txt` | `MainShellNavigationTest` (QR Regenerate & Clean Room Switch) |
 
 ---
 

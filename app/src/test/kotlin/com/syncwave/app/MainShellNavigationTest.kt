@@ -246,6 +246,21 @@ class MainShellNavigationTest {
         assertEquals("2005", activity.app.meshManager.currentTeamCode)
         assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
         assertEquals("Room: ROOM-2005", activity.findViewById<TextView>(R.id.tvTeamHeader).text.toString())
+
+        // Host QR card & Regenerate QR button must be visible and responsive
+        val regenBtn = activity.findViewById<MaterialButton>(R.id.btnRegenerateQr)
+        assertEquals(View.VISIBLE, regenBtn.visibility)
+        regenBtn.performClick()
+        assertEquals("2005", activity.app.meshManager.currentTeamCode)
+
+        // Switching to a fresh room after ending session replaces previous room cleanly
+        activity.endActiveSessionKeepingTab()
+        assertEquals("", activity.app.meshManager.currentTeamCode)
+        assertTrue(activity.openSavedRoom("2009", "HOST"))
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("2009", activity.app.meshManager.currentTeamCode)
+        assertEquals("Room: ROOM-2009", activity.findViewById<TextView>(R.id.tvTeamHeader).text.toString())
     }
 
     @Test

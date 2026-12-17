@@ -176,6 +176,29 @@
                     android:text="@string/room_qr_sub"
                     android:textColor="@color/sw_text_secondary"
                     android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvRoomQrFreshness"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:textColor="@color/sw_status_ready"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRegenerateQr"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/regenerate_qr_code"
+                    android:textAllCaps="false"
+                    android:textColor="@color/sw_coral_primary"
+                    android:textSize="12.5sp"
+                    app:cornerRadius="20dp"
+                    app:strokeColor="@color/sw_coral_primary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

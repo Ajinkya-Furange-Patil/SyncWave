@@ -103,7 +103,7 @@ jobs:
             exit 1
           fi
           while IFS= read -r apk; do
-            echo "Verifying $apk"
+            echo "Verifying $apk ($(stat -c%s "$apk") bytes)"
             "$APKSIGNER" verify --verbose "$apk"
           done < <(find app/build/outputs/apk/release -name "*-release.apk")
           ARM64_APK=$(find app/build/outputs/apk/release -name "*arm64-v8a*-release.apk" | head -n 1)

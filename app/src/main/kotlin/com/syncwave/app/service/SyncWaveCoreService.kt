@@ -61,6 +61,7 @@ class SyncWaveCoreService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
 
     private var currentStatusText = "SyncWave Ready"
+    private var isForegroundActive = false
 
     override fun onCreate() {
         super.onCreate()
@@ -113,7 +114,17 @@ class SyncWaveCoreService : Service() {
             stopAllAndSelf(notifyUi = true)
             return START_NOT_STICKY
         }
-        promoteForeground(withMediaProjection = false, statusText = currentStatusText)
+        val code = app.meshManager.currentTeamCode
+        val text = if (code.isBlank()) {
+            "SyncWave Ready"
+        } else if (currentStatusText.contains("ROOM-$code")) {
+            currentStatusText
+        } else if (app.meshManager.isHost) {
+            "Hosting • ROOM-$code"
+        } else {
+            "Connected • ROOM-$code"
+        }
+        promoteForeground(withMediaProjection = false, statusText = text)
         acquireBackgroundLocks()
         return START_STICKY
     }
@@ -152,7 +163,9 @@ class SyncWaveCoreService : Service() {
         sourceMonitor.start()
         activeLiveStreamId = streamId
         activeLiveJitterMs = jitterMs
-        val anchorInt = NativeAudioBridge.inetToNetworkInt(InetAddress.getByName(Constants.ANCHOR_GO_IP))
+        val anchorAddr = app.meshManager.getAnchorAddress()
+            ?: InetAddress.getByName(Constants.ANCHOR_GO_IP)
+        val anchorInt = NativeAudioBridge.inetToNetworkInt(anchorAddr)
 
         return captureEngine?.startCapture(
             projection = projection,
@@ -194,19 +207,49 @@ class SyncWaveCoreService : Service() {
         promoteForeground(withMediaProjection = false, statusText = "Listening • ROOM-${app.meshManager.currentTeamCode}")
     }
 
+    fun syncRoomNotification() {
+        val code = app.meshManager.currentTeamCode
+        if (code.isBlank()) {
+            currentStatusText = "SyncWave Ready"
+            sourceMonitor.currentSourceLabel = "Standby"
+            if (isForegroundActive) {
+                promoteForeground(withMediaProjection = false, statusText = "SyncWave Ready")
+            } else {
+                val nm = getSystemService(android.app.NotificationManager::class.java)
+                nm?.cancel(Constants.NOTIF_ID)
+            }
+            return
+        }
+        val label = if (app.meshManager.isHost) {
+            "Hosting • ROOM-$code"
+        } else {
+            "Listening Live • ROOM-$code"
+        }
+        if (isForegroundActive) {
+            updateNotification(label)
+        } else {
+            promoteForeground(withMediaProjection = false, statusText = label)
+        }
+    }
+
     fun stopAllAndSelf(notifyUi: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
         sourceMonitor.stop()
+        sourceMonitor.currentSourceLabel = "Standby"
         localPlayer.releasePlayer()
         abandonPlaybackAudioFocus()
         releaseBackgroundLocks()
         app.meshManager.stopSession(broadcastEnd = true)
+        currentStatusText = "SyncWave Ready"
+        isForegroundActive = false
         if (notifyUi) {
             mainHandler.post { app.meshManager.listener?.onSessionEnded("USER_STOPPED") }
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        nm?.cancel(Constants.NOTIF_ID)
         stopSelf()
     }
 
@@ -225,6 +268,7 @@ class SyncWaveCoreService : Service() {
             } else {
                 startForeground(Constants.NOTIF_ID, notif)
             }
+            isForegroundActive = true
         }
     }
 
@@ -247,8 +291,14 @@ class SyncWaveCoreService : Service() {
             Intent(this, SyncWaveCoreService::class.java).apply { action = ACTION_STOP_SYNC },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val code = app.meshManager.currentTeamCode
+        val title = if (code.isNotBlank()) {
+            "${getString(R.string.app_name)} • ROOM-$code"
+        } else {
+            getString(R.string.app_name)
+        }
         return NotificationCompat.Builder(this, Constants.NOTIF_CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name))
+            .setContentTitle(title)
             .setContentText(statusText)
             .setSmallIcon(R.drawable.ic_nav_studio)
             .setOngoing(true)

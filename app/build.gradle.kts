@@ -19,8 +19,8 @@ android {
         applicationId = "com.syncwave.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "2.7.0"
+        versionCode = 14
+        versionName = "2.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -43,7 +43,7 @@ android {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
 

@@ -25,7 +25,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
@@ -41,6 +43,10 @@ class QrScannerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityQrScannerBinding
     private val qrReader = QRCodeReader()
+    private val decodeHints = mapOf(
+        DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE)
+    )
     private val foundResult = AtomicBoolean(false)
     private val decoding = AtomicBoolean(false)
 
@@ -161,9 +167,9 @@ class QrScannerActivity : AppCompatActivity() {
                         }
                     }
 
-                    // Alternate normal vs 90-degree rotated luminance decoding for all phone orientations
-                    val rotate90 = (frameCounter++ % 2 == 1)
-                    val decodedText = decodeLuminance(yBytes, w, h, rotate90)
+                    // Cycle through 0, 90, 180, 270 degree orientations so any phone holds work cleanly
+                    val rot = (frameCounter++ % 4) * 90
+                    val decodedText = decodeLuminance(yBytes, w, h, rot)
                     if (decodedText != null && RoomQrCodec.parse(decodedText) != null) {
                         if (foundResult.compareAndSet(false, true)) {
                             runOnUiThread {
@@ -242,28 +248,50 @@ class QrScannerActivity : AppCompatActivity() {
         binding.tvCameraPreview.setTransform(matrix)
     }
 
-    private fun decodeLuminance(yBytes: ByteArray, w: Int, h: Int, rotate90: Boolean): String? {
+    private fun decodeLuminance(yBytes: ByteArray, w: Int, h: Int, rotationDeg: Int): String? {
         val data: ByteArray
         val lw: Int
         val lh: Int
-        if (!rotate90) {
-            data = yBytes
-            lw = w
-            lh = h
-        } else {
-            data = ByteArray(w * h)
-            for (y in 0 until h) {
-                for (x in 0 until w) {
-                    data[x * h + (h - 1 - y)] = yBytes[y * w + x]
+        when (rotationDeg) {
+            90 -> {
+                data = ByteArray(w * h)
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        data[x * h + (h - 1 - y)] = yBytes[y * w + x]
+                    }
                 }
+                lw = h
+                lh = w
             }
-            lw = h
-            lh = w
+            180 -> {
+                data = ByteArray(w * h)
+                val last = w * h - 1
+                for (i in 0 until w * h) {
+                    data[last - i] = yBytes[i]
+                }
+                lw = w
+                lh = h
+            }
+            270 -> {
+                data = ByteArray(w * h)
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        data[(w - 1 - x) * h + y] = yBytes[y * w + x]
+                    }
+                }
+                lw = h
+                lh = w
+            }
+            else -> {
+                data = yBytes
+                lw = w
+                lh = h
+            }
         }
         val source = PlanarYUVLuminanceSource(data, lw, lh, 0, 0, lw, lh, false)
         val bitmap = BinaryBitmap(HybridBinarizer(source))
         return try {
-            qrReader.decode(bitmap).text
+            qrReader.decode(bitmap, decodeHints).text
         } catch (_: Exception) {
             qrReader.reset()
             null

@@ -5,9 +5,9 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PLAN-001` |
-| **Version** | `1.6.0` |
+| **Version** | `1.7.0` |
 | **Effective Date** | `2026-12-17` |
-| **Target Specification** | [PRD.md](./PRD.md) (`v2.7.0`), [TRD.md](./TRD.md) (`v2.7.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.7.0`), [image.png](./image.png) |
+| **Target Specification** | [PRD.md](./PRD.md) (`v2.8.0`), [TRD.md](./TRD.md) (`v2.8.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v2.8.0`), [image.png](./image.png) |
 | **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Wi-Fi Direct UDP/TCP |
 | **Delivery Target** | Signed, R8-Minified Production `.apk` (`<= 5.0 MB` `arm64-v8a`) built & released via **GitHub Actions CI/CD** |
 
@@ -18,7 +18,7 @@
 All development proceeds incrementally through **9 gated phases (`Phase 0` → `Phase 8`)**, ensuring every layer is unit-tested and physically verified before adding higher-level complexity.
 
 ### 1.1 GitHub Repository & Branch Workflow
-- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.7.0`) trigger automated signed `.apk` publishing.
+- **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v2.8.0`) trigger automated signed `.apk` publishing (Universal + `arm64-v8a` + `armeabi-v7a`).
 - **`develop`:** Integration branch for completed phases.
 - **`feat/phase-<N>-<slug>`:** Short-lived phase/feature branches (e.g., `feat/phase-2-cpp-audio-core`, `feat/phase-6-dj-token`).
 - **Rule of Done per Phase:** Code compiles without warnings, all phase `TC-*` tests pass, R8/footprint check shows no regression, and PR links back to `PRD-*` / `TRD-*` IDs.
@@ -312,10 +312,10 @@ jobs:
           generate_release_notes: true
 ```
 
-#### 8.4 Final Release & MSBTE Verification Checklist (Updated for `v2.7.0`)
-1. Tag and push release commit: `git tag -a v2.7.0 -m "SyncWave v2.7.0 — Calm Waveform, Paginated History & Saved Room Open" && git push origin v2.7.0`.
-2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` pass cleanly, verify `arm64-v8a` APK size `<= 5.0 MB`, and download signed APKs + `SHA256SUMS.txt` from **GitHub Releases**.
-3. Sideload onto `>= 2` physical Android phones (`app-arm64-v8a-release.apk`) and run final smoke checks:
+#### 8.4 Final Release & MSBTE Verification Checklist (Updated for `v2.8.0`)
+1. Tag and push release commit: `git tag -a v2.8.0 -m "SyncWave v2.8.0 — Hybrid Mesh, QR Regenerate, Clean Notifs & Universal APK" && git push origin v2.8.0`.
+2. Confirm GitHub Actions `ci-verify` and `build-signed-release-apk` pass cleanly, verify `arm64-v8a` APK size `<= 5.0 MB` and Universal APK (`app-universal-release.apk`) built cleanly, and download from **GitHub Releases**.
+3. Sideload `app-universal-release.apk` onto `>= 2` physical Android phones (any 32-bit or 64-bit ARM chipset) and run final smoke checks:
    - Google Play Protect clean install (zero `NotificationListenerService` fraud block),
    - First-install 4-step **App Tour** (`AppTourActivity`) -> smooth `AnimatedCoralWaveView` welcome + custom `WaveyDialogs` Profile & Avatar Editor (6 Wavey avatars + Gallery picker),
    - Multi-path Room join via **Offline Room QR Scan** (`QrScannerActivity`), **Shared Hotspot/Wi-Fi LAN (`UDP 45456`/`TCP 45455`)**, or **Wi-Fi Direct** (`ROOM-XXXX`),

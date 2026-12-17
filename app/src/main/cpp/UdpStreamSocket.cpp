@@ -57,6 +57,7 @@ bool UdpStreamSocket::start(uint16_t bindPort, bool isAnchor) noexcept {
 void UdpStreamSocket::stop() noexcept {
     running_.store(false, std::memory_order_release);
     if (sockFd_ >= 0) {
+        ::shutdown(sockFd_, SHUT_RDWR);
         ::close(sockFd_);
         sockFd_ = -1;
     }

@@ -95,8 +95,12 @@ class NearbyConnectionsTransport(
         this.localEndpointName = "SW|$localDeviceName"
         val serviceId = "${Constants.NEARBY_SERVICE_PREFIX}$teamCode"
         val opts = AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
-        client.startAdvertising(localEndpointName, serviceId, connectionLifecycle, opts)
-            .addOnFailureListener { callback.onTransportFailed("Nearby advertise failed: ${it.message}") }
+        runCatching {
+            client.startAdvertising(localEndpointName, serviceId, connectionLifecycle, opts)
+                .addOnFailureListener { callback.onTransportFailed("Nearby advertise failed: ${it.message}") }
+        }.onFailure {
+            callback.onTransportFailed("Nearby advertise unavailable: ${it.message}")
+        }
     }
 
     override fun startJoining(teamCode: String, localDeviceName: String, callback: MeshCallback) {
@@ -108,13 +112,19 @@ class NearbyConnectionsTransport(
 
         val discoveryCb = object : EndpointDiscoveryCallback() {
             override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-                client.requestConnection(localEndpointName, endpointId, connectionLifecycle)
+                runCatching {
+                    client.requestConnection(localEndpointName, endpointId, connectionLifecycle)
+                }
             }
 
             override fun onEndpointLost(endpointId: String) = Unit
         }
-        client.startDiscovery(serviceId, discoveryCb, opts)
-            .addOnFailureListener { callback.onTransportFailed("Nearby discovery failed: ${it.message}") }
+        runCatching {
+            client.startDiscovery(serviceId, discoveryCb, opts)
+                .addOnFailureListener { callback.onTransportFailed("Nearby discovery failed: ${it.message}") }
+        }.onFailure {
+            callback.onTransportFailed("Nearby discovery unavailable: ${it.message}")
+        }
 
         val timeout = Runnable {
             if (connectedEndpoints.isEmpty()) {
@@ -157,8 +167,8 @@ class NearbyConnectionsTransport(
         discoveryTimeoutRunnable = null
         connectedEndpoints.clear()
         pendingFilePayloads.clear()
-        client.stopAdvertising()
-        client.stopDiscovery()
-        client.stopAllEndpoints()
+        runCatching { client.stopAdvertising() }
+        runCatching { client.stopDiscovery() }
+        runCatching { client.stopAllEndpoints() }
     }
 }

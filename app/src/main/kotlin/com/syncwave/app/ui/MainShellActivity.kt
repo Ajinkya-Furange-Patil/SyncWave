@@ -92,6 +92,9 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                     refreshVisibleFragment()
                 }
             }
+            if (app.meshManager.currentTeamCode.isNotEmpty()) {
+                bound.syncRoomNotification()
+            }
             if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isNotEmpty()) {
                 val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
                     .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
@@ -230,6 +233,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         val code = app.meshManager.generateTeamCode()
         activeDjLabel = "You (Host)"
         app.meshManager.startHosting(code)
+        coreService?.syncRoomNotification()
         switchTab(R.id.nav_team)
         Toast.makeText(this, "Hosting ROOM-$code", Toast.LENGTH_SHORT).show()
         return true
@@ -268,6 +272,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
         if (role.equals("MEMBER", ignoreCase = true)) {
             app.meshManager.startJoining(teamId)
+            coreService?.syncRoomNotification()
             switchTab(R.id.nav_team)
             Toast.makeText(this, "Connecting to ROOM-$teamId…", Toast.LENGTH_SHORT).show()
         } else {
@@ -276,6 +281,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
             activeDjLabel = "You (Host)"
             app.meshManager.startHosting(teamCode = teamId, reuseExistingSession = true)
+            coreService?.syncRoomNotification()
             switchTab(R.id.nav_team)
             Toast.makeText(this, "Hosting ROOM-$teamId", Toast.LENGTH_SHORT).show()
         }
@@ -358,6 +364,10 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         hasSelectedAudio = false
         currentBufferPct = 0
         studioFragment.clearAudioVisuals()
+        runCatching {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm?.cancel(Constants.NOTIF_ID)
+        }
     }
 
     private fun handlePickedAudioFile(uri: Uri) {

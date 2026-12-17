@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.net.wifi.WpsInfo
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
@@ -35,6 +36,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -51,15 +53,20 @@ class WifiDirectSocketTransport(
     }
 
     private val wifiP2pManager = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
+    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private var multicastLock: WifiManager.MulticastLock? = null
+    private var p2pWifiLock: WifiManager.WifiLock? = null
+
     private var channel: WifiP2pManager.Channel? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newCachedThreadPool()
+    private val probeExecutor: ExecutorService = Executors.newFixedThreadPool(16)
 
     private var callback: MeshCallback? = null
     private var serverSocket: ServerSocket? = null
     private var discoverySocket: DatagramSocket? = null
     private val running = AtomicBoolean(false)
-    private val connectingTcp = AtomicBoolean(false)
+    private val anchorClaimed = AtomicBoolean(false)
     private var isHostMode = false
     private var activeTeamCode = ""
     private var hostDeviceName = Build.MODEL
@@ -70,7 +77,9 @@ class WifiDirectSocketTransport(
     private val clientSockets = ConcurrentHashMap<String, PeerSocket>()
     private var discoveryTimeoutRunnable: Runnable? = null
     private var peerFallbackRunnable: Runnable? = null
+    private var directQrRetryRunnable: Runnable? = null
     private var hostBeaconRunnable: Runnable? = null
+    private var hostP2pRefreshRunnable: Runnable? = null
     private var receiverRegistered = false
 
     private data class PeerSocket(
@@ -100,14 +109,14 @@ class WifiDirectSocketTransport(
                     }
                 }
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
-                    if (!isHostMode && running.get()) {
+                    if (!isHostMode && running.get() && !anchorClaimed.get()) {
                         val ch = channel ?: return
                         runCatching {
                             wifiP2pManager?.requestPeers(ch) { list ->
                                 val targetPrefix = "${Constants.PEER_NAME_PREFIX}${activeTeamCode}_"
                                 val match = list.deviceList.firstOrNull {
                                     it.deviceName.startsWith(targetPrefix)
-                                }
+                                } ?: list.deviceList.firstOrNull { it.isGroupOwner }
                                 if (match != null) {
                                     connectToP2pDevice(match)
                                 }
@@ -128,17 +137,17 @@ class WifiDirectSocketTransport(
         this.hostDeviceName = localDeviceName
         running.set(true)
 
+        acquireWifiLocks()
         startTcpServer()
         startHostLanBeacon(teamCode, localDeviceName)
         emitHostQr("", "")
 
         val mgr = wifiP2pManager ?: return
-        val ch = runCatching { mgr.initialize(context, Looper.getMainLooper(), null) }.getOrNull()
-        if (ch == null) return
+        val ch = runCatching { mgr.initialize(context, Looper.getMainLooper(), null) }.getOrNull() ?: return
         channel = ch
         registerP2pReceiver()
 
-        // Clear any stale OS P2P group before creating a fresh Autonomous GO group
+        // Clear stale P2P group cleanly before creating fresh Autonomous GO group
         runCatching {
             mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() = createFreshP2pGroup(mgr, ch, teamCode)
@@ -146,6 +155,46 @@ class WifiDirectSocketTransport(
             })
         }.onFailure {
             createFreshP2pGroup(mgr, ch, teamCode)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun refreshHostAdvertisement() {
+        if (!running.get() || !isHostMode || activeTeamCode.isBlank()) return
+        if (serverSocket == null || serverSocket?.isClosed == true) {
+            startTcpServer()
+        }
+        hostBeaconRunnable?.let {
+            mainHandler.removeCallbacks(it)
+            mainHandler.post(it)
+        } ?: startHostLanBeacon(activeTeamCode, hostDeviceName)
+
+        val mgr = wifiP2pManager
+        val ch = channel
+        if (mgr == null || ch == null) {
+            emitHostQr("", "")
+            return
+        }
+        runCatching {
+            mgr.requestGroupInfo(ch) { group ->
+                if (!running.get()) return@requestGroupInfo
+                if (group != null && group.isGroupOwner) {
+                    onP2pGroupReady(mgr, ch, activeTeamCode)
+                    emitHostQr(group.networkName.orEmpty(), group.passphrase.orEmpty())
+                } else {
+                    runCatching {
+                        mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
+                            override fun onSuccess() = createFreshP2pGroup(mgr, ch, activeTeamCode)
+                            override fun onFailure(reason: Int) = createFreshP2pGroup(mgr, ch, activeTeamCode)
+                        })
+                    }.onFailure {
+                        createFreshP2pGroup(mgr, ch, activeTeamCode)
+                    }
+                    emitHostQr("", "")
+                }
+            }
+        }.onFailure {
+            emitHostQr("", "")
         }
     }
 
@@ -163,8 +212,8 @@ class WifiDirectSocketTransport(
                 }
 
                 override fun onFailure(reason: Int) {
-                    // Do not fail transport when SoftAP Hotspot prevents createGroup;
-                    // LAN TCP/UDP beacon remains active and check if a group already existed.
+                    // Preserve LAN/Hotspot TCP & UDP even if SoftAP Hotspot prevents createGroup;
+                    // reuse active group if present.
                     runCatching {
                         mgr.requestGroupInfo(ch) { existing ->
                             if (existing != null && existing.isGroupOwner) {
@@ -184,9 +233,6 @@ class WifiDirectSocketTransport(
         teamCode: String
     ) {
         if (!running.get()) return
-        runCatching { registerDnsSdService(mgr, teamCode) }
-        // Activate P2P listen channel so OEM Android devices reply to DNS-SD/Peer probes
-        runCatching { mgr.discoverPeers(ch, null) }
         runCatching {
             mgr.requestGroupInfo(ch) { group ->
                 if (group != null && group.isGroupOwner) {
@@ -194,6 +240,28 @@ class WifiDirectSocketTransport(
                 }
             }
         }
+        // Register DNS-SD first, and ONLY start peer probe responder after addLocalService succeeds
+        registerDnsSdService(mgr, ch, teamCode) {
+            if (!running.get() || !isHostMode) return@registerDnsSdService
+            runCatching { mgr.discoverPeers(ch, null) }
+            scheduleHostP2pKeepAlive(mgr, ch)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun scheduleHostP2pKeepAlive(mgr: WifiP2pManager, ch: WifiP2pManager.Channel) {
+        hostP2pRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
+        val r = object : Runnable {
+            override fun run() {
+                if (!running.get() || !isHostMode) return
+                if (clientSockets.isEmpty()) {
+                    runCatching { mgr.discoverPeers(ch, null) }
+                }
+                mainHandler.postDelayed(this, 6_500L)
+            }
+        }
+        hostP2pRefreshRunnable = r
+        mainHandler.postDelayed(r, 6_500L)
     }
 
     private fun emitHostQr(p2pSsid: String, p2pPass: String) {
@@ -235,19 +303,16 @@ class WifiDirectSocketTransport(
         this.activeTeamCode = target.roomCode
         this.hostDeviceName = localDeviceName
         this.lastP2pConnectAttemptMs = 0L
+        anchorClaimed.set(false)
         running.set(true)
 
-        // Path 1: Listen for Host's LAN/Hotspot UDP beacon (instant on same Wi-Fi or Hotspot)
+        acquireWifiLocks()
+
+        // Path 1A: Listen for Host UDP 45456 beacons (with MulticastLock + bind retry)
         startMemberLanBeaconListener(target.roomCode)
 
-        // Path 2: If launched from QR Code, try all known Host LAN IPs in parallel immediately
-        if (target.lanIps.isNotEmpty()) {
-            target.lanIps.forEach { ipStr ->
-                ioExecutor.execute {
-                    tryDirectTcpConnect(ipStr)
-                }
-            }
-        }
+        // Path 1B: Active Gateway + Local /24 Subnet Unicast TCP 45455 Scan (beats AP Isolation & OEM UDP drop)
+        startMemberLanSubnetProbe(target.lanIps)
 
         val mgr = wifiP2pManager
         val ch = mgr?.let {
@@ -257,24 +322,33 @@ class WifiDirectSocketTransport(
             channel = ch
             registerP2pReceiver()
 
-            // Check if already in an existing Wi-Fi Direct group
+            // Probe existing Wi-Fi Direct group if already formed
             runCatching {
                 mgr.requestConnectionInfo(ch) { info -> handleConnectionInfo(info) }
             }
 
-            // Path 3A: Direct QR Wi-Fi Direct group credentials (API 29+, bypasses slow discovery)
+            // Path 2: QR Direct Wi-Fi P2P group credentials (API 29+)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                 target.p2pSsid.isNotBlank() &&
                 target.p2pPassphrase.isNotBlank()
             ) {
                 mainHandler.postDelayed({
-                    if (running.get() && clientSockets.isEmpty()) {
+                    if (running.get() && !anchorClaimed.get()) {
                         connectToDirectP2pGroup(mgr, ch, target.p2pSsid, target.p2pPassphrase)
                     }
-                }, 800L)
+                }, 400L)
+
+                val retryDirect = Runnable {
+                    if (running.get() && !anchorClaimed.get()) {
+                        lastP2pConnectAttemptMs = 0L
+                        connectToDirectP2pGroup(mgr, ch, target.p2pSsid, target.p2pPassphrase)
+                    }
+                }
+                directQrRetryRunnable = retryDirect
+                mainHandler.postDelayed(retryDirect, 6_000L)
             }
 
-            // Path 3B: Wi-Fi Direct DNS-SD discovery + peer discovery fallback
+            // Path 3: Pure Offline Wi-Fi Direct DNS-SD + Stage 2 isGroupOwner Peer fallback
             runCatching {
                 mgr.setDnsSdResponseListeners(
                     ch,
@@ -293,16 +367,16 @@ class WifiDirectSocketTransport(
             }
 
             val fallback = Runnable {
-                if (running.get() && clientSockets.isEmpty()) {
+                if (running.get() && !anchorClaimed.get()) {
                     runCatching { mgr.discoverPeers(ch, null) }
                 }
             }
             peerFallbackRunnable = fallback
-            mainHandler.postDelayed(fallback, Constants.DISCOVERY_DNS_SD_MS)
+            mainHandler.postDelayed(fallback, 4_500L)
         }
 
         val timeout = Runnable {
-            if (running.get() && clientSockets.isEmpty()) {
+            if (running.get() && !anchorClaimed.get()) {
                 callback.onDiscoveryTimedOut()
             }
         }
@@ -348,16 +422,36 @@ class WifiDirectSocketTransport(
         val now = SystemClock.elapsedRealtime()
         if (now - lastP2pConnectAttemptMs < 5_000L) return
         lastP2pConnectAttemptMs = now
-        runCatching {
-            val cfg = WifiP2pConfig.Builder()
-                .setNetworkName(ssid)
-                .setPassphrase(passphrase)
-                .build()
-            mgr.connect(ch, cfg, null)
+        val doConnect = {
+            if (running.get() && !anchorClaimed.get()) {
+                runCatching {
+                    val cfg = WifiP2pConfig.Builder()
+                        .setNetworkName(ssid)
+                        .setPassphrase(passphrase)
+                        .build()
+                    mgr.connect(ch, cfg, null)
+                }
+            }
         }
+        // Clear stale lingering P2P group only if no group currently exists cleanly
+        runCatching {
+            mgr.requestGroupInfo(ch) { group ->
+                if (group != null && !group.isGroupOwner && group.networkName == ssid) {
+                    runCatching { mgr.requestConnectionInfo(ch) { handleConnectionInfo(it) } }
+                } else if (group != null) {
+                    mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
+                        override fun onSuccess() { doConnect() }
+                        override fun onFailure(reason: Int) { doConnect() }
+                    })
+                } else {
+                    doConnect()
+                }
+            }
+        }.onFailure { doConnect() }
     }
 
     private fun startHostLanBeacon(teamCode: String, deviceName: String) {
+        hostBeaconRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
                 if (!running.get() || !isHostMode) return
@@ -377,7 +471,7 @@ class WifiDirectSocketTransport(
                         }
                     }
                 }
-                mainHandler.postDelayed(this, 1_200L)
+                mainHandler.postDelayed(this, 900L)
             }
         }
         hostBeaconRunnable = r
@@ -386,28 +480,92 @@ class WifiDirectSocketTransport(
 
     private fun startMemberLanBeaconListener(targetCode: String) {
         ioExecutor.execute {
-            runCatching {
-                val sock = DatagramSocket(null).apply {
-                    reuseAddress = true
-                    soTimeout = 500
-                    bind(InetSocketAddress(Constants.UDP_DISCOVERY_PORT))
-                }
-                discoverySocket = sock
-                val buf = ByteArray(512)
-                while (running.get() && clientSockets.isEmpty() && !sock.isClosed) {
-                    val pkt = DatagramPacket(buf, buf.size)
-                    try {
-                        sock.receive(pkt)
-                    } catch (_: Exception) {
-                        continue
+            var sock: DatagramSocket? = null
+            for (attempt in 0 until 3) {
+                if (!running.get()) return@execute
+                val bound = runCatching {
+                    DatagramSocket(null).apply {
+                        reuseAddress = true
+                        soTimeout = 450
+                        bind(InetSocketAddress(Constants.UDP_DISCOVERY_PORT))
                     }
-                    val msg = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
-                    if (msg.startsWith(BEACON_PREFIX)) {
-                        val parts = msg.split("|")
-                        if (parts.size >= 2 && parts[1].trim() == targetCode) {
-                            connectTcpClient(pkt.address)
-                            break
+                }.getOrNull()
+                if (bound != null) {
+                    sock = bound
+                    break
+                }
+                Thread.sleep(120L)
+            }
+            if (sock == null) return@execute
+            discoverySocket = sock
+            val buf = ByteArray(512)
+            while (running.get() && !anchorClaimed.get() && !sock.isClosed) {
+                val pkt = DatagramPacket(buf, buf.size)
+                try {
+                    sock.receive(pkt)
+                } catch (_: Exception) {
+                    continue
+                }
+                val msg = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                if (msg.startsWith(BEACON_PREFIX)) {
+                    val parts = msg.split("|")
+                    if (parts.size >= 2 && parts[1].trim() == targetCode) {
+                        tryConnectAndRegisterAnchor(pkt.address, 2500)
+                        if (anchorClaimed.get()) break
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startMemberLanSubnetProbe(qrLanIps: List<String>) {
+        ioExecutor.execute {
+            val priorityIps = LinkedHashSet<String>()
+            priorityIps.addAll(qrLanIps.filter { it.isNotBlank() })
+
+            // Wi-Fi / Hotspot AP gateway is the #1 Host IP when joined to Host Hotspot
+            @Suppress("DEPRECATION")
+            val gwInt = wifiManager?.dhcpInfo?.gateway ?: 0
+            if (gwInt != 0) {
+                val gwIp = "${gwInt and 0xff}.${(gwInt shr 8) and 0xff}.${(gwInt shr 16) and 0xff}.${(gwInt shr 24) and 0xff}"
+                if (gwIp != "0.0.0.0") priorityIps.add(gwIp)
+            }
+            priorityIps.add(Constants.ANCHOR_GO_IP)
+            priorityIps.add("192.168.43.1")
+            priorityIps.add("192.168.137.1")
+
+            for (ipStr in priorityIps) {
+                if (!running.get() || anchorClaimed.get()) return@execute
+                probeExecutor.execute {
+                    if (!running.get() || anchorClaimed.get()) return@execute
+                    runCatching {
+                        tryConnectAndRegisterAnchor(InetAddress.getByName(ipStr), 1200)
+                    }
+                }
+            }
+
+            // Active /24 unicast TCP sweep over local interfaces (bypasses UDP broadcast blocking)
+            val localIps = RoomQrCodec.getLocalIpv4Addresses().toSet()
+            val candidateIps = mutableListOf<String>()
+            for (localIp in localIps) {
+                val parts = localIp.split(".")
+                if (parts.size == 4) {
+                    val prefix = "${parts[0]}.${parts[1]}.${parts[2]}."
+                    for (host in 1..254) {
+                        val ip = "$prefix$host"
+                        if (ip !in localIps && ip !in priorityIps) {
+                            candidateIps.add(ip)
                         }
+                    }
+                }
+            }
+
+            for (ip in candidateIps) {
+                if (!running.get() || anchorClaimed.get()) break
+                probeExecutor.execute {
+                    if (!running.get() || anchorClaimed.get()) return@execute
+                    runCatching {
+                        tryConnectAndRegisterAnchor(InetAddress.getByName(ip), 260)
                     }
                 }
             }
@@ -422,35 +580,70 @@ class WifiDirectSocketTransport(
                 val iface = ifaces.nextElement()
                 if (!iface.isUp || iface.isLoopback) continue
                 iface.interfaceAddresses.forEach { ia ->
-                    if (ia.address is Inet4Address) {
+                    val v4 = ia.address as? Inet4Address
+                    if (v4 != null && !v4.isLoopbackAddress) {
                         ia.broadcast?.let { list.add(it) }
+                        // Fallback for Android Hotspot SoftAP interfaces where ia.broadcast is null
+                        val addrBytes = v4.address
+                        val prefix = ia.networkPrefixLength.toInt().coerceIn(8, 30)
+                        val mask = if (prefix == 0) 0 else (-1 shl (32 - prefix))
+                        val ipInt = ((addrBytes[0].toInt() and 0xFF) shl 24) or
+                            ((addrBytes[1].toInt() and 0xFF) shl 16) or
+                            ((addrBytes[2].toInt() and 0xFF) shl 8) or
+                            (addrBytes[3].toInt() and 0xFF)
+                        val bcast = ipInt or mask.inv()
+                        val bBytes = byteArrayOf(
+                            ((bcast shr 24) and 0xFF).toByte(),
+                            ((bcast shr 16) and 0xFF).toByte(),
+                            ((bcast shr 8) and 0xFF).toByte(),
+                            (bcast and 0xFF).toByte()
+                        )
+                        runCatching { list.add(InetAddress.getByAddress(bBytes)) }
                     }
                 }
             }
         }
-        runCatching { list.add(InetAddress.getByName("255.255.255.255")) }
+        listOf("192.168.43.255", "192.168.49.255", "192.168.137.255", "255.255.255.255").forEach {
+            runCatching { list.add(InetAddress.getByName(it)) }
+        }
         return list.distinct()
     }
 
-    private fun tryDirectTcpConnect(ipStr: String) {
-        if (!running.get() || clientSockets.isNotEmpty()) return
-        runCatching {
-            val addr = InetAddress.getByName(ipStr)
-            val sock = Socket()
-            sock.connect(InetSocketAddress(addr, Constants.TCP_CONTROL_PORT), 1800)
+    private fun tryConnectAndRegisterAnchor(addr: InetAddress, timeoutMs: Int) {
+        if (!running.get() || anchorClaimed.get()) return
+        val sock = Socket()
+        try {
+            sock.connect(InetSocketAddress(addr, Constants.TCP_CONTROL_PORT), timeoutMs)
             sock.tcpNoDelay = true
-            if (clientSockets.isEmpty() && running.get()) {
-                cancelTimers()
+            if (running.get() && anchorClaimed.compareAndSet(false, true)) {
+                cancelDiscoveryTimers()
                 registerSocket(DjTokenManager.ANCHOR_ID, sock)
             } else {
                 sock.close()
             }
+        } catch (_: Exception) {
+            runCatching { sock.close() }
+        }
+    }
+
+    /**
+     * Allows continuing discovery if an active LAN/P2P probe hit a different SyncWave room.
+     */
+    fun resetWrongRoomCandidate(endpointId: String) {
+        val peer = clientSockets.remove(endpointId)
+        runCatching { peer?.socket?.close() }
+        if (!isHostMode && running.get()) {
+            anchorClaimed.set(false)
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun registerDnsSdService(mgr: WifiP2pManager, teamCode: String) {
-        val ch = channel ?: return
+    private fun registerDnsSdService(
+        mgr: WifiP2pManager,
+        ch: WifiP2pManager.Channel,
+        teamCode: String,
+        onComplete: () -> Unit
+    ) {
         val record = mapOf(
             Constants.TXT_TEAM_KEY to teamCode,
             Constants.TXT_VERSION_KEY to Constants.PROTOCOL_VERSION.toString()
@@ -462,11 +655,21 @@ class WifiDirectSocketTransport(
         )
         mgr.clearLocalServices(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                runCatching { mgr.addLocalService(ch, serviceInfo, null) }
+                runCatching {
+                    mgr.addLocalService(ch, serviceInfo, object : WifiP2pManager.ActionListener {
+                        override fun onSuccess() = onComplete()
+                        override fun onFailure(reason: Int) = onComplete()
+                    })
+                }.onFailure { onComplete() }
             }
 
             override fun onFailure(reason: Int) {
-                runCatching { mgr.addLocalService(ch, serviceInfo, null) }
+                runCatching {
+                    mgr.addLocalService(ch, serviceInfo, object : WifiP2pManager.ActionListener {
+                        override fun onSuccess() = onComplete()
+                        override fun onFailure(reason: Int) = onComplete()
+                    })
+                }.onFailure { onComplete() }
             }
         })
     }
@@ -474,6 +677,7 @@ class WifiDirectSocketTransport(
     @SuppressLint("MissingPermission")
     private fun connectToP2pDevice(device: WifiP2pDevice) {
         val ch = channel ?: return
+        if (anchorClaimed.get()) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastP2pConnectAttemptMs < 5_000L) return
         lastP2pConnectAttemptMs = now
@@ -487,16 +691,19 @@ class WifiDirectSocketTransport(
 
     private fun handleConnectionInfo(info: WifiP2pInfo?) {
         if (info == null || !info.groupFormed) return
-        if (!isHostMode && !info.isGroupOwner && clientSockets.isEmpty()) {
+        if (!isHostMode && !info.isGroupOwner && !anchorClaimed.get()) {
             val goIp = info.groupOwnerAddress ?: InetAddress.getByName(Constants.ANCHOR_GO_IP)
-            connectTcpClient(goIp)
+            ioExecutor.execute { tryConnectAndRegisterAnchor(goIp, 3500) }
         }
     }
 
     private fun startTcpServer() {
         ioExecutor.execute {
             try {
-                val srv = ServerSocket(Constants.TCP_CONTROL_PORT)
+                val srv = ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(Constants.TCP_CONTROL_PORT))
+                }
                 serverSocket = srv
                 while (running.get() && !srv.isClosed) {
                     val sock = srv.accept()
@@ -506,26 +713,6 @@ class WifiDirectSocketTransport(
                 }
             } catch (_: Exception) {
                 // Closed on teardown
-            }
-        }
-    }
-
-    private fun connectTcpClient(anchorAddress: InetAddress) {
-        if (!connectingTcp.compareAndSet(false, true)) return
-        ioExecutor.execute {
-            try {
-                if (clientSockets.isNotEmpty() || !running.get()) return@execute
-                val sock = Socket()
-                sock.connect(InetSocketAddress(anchorAddress, Constants.TCP_CONTROL_PORT), 4000)
-                sock.tcpNoDelay = true
-                cancelTimers()
-                registerSocket(DjTokenManager.ANCHOR_ID, sock)
-            } catch (e: Exception) {
-                if (running.get() && clientSockets.isEmpty()) {
-                    // Do not cancel remaining discovery paths on single TCP miss; log only if needed
-                }
-            } finally {
-                connectingTcp.set(false)
             }
         }
     }
@@ -678,9 +865,10 @@ class WifiDirectSocketTransport(
     @SuppressLint("MissingPermission")
     override fun stopAll() {
         running.set(false)
-        connectingTcp.set(false)
+        anchorClaimed.set(false)
         cancelTimers()
         unregisterP2pReceiver()
+        releaseWifiLocks()
 
         try {
             discoverySocket?.close()
@@ -711,6 +899,42 @@ class WifiDirectSocketTransport(
         channel = null
     }
 
+    private fun acquireWifiLocks() {
+        runCatching {
+            if (multicastLock?.isHeld != true) {
+                multicastLock = wifiManager?.createMulticastLock("SyncWave::DiscoveryMulticast")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        }
+        runCatching {
+            if (p2pWifiLock?.isHeld != true) {
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                p2pWifiLock = wifiManager?.createWifiLock(mode, "SyncWave::DiscoveryWifi")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        }
+    }
+
+    private fun releaseWifiLocks() {
+        runCatching {
+            if (multicastLock?.isHeld == true) multicastLock?.release()
+        }
+        multicastLock = null
+        runCatching {
+            if (p2pWifiLock?.isHeld == true) p2pWifiLock?.release()
+        }
+        p2pWifiLock = null
+    }
+
     private fun registerP2pReceiver() {
         if (receiverRegistered) return
         val filter = IntentFilter().apply {
@@ -730,12 +954,20 @@ class WifiDirectSocketTransport(
         receiverRegistered = false
     }
 
-    private fun cancelTimers() {
+    private fun cancelDiscoveryTimers() {
         discoveryTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         peerFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
-        hostBeaconRunnable?.let { mainHandler.removeCallbacks(it) }
+        directQrRetryRunnable?.let { mainHandler.removeCallbacks(it) }
         discoveryTimeoutRunnable = null
         peerFallbackRunnable = null
+        directQrRetryRunnable = null
+    }
+
+    private fun cancelTimers() {
+        cancelDiscoveryTimers()
+        hostBeaconRunnable?.let { mainHandler.removeCallbacks(it) }
+        hostP2pRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
         hostBeaconRunnable = null
+        hostP2pRefreshRunnable = null
     }
 }

@@ -55,6 +55,10 @@
     <string name="team_waiting_peers_fmt">ROOM-%1$s is open. Ask friends to scan this QR or enter ID %1$s…</string>
     <string name="room_qr_title_fmt">Scan to Join ROOM-%1$s</string>
     <string name="room_qr_sub">Works offline via Wi-Fi Direct or shared Hotspot/Wi-Fi</string>
+    <string name="regenerate_qr_code">Regenerate QR Code</string>
+    <string name="qr_fresh_fmt">QR Active • Refreshed %1$s</string>
+    <string name="qr_stale_warning">QR may have timed out — tap Regenerate QR Code</string>
+    <string name="qr_regenerated_toast">Fresh Room QR Code generated</string>
     <string name="room_member_connecting_fmt">Connecting to ROOM-%1$s… Keep Wi-Fi enabled while pairing with Host.</string>
     <string name="team_no_search_match">No connected peers match your search.</string>
     <string name="search_peers_hint">Search peers…</string>

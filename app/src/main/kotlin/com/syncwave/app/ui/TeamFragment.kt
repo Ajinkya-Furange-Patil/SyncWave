@@ -2,11 +2,15 @@ package com.syncwave.app.ui
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -17,6 +21,9 @@ import com.syncwave.app.model.ShareMode
 import com.syncwave.app.ui.widget.BufferPeerAdapter
 import com.syncwave.app.ui.widget.PeerListAdapter
 import com.syncwave.app.util.Constants
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class TeamFragment : Fragment(), RefreshableTab {
 
@@ -24,8 +31,17 @@ class TeamFragment : Fragment(), RefreshableTab {
     private val binding get() = _binding!!
     private val peerAdapter = PeerListAdapter()
     private val bufferAdapter = BufferPeerAdapter()
+    private val uiHandler = Handler(Looper.getMainLooper())
     private var queryFilter = ""
     private var lastQrPayload = ""
+    private var qrGeneratedAtMs = 0L
+
+    private val qrFreshnessTicker = object : Runnable {
+        override fun run() {
+            updateQrFreshnessText()
+            uiHandler.postDelayed(this, 15_000L)
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -75,8 +91,25 @@ class TeamFragment : Fragment(), RefreshableTab {
         binding.btnReadyToSync.setOnClickListener {
             shell.switchTab(R.id.nav_studio)
         }
+        binding.btnRegenerateQr.setOnClickListener {
+            lastQrPayload = ""
+            qrGeneratedAtMs = System.currentTimeMillis()
+            shell.app.meshManager.regenerateHostQr()
+            refreshUi()
+            Toast.makeText(requireContext(), R.string.qr_regenerated_toast, Toast.LENGTH_SHORT).show()
+        }
 
         refreshUi()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        uiHandler.post(qrFreshnessTicker)
+    }
+
+    override fun onPause() {
+        uiHandler.removeCallbacks(qrFreshnessTicker)
+        super.onPause()
     }
 
     override fun refreshUi() {
@@ -101,12 +134,15 @@ class TeamFragment : Fragment(), RefreshableTab {
             }
             if (payload != lastQrPayload) {
                 lastQrPayload = payload
+                qrGeneratedAtMs = System.currentTimeMillis()
                 val qrBmp = RoomQrCodec.generateQrBitmap(payload, 440)
                 b.ivHostRoomQr.setImageBitmap(qrBmp)
             }
+            updateQrFreshnessText()
         } else {
             b.cardHostRoomQr.visibility = View.GONE
             lastQrPayload = ""
+            qrGeneratedAtMs = 0L
         }
 
         val pending = shell.pendingDjRequest
@@ -143,7 +179,23 @@ class TeamFragment : Fragment(), RefreshableTab {
         }
     }
 
+    private fun updateQrFreshnessText() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        if (qrGeneratedAtMs <= 0L) return
+        val elapsedMs = System.currentTimeMillis() - qrGeneratedAtMs
+        if (elapsedMs >= 120_000L) {
+            b.tvRoomQrFreshness.text = getString(R.string.qr_stale_warning)
+            b.tvRoomQrFreshness.setTextColor(ContextCompat.getColor(ctx, R.color.sw_coral_dark))
+        } else {
+            val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(qrGeneratedAtMs))
+            b.tvRoomQrFreshness.text = getString(R.string.qr_fresh_fmt, timeStr)
+            b.tvRoomQrFreshness.setTextColor(ContextCompat.getColor(ctx, R.color.sw_status_ready))
+        }
+    }
+
     override fun onDestroyView() {
+        uiHandler.removeCallbacks(qrFreshnessTicker)
         _binding = null
         super.onDestroyView()
     }
