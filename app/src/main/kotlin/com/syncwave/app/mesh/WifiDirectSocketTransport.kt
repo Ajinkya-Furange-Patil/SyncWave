@@ -653,13 +653,14 @@ class WifiDirectSocketTransport(
             Constants.SERVICE_TYPE_DNS_SD,
             record
         )
-        val addSvc = {
+        val addSvc: () -> Unit = {
             runCatching {
                 mgr.addLocalService(ch, serviceInfo, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() = onComplete()
                     override fun onFailure(reason: Int) = onComplete()
                 })
             }.onFailure { onComplete() }
+            Unit
         }
         runCatching {
             mgr.clearLocalServices(ch, object : WifiP2pManager.ActionListener {
