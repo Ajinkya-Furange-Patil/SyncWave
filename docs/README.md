@@ -2,9 +2,9 @@
 
 **Project:** SyncWave — Offline Mesh Multi-Device Synchronized Audio System  
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
-**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-008`)  
+**Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-009`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
-**Document & Release Version:** `2.6.0`  
+**Document & Release Version:** `2.7.0`  
 **Last Updated:** `2026-12-16`  
 
 > **Ready-to-Use Android APK:** Download the latest signed, R8-minified APK (`arm64-v8a` / `armeabi-v7a`) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.
@@ -13,7 +13,7 @@
 
 ## 1. Document Suite Overview
 
-This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.6.0`, built with Kotlin + C++17 NDK + Oboe + Wi-Fi Direct / LAN UDP+TCP + Offline QR Join + Interactive App Tour & User Manual):
+This folder contains the product, technical, and traceability specifications for **SyncWave** (`v2.7.0`, built with Kotlin + C++17 NDK + Oboe + Wi-Fi Direct / LAN UDP+TCP + Offline QR Join + Interactive App Tour, User Manual & Paginated History):
 
 1. **Fixed Network Anchor (`192.168.49.1` / LAN Host) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable session coordinator and Master Reference Clock (over **Hotspot/Wi-Fi LAN `UDP 45456` + `TCP 45455`**, **Offline Room QR `SW2|...`**, **Wi-Fi Direct**, or **Nearby** fallback) while any approved Member can acquire the `DJ_TOKEN` (Host Tap-to-Approve by default) to broadcast audio in `< 150 ms` without tearing down the room. Anchor auto-failover election is explicitly parked (`PARKED-01`) for future development; Anchor exit ends the session cleanly.
 2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations or Play Protect restricted permissions (`AudioManager.activePlaybackConfigurations`, zero `NotificationListenerService`).
@@ -52,7 +52,7 @@ Deprecated IDs **MUST NOT** be reused; mark them `[DEPRECATED]` and link to thei
 | Prefix | Document | Meaning | Example |
 | :--- | :--- | :--- | :--- |
 | `SRS-*` | [SRS.md](./SRS.md) | Baseline IEEE 830 requirement | `SRS-FR-5.1`, `SRS-NFR-1.1` |
-| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`008`) | `STK-01`, `STK-05` |
+| `STK-*` | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | Post-SRS stakeholder requirement (`CR-2026-002`–`009`) | `STK-01`, `STK-08` |
 | `PRD-OBJ-*` / `PRD-FR-*` / `PRD-UX-*` / `PRD-NFR-*` | [PRD.md](./PRD.md) | Product objectives, functional specs, UX, and SLAs | `PRD-FR-09.1`, `PRD-NFR-09` |
 | `TRD-ARCH-*` / `TRD-BG-*` / `TRD-CAP-*` | [TRD.md](./TRD.md) | Architecture, background service, and universal OS capture specs | `TRD-CAP-01`, `TRD-BG-02` |
 | `TRD-MESH-*` / `TRD-DJ-*` / `TRD-SYNC-*` / `TRD-AUDIO-*` / `TRD-PROT-*` | [TRD.md](./TRD.md) | Transport, `DJ_TOKEN` handoff & C++ UDP relay, clock sync, audio DSP, wire formats | `TRD-DJ-01`, `TRD-PROT-07` |

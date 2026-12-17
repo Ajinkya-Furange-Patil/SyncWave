@@ -109,6 +109,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.SavedLogsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.MainShellActivity"
             android:exported="false"
             android:launchMode="singleTop" />

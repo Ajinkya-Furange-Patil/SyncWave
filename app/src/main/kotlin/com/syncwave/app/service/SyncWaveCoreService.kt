@@ -79,6 +79,7 @@ class SyncWaveCoreService : Service() {
                     sourceMonitor.currentSourceLabel = label
                     updateNotification("Syncing: $label")
                     if (captureEngine != null) {
+                        app.meshManager.recordLiveSourceHistory(label)
                         app.meshManager.broadcastStreamStart(activeLiveStreamId, activeLiveJitterMs, label)
                         mainHandler.post { liveUiListener?.onLiveCaptureStateChanged(true, label) }
                     }

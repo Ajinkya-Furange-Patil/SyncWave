@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PRD-001` |
-| **Version** | `2.6.0` |
+| **Version** | `2.7.0` |
 | **Effective Date** | `2026-12-16` |
 | **Status** | `Released & Verified` |
-| **Baseline Sources** | [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-008`) + [image.png](./image.png) |
+| **Baseline Sources** | [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-009`) + [image.png](./image.png) |
 | **Companion Documents** | [TRD.md](./TRD.md), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
 | **Course / Framework** | Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI |
 | **Target Platform** | Android-First Native (`minSdk=26` Member/Local Mode; `API 29+` Universal Capture Host; `targetSdk=34`) |
@@ -27,6 +27,7 @@
 | `2.4.2` | `2026-12-16` | `CR-2026-006` | Production & UX Polish Release: Play Protect Enhanced Fraud Protection compliance (replaced `NotificationListenerService` with `AudioManager.activePlaybackConfigurations`), eliminated all fake/implicit states (`WaveformView`, Studio banner, Profile sync `--`, real readiness), added own-developed `WaveyDialogs`, 6 Wavey avatars + Gallery picker, infinite `AnimatedCoralWaveView`, custom sliders, and active-session sync on log delete. | SyncWave Product & Systems Engineering |
 | `2.5.0` | `2026-12-16` | `CR-2026-007` | Multi-Path Offline Connection Upgrade & QR Code Room Join: Added `RoomQrCodec` (`SW2\|...`) & offline Camera2 QR scanner (`QrScannerActivity`), added simultaneous LAN UDP `45456` beacon + direct TCP + API 29+ direct Wi-Fi P2P group credential connect (`WifiP2pConfig.Builder`), eliminated Hotspot-P2P split-brain, and renamed all user-facing `"Team"` / `"TEAM-XXXX"` labels to `"Room"` / `"ROOM-XXXX"`. | SyncWave Product & Systems Engineering |
 | `2.6.0` | `2026-12-16` | `CR-2026-008` | First-Install Interactive App Tour (`AppTourActivity` + `PREF_TOUR_COMPLETED`), dedicated **User Manual** (`UserManualActivity`), **Privacy Policy** & **Contact Us** (`InfoPageActivity`), and reorganized **Profile** sections (`PREFERENCES & AUDIO` and `HELP, GUIDE & LEGAL`). | SyncWave Product & Systems Engineering |
+| `2.7.0` | `2026-12-17` | `CR-2026-009` | Paced longer-window Studio Waveform (`72` bars @ `140 ms` step, `196dp` height), fixed Home `NestedScrollView` full list rendering (resolving 2-row `ScrollView` clipping), `10`-row/page pagination + dedicated `SavedLogsActivity` History Page for `10+` entries, live source SQLite logging, and tap-to-open Saved Log directly connected inside **Room** tab. | SyncWave Product & Systems Engineering |
 
 > **Modification Rule:** All future edits to product scope, user flows, or acceptance criteria MUST increment the version, log a `CR-YYYY-NNN` entry above, and propagate updates to [TRD.md](./TRD.md) and [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) per [README.md §4](./README.md#4-modification--change-management-workflow-future-development).
 
@@ -327,8 +328,9 @@ All screens follow the visual layout, Wavey mascot identity, coral `#EB5A47` + w
 | **v2.3.0** | **Production Hardening & Audit Fixes** | Single-Shell `MainShellActivity` (`TRD-ARCH-05`), Android 14 `RECEIVER_EXPORTED` & single-use `MediaProjection`, 3-stage Wi-Fi Direct discovery, `Oboe` `44.1/48 kHz` SRC, C++ `ci-verify` tests, 200-row DB auto-prune | Integrated |
 | **v2.4.2** | **Play Protect Clean, Zero-Fake-State & Custom Wavey UI** | Removed `NotificationListenerService` for Google Play Protect clearance; replaced all fake defaults with real live telemetry; added own-developed `WaveyDialogs`, 6 Wavey avatars + Gallery photo picker, infinite `AnimatedCoralWaveView`, custom sliders, and real-time live audio waveform & Standby sync | Integrated |
 | **v2.5.0** | **Multi-Path P2P/LAN Discovery, QR Room Join & `"Room"` Rename** | Added `RoomQrCodec` (`SW2\|...`) & offline Camera2/ZXing `QrScannerActivity`, `UDP 45456` LAN beacon + `TCP 45455`, API 29+ direct Wi-Fi P2P group credential join, Hotspot-P2P split-brain fix, and unified `"Room"` (`ROOM-XXXX`) branding | Integrated |
-| **v2.6.0 (Current Release)** | **First-Install App Tour, User Manual, Privacy & Contact Us** | Added swipeable 4-step `AppTourActivity` (`PREF_TOUR_COMPLETED`), expandable `UserManualActivity`, custom `InfoPageActivity` (`Privacy Policy` & `Contact Us` with MAD project / developer details), and reorganized Profile sections | **Current Release** |
-| **v2.7.0 (Parked Backlog)** | **Resilience & Multi-Source Polish** | **`PARKED-01` Auto-Anchor Failover Election**, Opus dynamic bitrate mode alongside ADPCM, per-peer muted/duck toggle, multi-track local playlist queue | Backlog (Parked) |
+| **v2.6.0** | **First-Install App Tour, User Manual, Privacy & Contact Us** | Added swipeable 4-step `AppTourActivity` (`PREF_TOUR_COMPLETED`), expandable `UserManualActivity`, custom `InfoPageActivity` (`Privacy Policy` & `Contact Us` with MAD project / developer details), and reorganized Profile sections | Integrated |
+| **v2.7.0 (Current Release)** | **Calm Studio Waveform, Full Paginated History & Saved Room Reconnect** | Paced `140 ms` `72`-bar `WaveformView`, fixed Home `NestedScrollView` log rendering, `10`-log pagination + dedicated `SavedLogsActivity` (`10+` overflow page), live source history logging, and direct tap-to-connect Saved Log -> **Room** tab (`openSavedRoom`) | **Current Release** |
+| **v2.8.0 (Parked Backlog)** | **Resilience & Multi-Source Polish** | **`PARKED-01` Auto-Anchor Failover Election**, Opus dynamic bitrate mode alongside ADPCM, per-peer muted/duck toggle, multi-track local playlist queue | Backlog (Parked) |
 
 ---
 

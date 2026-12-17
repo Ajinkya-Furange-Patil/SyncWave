@@ -1,10 +1,13 @@
 package com.syncwave.app
 
+import android.content.Context
 import android.content.Intent
+import android.net.wifi.WifiManager
 import android.os.Looper
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.syncwave.app.mesh.RoomQrCodec
@@ -15,6 +18,7 @@ import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.ui.MemberJoinActivity
 import com.syncwave.app.ui.ProfileFragment
 import com.syncwave.app.ui.QrScannerActivity
+import com.syncwave.app.ui.SavedLogsActivity
 import com.syncwave.app.ui.SetupActivity
 import com.syncwave.app.ui.StudioFragment
 import com.syncwave.app.ui.TeamFragment
@@ -22,6 +26,7 @@ import com.syncwave.app.ui.UserManualActivity
 import com.syncwave.app.util.Constants
 import com.syncwave.app.ui.widget.AnimatedCoralWaveView
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
+import com.syncwave.app.ui.widget.WaveformView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -202,8 +207,72 @@ class MainShellNavigationTest {
     }
 
     @Test
-    fun `AnimatedCoralWaveView measures and lays out cleanly`() {
-        val wave = AnimatedCoralWaveView(RuntimeEnvironment.getApplication())
+    fun `Home Saved Logs paginates at 10+ items and tapping opens that exact Room in Room section`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        Shadows.shadowOf(wifiMgr).setIsWifiEnabled(true)
+
+        val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
+        val activity = controller.get()
+        activity.app.sessionDao.clearAllHistory()
+        for (i in 0 until 12) {
+            val code = (2000 + i).toString()
+            activity.app.sessionDao.insertSession(code, "HOST")
+        }
+
+        val home = activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) as HomeFragment
+        home.refreshUi()
+        Thread.sleep(150)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val rv = activity.findViewById<RecyclerView>(R.id.rvSessionHistory)
+        val pager = activity.findViewById<View>(R.id.llHistoryPagination)
+        val status = activity.findViewById<TextView>(R.id.tvHistoryPageStatus)
+
+        assertEquals(10, rv.adapter?.itemCount)
+        assertEquals(View.VISIBLE, pager.visibility)
+        assertEquals("Page 1 of 2", status.text.toString())
+
+        activity.findViewById<MaterialButton>(R.id.btnHistoryNext).performClick()
+        assertEquals(2, rv.adapter?.itemCount)
+        assertEquals("Page 2 of 2", status.text.toString())
+
+        // Opening specific saved room switches to Room section and opens THAT exact room ID
+        assertTrue(activity.openSavedRoom("2005", "HOST"))
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("2005", activity.app.meshManager.currentTeamCode)
+        assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
+        assertEquals("Room: ROOM-2005", activity.findViewById<TextView>(R.id.tvTeamHeader).text.toString())
+    }
+
+    @Test
+    fun `SavedLogsActivity paginates 12 sessions across 2 pages cleanly`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val app = ctx as com.syncwave.app.SyncWaveApplication
+        app.sessionDao.clearAllHistory()
+        for (i in 0 until 12) {
+            app.sessionDao.insertSession((3000 + i).toString(), "MEMBER")
+        }
+
+        val logs = Robolectric.buildActivity(SavedLogsActivity::class.java).setup().get()
+        Thread.sleep(150)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val rv = logs.findViewById<RecyclerView>(R.id.rvSavedLogsFull)
+        val pager = logs.findViewById<View>(R.id.llLogsPagination)
+        assertEquals(10, rv.adapter?.itemCount)
+        assertEquals(View.VISIBLE, pager.visibility)
+
+        logs.findViewById<MaterialButton>(R.id.btnLogsNext).performClick()
+        assertEquals(2, rv.adapter?.itemCount)
+    }
+
+    @Test
+    fun `WaveformView and AnimatedCoralWaveView measure and push live RMS peaks cleanly`() {
+        val appCtx = RuntimeEnvironment.getApplication()
+        val wave = AnimatedCoralWaveView(appCtx)
         wave.measure(
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(420, View.MeasureSpec.EXACTLY)
@@ -211,5 +280,14 @@ class MainShellNavigationTest {
         wave.layout(0, 0, 1080, 420)
         assertEquals(1080, wave.measuredWidth)
         assertEquals(420, wave.measuredHeight)
+
+        val studioWave = WaveformView(appCtx)
+        studioWave.measure(
+            View.MeasureSpec.makeMeasureSpec(960, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(520, View.MeasureSpec.EXACTLY)
+        )
+        studioWave.layout(0, 0, 960, 520)
+        studioWave.pushLivePeakRms(6000)
+        studioWave.clearSignal()
     }
 }

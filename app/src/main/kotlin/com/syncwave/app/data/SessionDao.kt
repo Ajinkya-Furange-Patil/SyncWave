@@ -40,6 +40,64 @@ class SessionDao(private val dbHelper: TeamDbHelper) {
         }
     }
 
+    fun openOrTouchSession(teamId: String, role: String): Long {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        return try {
+            val existingId = db.query(
+                TeamDbHelper.TABLE_SESSIONS,
+                arrayOf(TeamDbHelper.COL_SESSION_ID),
+                "${TeamDbHelper.COL_TEAM_ID} = ? AND ${TeamDbHelper.COL_ROLE} = ?",
+                arrayOf(teamId, role),
+                null,
+                null,
+                "${TeamDbHelper.COL_SESSION_ID} DESC",
+                "1"
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else -1L
+            }
+            val rowId = if (existingId > 0L) {
+                db.execSQL(
+                    "UPDATE ${TeamDbHelper.TABLE_SESSIONS} SET ${TeamDbHelper.COL_TIMESTAMP} = CURRENT_TIMESTAMP WHERE ${TeamDbHelper.COL_SESSION_ID} = ?",
+                    arrayOf(existingId)
+                )
+                existingId
+            } else {
+                val values = ContentValues().apply {
+                    put(TeamDbHelper.COL_TEAM_ID, teamId)
+                    put(TeamDbHelper.COL_ROLE, role)
+                    put(TeamDbHelper.COL_PEER_COUNT, 0)
+                }
+                val id = db.insertOrThrow(TeamDbHelper.TABLE_SESSIONS, null, values)
+                pruneOldSessions(db)
+                id
+            }
+            db.setTransactionSuccessful()
+            rowId
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun insertLiveSourceIfMissing(sessionId: Long, sourceLabel: String) {
+        val clean = sourceLabel.trim()
+        if (sessionId <= 0L || clean.isBlank() || clean.startsWith("Standby", ignoreCase = true)) return
+        val db = dbHelper.writableDatabase
+        val exists = db.query(
+            TeamDbHelper.TABLE_TRACK_HISTORY,
+            arrayOf(TeamDbHelper.COL_TRACK_ID),
+            "${TeamDbHelper.COL_SESSION_ID} = ? AND ${TeamDbHelper.COL_TRACK_NAME} = ?",
+            arrayOf(sessionId.toString(), clean),
+            null,
+            null,
+            null,
+            "1"
+        ).use { it.moveToFirst() }
+        if (!exists) {
+            insertTrackHistory(sessionId, clean, 0L, 0)
+        }
+    }
+
     fun updatePeakPeerCount(sessionId: Long, currentPeerCount: Int) {
         if (sessionId <= 0L) return
         val db = dbHelper.writableDatabase
@@ -80,7 +138,7 @@ class SessionDao(private val dbHelper: TeamDbHelper) {
             null,
             null,
             null,
-            "${TeamDbHelper.COL_SESSION_ID} DESC"
+            "${TeamDbHelper.COL_TIMESTAMP} DESC, ${TeamDbHelper.COL_SESSION_ID} DESC"
         ).use { cursor ->
             val idxId = cursor.getColumnIndexOrThrow(TeamDbHelper.COL_SESSION_ID)
             val idxTeam = cursor.getColumnIndexOrThrow(TeamDbHelper.COL_TEAM_ID)

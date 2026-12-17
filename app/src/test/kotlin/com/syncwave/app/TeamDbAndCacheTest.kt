@@ -84,6 +84,22 @@ class TeamDbAndCacheTest {
     }
 
     @Test
+    fun `openOrTouchSession reuses saved room without duplicating and deduplicates live source entries`() {
+        val id1 = dao.openOrTouchSession("2777", "HOST")
+        val id2 = dao.openOrTouchSession("2777", "HOST")
+        assertEquals(id1, id2)
+
+        dao.insertLiveSourceIfMissing(id1, "YouTube")
+        dao.insertLiveSourceIfMissing(id1, "YouTube")
+        dao.insertLiveSourceIfMissing(id1, "Standby • Silence detected")
+
+        val rows = dao.getAllSessionsNewestFirst()
+        assertEquals(1, rows.size)
+        assertEquals(1, rows[0].tracks.size)
+        assertEquals("YouTube", rows[0].tracks[0].trackName)
+    }
+
+    @Test
     fun `TC-SEC-03 sanitizes path traversal filenames inside private cacheDir`() {
         val cache = TrackCacheManager(context)
         val file = cache.resolveSafeCacheFile("../../etc/passwd", "audio/mpeg")

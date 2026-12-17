@@ -55,6 +55,7 @@
     <string name="team_waiting_peers_fmt">ROOM-%1$s is open. Ask friends to scan this QR or enter ID %1$s…</string>
     <string name="room_qr_title_fmt">Scan to Join ROOM-%1$s</string>
     <string name="room_qr_sub">Works offline via Wi-Fi Direct or shared Hotspot/Wi-Fi</string>
+    <string name="room_member_connecting_fmt">Connecting to ROOM-%1$s… Keep Wi-Fi enabled while pairing with Host.</string>
     <string name="team_no_search_match">No connected peers match your search.</string>
     <string name="search_peers_hint">Search peers…</string>
     <string name="require_dj_approval">Require DJ Approval</string>
@@ -148,5 +149,13 @@
     <!-- Diagnostics & History -->
     <string name="clear_all_history">Clear All</string>
     <string name="no_history">No recent sync sessions yet.</string>
+    <string name="view_all_history">History Page</string>
+    <string name="saved_logs_page_title">Saved Rooms &amp; Logs</string>
+    <string name="saved_logs_page_sub">Tap any saved room to open &amp; connect it in Room tab</string>
+    <string name="history_page_fmt">Page %1$d of %2$d</string>
+    <string name="prev_page">Prev</string>
+    <string name="next_page">Next</string>
+    <string name="open_room_action">Open Room</string>
+    <string name="active_room_badge">Active</string>
     <string name="capture_blocked_os">Protected or call audio blocked by Android policy</string>
 </resources>

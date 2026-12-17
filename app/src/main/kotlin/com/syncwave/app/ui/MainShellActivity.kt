@@ -175,6 +175,20 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "LIVE_HOST" -> startLiveAnyAppHost()
             "PICK_TRACK" -> launchAudioPicker()
         }
+        handleOpenSavedRoomIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenSavedRoomIntent(intent)
+    }
+
+    private fun handleOpenSavedRoomIntent(intent: Intent?) {
+        val roomId = intent?.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID) ?: return
+        val role = intent.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
+        intent.removeExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID)
+        openSavedRoom(roomId, role)
     }
 
     fun switchTab(menuItemId: Int, updateNav: Boolean = true) {
@@ -218,6 +232,53 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         app.meshManager.startHosting(code)
         switchTab(R.id.nav_team)
         Toast.makeText(this, "Hosting ROOM-$code", Toast.LENGTH_SHORT).show()
+        return true
+    }
+
+    /**
+     * Opens a saved log entry directly inside the Room section and connects/hosts that exact room ID.
+     */
+    fun openSavedRoom(teamId: String, role: String): Boolean {
+        if (!Constants.TEAM_CODE_REGEX.matches(teamId)) return false
+        val currentCode = app.meshManager.currentTeamCode
+        if (currentCode == teamId) {
+            switchTab(R.id.nav_team)
+            Toast.makeText(this, "Opened active ROOM-$teamId", Toast.LENGTH_SHORT).show()
+            return true
+        }
+
+        val radios = RadioCheckHelper.checkRadios(this)
+        if (!radios.wifiEnabled) {
+            WaveyDialogs.showAction(
+                context = this,
+                title = "Enable Wi-Fi",
+                message = "Wi-Fi must be enabled to connect to ROOM-$teamId.",
+                positiveLabel = "Open Settings",
+                negativeLabel = "Cancel"
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+            }
+            return false
+        }
+
+        if (currentCode.isNotBlank() || hasSelectedAudio) {
+            coreService?.stopAllAndSelf(notifyUi = false)
+            clearSessionUiState()
+        }
+
+        if (role.equals("MEMBER", ignoreCase = true)) {
+            app.meshManager.startJoining(teamId)
+            switchTab(R.id.nav_team)
+            Toast.makeText(this, "Connecting to ROOM-$teamId…", Toast.LENGTH_SHORT).show()
+        } else {
+            val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+            app.meshManager.djTokenManager.requireHostApproval =
+                prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
+            activeDjLabel = "You (Host)"
+            app.meshManager.startHosting(teamCode = teamId, reuseExistingSession = true)
+            switchTab(R.id.nav_team)
+            Toast.makeText(this, "Hosting ROOM-$teamId", Toast.LENGTH_SHORT).show()
+        }
         return true
     }
 

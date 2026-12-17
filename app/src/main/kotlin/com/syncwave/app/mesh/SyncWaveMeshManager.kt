@@ -91,7 +91,11 @@ class SyncWaveMeshManager(
         return code.toString()
     }
 
-    fun startHosting(teamCode: String = generateTeamCode(), deviceName: String = Build.MODEL) {
+    fun startHosting(
+        teamCode: String = generateTeamCode(),
+        deviceName: String = Build.MODEL,
+        reuseExistingSession: Boolean = false
+    ) {
         stopSession(broadcastEnd = false)
         isHost = true
         currentTeamCode = teamCode
@@ -99,11 +103,23 @@ class SyncWaveMeshManager(
         activeTransport = primaryTransport
 
         dbExecutor.execute {
-            currentSessionId = sessionDao.insertSession(teamCode, "HOST")
+            currentSessionId = if (reuseExistingSession) {
+                sessionDao.openOrTouchSession(teamCode, "HOST")
+            } else {
+                sessionDao.insertSession(teamCode, "HOST")
+            }
         }
         NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = true)
         activeTransport.startHosting(teamCode, deviceName, this)
         schedulePeriodicRecalibration(Constants.SYNC_RECALIBRATE_LIVE_MS)
+    }
+
+    fun recordLiveSourceHistory(sourceLabel: String) {
+        val sid = currentSessionId
+        if (sid <= 0L) return
+        dbExecutor.execute {
+            sessionDao.insertLiveSourceIfMissing(sid, sourceLabel)
+        }
     }
 
     fun startJoining(teamCode: String, deviceName: String = Build.MODEL) {
@@ -346,6 +362,7 @@ class SyncWaveMeshManager(
                     sha256 = packet.payload.optString("sha256")
                 )
                 activeTrackMeta = meta
+                recordLiveSourceHistory(meta.title)
                 mainHandler.post { listener?.onTrackMetadataReceived(meta) }
             }
             ControlPacket.TYPE_BUFFERED_READY -> {
@@ -370,6 +387,7 @@ class SyncWaveMeshManager(
                 val jitter = packet.payload.optInt("jitter_ms", Constants.DEFAULT_JITTER_MS)
                 val source = packet.payload.optString("source_app", "System Audio")
                 NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                recordLiveSourceHistory(source)
                 mainHandler.post { listener?.onStreamStarted(streamId, djId, jitter, source) }
             }
             ControlPacket.TYPE_STREAM_SILENCE -> {
@@ -456,7 +474,7 @@ class SyncWaveMeshManager(
             startClockBurst(endpointId)
         } else {
             dbExecutor.execute {
-                currentSessionId = sessionDao.insertSession(currentTeamCode, "MEMBER")
+                currentSessionId = sessionDao.openOrTouchSession(currentTeamCode, "MEMBER")
             }
         }
     }

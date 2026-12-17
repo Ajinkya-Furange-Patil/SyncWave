@@ -1,5 +1,6 @@
 package com.syncwave.app.ui
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -7,9 +8,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncwave.app.R
+import com.syncwave.app.data.SessionWithTracks
 import com.syncwave.app.databinding.FragmentHomeBinding
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.SessionHistoryAdapter
@@ -21,10 +24,35 @@ import java.util.concurrent.Executors
 
 class HomeFragment : Fragment(), RefreshableTab {
 
+    companion object {
+        const val HOME_PAGE_SIZE = 10
+    }
+
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private lateinit var historyAdapter: SessionHistoryAdapter
+    private var allHistoryRows: List<SessionWithTracks> = emptyList()
+    private var currentHistoryPage = 0
+
+    private val savedLogsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val shell = activity as? MainShellActivity ?: return@registerForActivityResult
+        val data = result.data
+        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
+            shell.endActiveSessionKeepingTab()
+        }
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
+            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
+            if (teamId.isNotBlank()) {
+                shell.openSavedRoom(teamId, role)
+                return@registerForActivityResult
+            }
+        }
+        refreshUi()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,21 +66,31 @@ class HomeFragment : Fragment(), RefreshableTab {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val shell = requireActivity() as MainShellActivity
 
-        historyAdapter = SessionHistoryAdapter { row ->
-            val isActiveRow = (row.sessionId > 0L && row.sessionId == shell.app.meshManager.currentSessionId) ||
-                (row.teamId.isNotBlank() && row.teamId == shell.app.meshManager.currentTeamCode)
-            dbExecutor.execute {
-                shell.app.sessionDao.deleteSession(row.sessionId)
-                shell.runOnUiThread {
-                    if (isActiveRow) {
-                        shell.endActiveSessionKeepingTab()
+        historyAdapter = SessionHistoryAdapter(
+            onSessionClicked = { row ->
+                shell.openSavedRoom(row.teamId, row.role)
+            },
+            onDeleteClicked = { row ->
+                val isActiveRow = (row.sessionId > 0L && row.sessionId == shell.app.meshManager.currentSessionId) ||
+                    (row.teamId.isNotBlank() && row.teamId == shell.app.meshManager.currentTeamCode)
+                dbExecutor.execute {
+                    shell.app.sessionDao.deleteSession(row.sessionId)
+                    shell.runOnUiThread {
+                        if (isActiveRow) {
+                            shell.endActiveSessionKeepingTab()
+                        }
+                        refreshUi()
                     }
-                    refreshUi()
                 }
             }
+        )
+        binding.rvSessionHistory.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            isNestedScrollingEnabled = false
+            setHasFixedSize(false)
+            itemAnimator = null
+            adapter = historyAdapter
         }
-        binding.rvSessionHistory.layoutManager = LinearLayoutManager(requireContext())
-        binding.rvSessionHistory.adapter = historyAdapter
 
         binding.btnBellSetup.setOnClickListener {
             startActivity(Intent(requireContext(), SetupActivity::class.java))
@@ -66,13 +104,35 @@ class HomeFragment : Fragment(), RefreshableTab {
         }
         binding.cardPickTrack.setOnClickListener { shell.launchAudioPicker() }
         binding.cardShareLiveApps.setOnClickListener { shell.startLiveAnyAppHost() }
+
         binding.cardSavedLogs.setOnClickListener {
-            binding.rvSessionHistory.requestFocus()
-            binding.root.smoothScrollTo(0, binding.rvSessionHistory.top)
-            if (historyAdapter.itemCount == 0) {
-                Toast.makeText(requireContext(), R.string.no_history, Toast.LENGTH_SHORT).show()
+            if (allHistoryRows.size > HOME_PAGE_SIZE) {
+                openSavedLogsPage()
+            } else {
+                binding.homeScroll.smoothScrollTo(0, binding.llHistoryHeader.top)
+                if (allHistoryRows.isEmpty()) {
+                    Toast.makeText(requireContext(), R.string.no_history, Toast.LENGTH_SHORT).show()
+                }
             }
         }
+        binding.tvOpenFullHistory.setOnClickListener { openSavedLogsPage() }
+
+        binding.btnHistoryPrev.setOnClickListener {
+            if (currentHistoryPage > 0) {
+                currentHistoryPage--
+                renderHistoryPage()
+                binding.homeScroll.smoothScrollTo(0, binding.llHistoryHeader.top)
+            }
+        }
+        binding.btnHistoryNext.setOnClickListener {
+            val totalPages = ((allHistoryRows.size + HOME_PAGE_SIZE - 1) / HOME_PAGE_SIZE).coerceAtLeast(1)
+            if (currentHistoryPage < totalPages - 1) {
+                currentHistoryPage++
+                renderHistoryPage()
+                binding.homeScroll.smoothScrollTo(0, binding.llHistoryHeader.top)
+            }
+        }
+
         binding.tvClearHistory.setOnClickListener {
             WaveyDialogs.showAction(
                 context = requireContext(),
@@ -88,6 +148,7 @@ class HomeFragment : Fragment(), RefreshableTab {
                         if (hasActive) {
                             shell.endActiveSessionKeepingTab()
                         }
+                        currentHistoryPage = 0
                         refreshUi()
                     }
                 }
@@ -95,6 +156,10 @@ class HomeFragment : Fragment(), RefreshableTab {
         }
 
         refreshUi()
+    }
+
+    private fun openSavedLogsPage() {
+        savedLogsLauncher.launch(Intent(requireContext(), SavedLogsActivity::class.java))
     }
 
     override fun onResume() {
@@ -148,9 +213,43 @@ class HomeFragment : Fragment(), RefreshableTab {
             val rows = shell.app.sessionDao.getAllSessionsNewestFirst()
             shell.runOnUiThread {
                 if (_binding == null) return@runOnUiThread
-                historyAdapter.submitList(rows)
-                binding.tvEmptyHistory.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+                allHistoryRows = rows
+                renderHistoryPage()
             }
+        }
+    }
+
+    private fun renderHistoryPage() {
+        val b = _binding ?: return
+        val shell = activity as? MainShellActivity ?: return
+        val activeCode = shell.app.meshManager.currentTeamCode
+
+        val total = allHistoryRows.size
+        val totalPages = ((total + HOME_PAGE_SIZE - 1) / HOME_PAGE_SIZE).coerceAtLeast(1)
+        currentHistoryPage = currentHistoryPage.coerceIn(0, totalPages - 1)
+
+        val start = currentHistoryPage * HOME_PAGE_SIZE
+        val end = minOf(start + HOME_PAGE_SIZE, total)
+        val visibleSlice = if (start < end) allHistoryRows.subList(start, end) else emptyList()
+
+        historyAdapter.submitList(visibleSlice, activeCode)
+        b.rvSessionHistory.post { _binding?.rvSessionHistory?.requestLayout() }
+
+        b.tvHistorySectionTitle.text = if (total > 0) {
+            "${getString(R.string.saved_logs)} ($total)"
+        } else {
+            getString(R.string.saved_logs)
+        }
+        b.tvEmptyHistory.visibility = if (total == 0) View.VISIBLE else View.GONE
+        b.tvOpenFullHistory.visibility = if (total > 0) View.VISIBLE else View.GONE
+
+        if (total > HOME_PAGE_SIZE) {
+            b.llHistoryPagination.visibility = View.VISIBLE
+            b.tvHistoryPageStatus.text = getString(R.string.history_page_fmt, currentHistoryPage + 1, totalPages)
+            b.btnHistoryPrev.isEnabled = currentHistoryPage > 0
+            b.btnHistoryNext.isEnabled = currentHistoryPage < totalPages - 1
+        } else {
+            b.llHistoryPagination.visibility = View.GONE
         }
     }
 

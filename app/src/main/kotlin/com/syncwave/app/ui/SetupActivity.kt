@@ -43,7 +43,7 @@ class SetupActivity : AppCompatActivity() {
             ).show()
         }
         binding.cardSetupHistory.setOnClickListener {
-            startActivity(Intent(this, MainShellActivity::class.java).putExtra("tab", "HOME"))
+            startActivity(Intent(this, SavedLogsActivity::class.java))
             finish()
         }
         binding.btnStartSyncing.setOnClickListener {

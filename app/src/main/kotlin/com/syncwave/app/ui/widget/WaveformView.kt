@@ -3,21 +3,28 @@ package com.syncwave.app.ui.widget
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.syncwave.app.R
+import kotlin.math.sqrt
 
 /**
  * Renders either:
  * - IDLE: flat quiet baseline when no audio track or live video stream is active.
  * - STATIC: real amplitude peaks extracted from a chosen local track.
- * - LIVE: live RMS bars computed directly from active system/video playback PCM frames.
+ * - LIVE: paced, long-window live RMS bars computed directly from active system/video playback PCM frames.
  */
 class WaveformView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
+
+    companion object {
+        private const val BAR_COUNT = 72
+        private const val LIVE_STEP_INTERVAL_MS = 140L
+    }
 
     private val density = resources.displayMetrics.density
 
@@ -46,7 +53,9 @@ class WaveformView @JvmOverloads constructor(
     private var mode = Mode.IDLE
     private var staticPeaks: FloatArray = FloatArray(0)
     private var progressRatio: Float = 0f
-    private val liveHistory = FloatArray(48) { 0f }
+    private val liveHistory = FloatArray(BAR_COUNT) { 0f }
+    private var pendingPeakNorm = 0f
+    private var lastStepTimeMs = 0L
 
     fun clearSignal() {
         if (mode == Mode.IDLE) return
@@ -54,6 +63,8 @@ class WaveformView @JvmOverloads constructor(
         staticPeaks = FloatArray(0)
         progressRatio = 0f
         liveHistory.fill(0f)
+        pendingPeakNorm = 0f
+        lastStepTimeMs = 0L
         invalidate()
     }
 
@@ -63,10 +74,16 @@ class WaveformView @JvmOverloads constructor(
             return
         }
         mode = Mode.STATIC
-        staticPeaks = if (peaks.size >= 64) {
-            FloatArray(64) { idx -> peaks[(idx * peaks.size) / 64] }
+        staticPeaks = if (peaks.size >= BAR_COUNT) {
+            FloatArray(BAR_COUNT) { idx ->
+                val raw = peaks[(idx * peaks.size) / BAR_COUNT].coerceIn(0f, 1f)
+                sqrt(raw).coerceIn(0.10f, 1f)
+            }
         } else {
-            peaks.copyOf()
+            FloatArray(peaks.size) { idx ->
+                val raw = peaks[idx].coerceIn(0f, 1f)
+                sqrt(raw).coerceIn(0.10f, 1f)
+            }
         }
         invalidate()
     }
@@ -80,11 +97,32 @@ class WaveformView @JvmOverloads constructor(
 
     fun pushLivePeakRms(rmsValue: Int) {
         mode = Mode.LIVE
-        val norm = if (rmsValue <= 16) 0f else (rmsValue / 32767f).coerceIn(0.06f, 1f)
+        val norm = if (rmsValue <= 16) {
+            0f
+        } else {
+            val linear = (rmsValue / 12000f).coerceIn(0f, 1f)
+            sqrt(linear).coerceIn(0.14f, 1f)
+        }
+        pendingPeakNorm = maxOf(pendingPeakNorm, norm)
+
+        val now = SystemClock.uptimeMillis()
+        if (lastStepTimeMs != 0L && (now - lastStepTimeMs) < LIVE_STEP_INTERVAL_MS) {
+            return
+        }
+        lastStepTimeMs = now
+
+        val prev = liveHistory[liveHistory.size - 1]
+        val smoothed = if (pendingPeakNorm <= 0.01f && prev <= 0.08f) {
+            0f
+        } else {
+            (0.72f * pendingPeakNorm + 0.28f * prev).coerceIn(0f, 1f)
+        }
+        pendingPeakNorm = 0f
+
         for (i in 0 until liveHistory.size - 1) {
             liveHistory[i] = liveHistory[i + 1]
         }
-        liveHistory[liveHistory.size - 1] = norm
+        liveHistory[liveHistory.size - 1] = smoothed
         postInvalidateOnAnimation()
     }
 
@@ -112,14 +150,14 @@ class WaveformView @JvmOverloads constructor(
 
         val count = bars.size
         val slot = w / count
-        val barWidth = maxOf(4f, slot * 0.55f)
+        val barWidth = maxOf(3.5f, slot * 0.58f)
 
         for (i in 0 until count) {
             val raw = bars[i].coerceIn(0f, 1.0f)
             val barHalfH = if (raw <= 0.01f) {
-                2f * density
+                2.5f * density
             } else {
-                (h * 0.44f) * raw.coerceAtLeast(0.08f)
+                (h * 0.46f) * raw.coerceAtLeast(0.10f)
             }
             val left = i * slot + (slot - barWidth) / 2f
             val right = left + barWidth

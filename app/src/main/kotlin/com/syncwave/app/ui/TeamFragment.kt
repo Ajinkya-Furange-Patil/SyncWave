@@ -128,6 +128,7 @@ class TeamFragment : Fragment(), RefreshableTab {
         b.tvTeamEmptyHint.text = when {
             !inSession -> getString(R.string.team_empty_idle)
             queryFilter.isNotBlank() -> getString(R.string.team_no_search_match)
+            !shell.app.meshManager.isHost -> getString(R.string.room_member_connecting_fmt, code)
             else -> getString(R.string.team_waiting_peers_fmt, code)
         }
 
