@@ -211,7 +211,7 @@ class SyncBenchmarkActivity : AppCompatActivity() {
         }
         val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-        val pair = binding.etDevicePair.text?.toString().orEmpty()
+        val pair = binding.etBenchDevicePair.text?.toString().orEmpty()
         val report = summary.toMarkdownReport(
             devicePair = pair,
             transportLabel = transport,
