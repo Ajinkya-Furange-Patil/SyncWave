@@ -343,10 +343,11 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnBenchStart60"
-                            style="@style/SyncWave.Button.Coral"
+                            style="@style/SyncWave.PrimaryPillButton"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
                             android:layout_weight="1"
+                            android:minHeight="44dp"
                             android:text="@string/bench_start_60s"
                             android:textSize="12.5sp" />
 
