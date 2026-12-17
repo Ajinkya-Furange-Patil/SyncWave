@@ -13,8 +13,8 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.syncwave.app.mesh.PendingJoinRequest
-import com.syncwave.app.mesh.RoomAdmissionMode
 import com.syncwave.app.mesh.RoomQrCodec
+import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.ui.AppTourActivity
 import com.syncwave.app.ui.HomeFragment
 import com.syncwave.app.ui.InfoPageActivity
@@ -266,6 +266,11 @@ class MainShellNavigationTest {
         // Switching to a fresh room after ending session replaces previous room cleanly
         activity.endActiveSessionKeepingTab()
         assertEquals("", activity.app.meshManager.currentTeamCode)
+        assertTrue(activity.openSavedRoom("2009", "HOST"))
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("2009", activity.app.meshManager.currentTeamCode)
+        assertEquals("Room: ROOM-2009", activity.findViewById<TextView>(R.id.tvTeamHeader).text.toString())
     }
 
     @Test
@@ -299,7 +304,7 @@ class MainShellNavigationTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertTrue(passcodeText.text.toString().startsWith("Room Key:"))
 
-        activity.onJoinApprovalPrompt(PendingJoinRequest("peer_demo", "Pixel Demo"))
+        activity.onJoinApprovalPrompt(PendingJoinRequest("peer_demo", "Pixel Demo", System.currentTimeMillis()))
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, joinCard.visibility)
         assertTrue(
@@ -313,12 +318,6 @@ class MainShellNavigationTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(RoomAdmissionMode.OPEN, activity.app.meshManager.admissionMode)
         assertEquals(View.GONE, passcodeRow.visibility)
-    }
-        assertTrue(activity.openSavedRoom("2009", "HOST"))
-        activity.supportFragmentManager.executePendingTransactions()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("2009", activity.app.meshManager.currentTeamCode)
-        assertEquals("Room: ROOM-2009", activity.findViewById<TextView>(R.id.tvTeamHeader).text.toString())
     }
 
     @Test
