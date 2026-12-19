@@ -198,7 +198,7 @@ class Phase3TelemetryAndBenchmarkTest {
 
     @Test
     fun `BenchmarkSummary toMarkdownReport sanitizes injected markdown delimiters`() {
-        val summary = SyncBenchmarkRecorder.summarize(
+        val summary = SyncBenchmarkRecorder.summarizeSamples(
             listOf(
                 BenchmarkSample(
                     elapsedSec = 1.0,

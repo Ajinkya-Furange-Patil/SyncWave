@@ -61,9 +61,9 @@ data class BenchmarkSummary(
         peerCount: Int,
         jitterMs: Int
     ): String {
-        val safePair = sanitizeMarkdownCell(devicePair, "Two-Phone LAN Pair")
-        val safeTransport = sanitizeMarkdownCell(transportLabel, "Wi-Fi")
-        val safeAudioMode = sanitizeMarkdownCell(audioModeLabel, "Idle")
+        val safePair = SyncBenchmarkRecorder.sanitizeMarkdownCell(devicePair, "Two-Phone LAN Pair")
+        val safeTransport = SyncBenchmarkRecorder.sanitizeMarkdownCell(transportLabel, "Wi-Fi")
+        val safeAudioMode = SyncBenchmarkRecorder.sanitizeMarkdownCell(audioModeLabel, "Idle")
         val lossStr = String.format(Locale.US, "%.2f%%", packetLossPct)
         val memStr = String.format(Locale.US, "%.1f / %.1f MB", avgPssMb, peakPssMb)
         val activeSkew = if (liveSkewAbsStats.count > 0 && deltaRxPackets > 0) {
@@ -100,18 +100,6 @@ data class BenchmarkSummary(
             appendLine("**Markdown Row (`docs/BENCHMARKS.md`):**")
             append(mdRow)
         }
-    }
-
-    private fun sanitizeMarkdownCell(raw: String, fallback: String): String {
-        val cleaned = raw
-            .replace("\r", " ")
-            .replace("\n", " ")
-            .replace("\t", " ")
-            .replace("|", "/")
-            .replace("`", "'")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        return cleaned.ifEmpty { fallback }.take(96)
     }
 }
 
