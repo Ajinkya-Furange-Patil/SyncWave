@@ -195,4 +195,41 @@ class Phase3TelemetryAndBenchmarkTest {
         val profileIntent = Shadows.shadowOf(activity).nextStartedActivity
         assertEquals(SyncBenchmarkActivity::class.java.name, profileIntent?.component?.className)
     }
+
+    @Test
+    fun `BenchmarkSummary toMarkdownReport sanitizes injected markdown delimiters`() {
+        val summary = SyncBenchmarkRecorder.summarize(
+            listOf(
+                BenchmarkSample(
+                    elapsedSec = 1.0,
+                    rttMs = 4L,
+                    thetaMs = 0L,
+                    liveErrMs = 3L,
+                    ringFillMs = 60L,
+                    rxPackets = 50L,
+                    lostPackets = 0L,
+                    authRejectPackets = 0L,
+                    plcFrames = 0L,
+                    resampleDrops = 0L,
+                    resampleInserts = 0L,
+                    hardSnaps = 0L,
+                    localDriftMs = 1L,
+                    localScheduleErrMs = 2L,
+                    pssMb = 42.0
+                )
+            )
+        )
+        val md = summary.toMarkdownReport(
+            devicePair = "Pixel|9\n# Forged\t`code`",
+            transportLabel = "   ",
+            audioModeLabel = "Live|PCM\r\nStream",
+            peerCount = 1,
+            jitterMs = 60
+        )
+        assertTrue(md.contains("Pixel/9 # Forged 'code'"))
+        assertTrue(md.contains("Wi-Fi"))
+        assertTrue(md.contains("Live/PCM Stream (60ms)"))
+        assertEquals(10, md.lines().last().count { it == '|' })
+        assertFalse(md.lines().any { it.trimStart().startsWith("# Forged") })
+    }
 }

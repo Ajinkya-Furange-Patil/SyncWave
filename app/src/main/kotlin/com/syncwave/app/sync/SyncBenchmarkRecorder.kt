@@ -101,6 +101,18 @@ data class BenchmarkSummary(
             append(mdRow)
         }
     }
+
+    private fun sanitizeMarkdownCell(raw: String, fallback: String): String {
+        val cleaned = raw
+            .replace("\r", " ")
+            .replace("\n", " ")
+            .replace("\t", " ")
+            .replace("|", "/")
+            .replace("`", "'")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return cleaned.ifEmpty { fallback }.take(96)
+    }
 }
 
 class SyncBenchmarkRecorder(val targetDurationSec: Int) {
