@@ -13,21 +13,24 @@ val keystoreProps = Properties().apply {
 android {
     namespace = "com.syncwave.app"
     compileSdk = 34
-    ndkVersion = "26.3.11579264"
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.syncwave.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "3.4.0"
+        versionCode = 21
+        versionName = "3.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         externalNativeBuild {
             cmake {
                 cppFlags += listOf("-std=c++17", "-Os", "-ffunction-sections", "-fdata-sections")
-                arguments += listOf("-DANDROID_STL=c++_shared")
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                )
             }
         }
     }
@@ -48,7 +51,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -144,8 +147,8 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.4")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
 
-    // Low-latency native audio engine (C++ Prefab)
-    implementation("com.google.oboe:oboe:1.9.0")
+    // Low-latency native audio engine (C++ Prefab, 16 KB ELF aligned)
+    implementation("com.google.oboe:oboe:1.9.3")
 
     // Pure-Java QR encode/decode (~60 KB post-R8, 100% offline)
     implementation("com.google.zxing:core:3.5.3")

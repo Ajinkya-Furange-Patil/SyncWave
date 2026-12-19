@@ -110,6 +110,7 @@
                             android:id="@+id/ivTourIcon"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
                             android:padding="14dp"
                             android:src="@drawable/ic_wavey_mascot" />
                     </com.google.android.material.card.MaterialCardView>

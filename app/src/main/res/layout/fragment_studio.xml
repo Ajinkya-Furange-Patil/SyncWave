@@ -78,6 +78,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_prev_track"
                 android:src="@drawable/ic_prev" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -85,6 +86,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="24dp"
+                android:contentDescription="@string/cd_play_pause_track"
                 android:src="@drawable/ic_play"
                 app:backgroundTint="@color/sw_text_primary"
                 app:tint="@color/sw_surface_white" />
@@ -94,6 +96,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_next_track"
                 android:src="@drawable/ic_next" />
         </LinearLayout>
 

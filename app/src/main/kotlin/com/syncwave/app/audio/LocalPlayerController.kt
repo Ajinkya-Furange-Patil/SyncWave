@@ -78,45 +78,51 @@ class LocalPlayerController(
 
     var onPreparedCallback: ((durationMs: Int) -> Unit)? = null
     var onCompletionCallback: (() -> Unit)? = null
+    var onErrorCallback: ((message: String) -> Unit)? = null
 
     fun prepareFromFile(file: File) {
         releasePlayer()
-        val mp = MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            setDataSource(file.absolutePath)
-            setOnPreparedListener {
-                isPrepared = true
-                onPreparedCallback?.invoke(it.duration)
-            }
-            setOnCompletionListener { onCompletionCallback?.invoke() }
-            prepareAsync()
+        val mp = MediaPlayer()
+        configureMediaPlayer(mp) {
+            mp.setDataSource(file.absolutePath)
         }
-        mediaPlayer = mp
     }
 
     fun prepareFromUri(uri: Uri) {
         releasePlayer()
-        val mp = MediaPlayer().apply {
-            setAudioAttributes(
+        val mp = MediaPlayer()
+        configureMediaPlayer(mp) {
+            mp.setDataSource(context, uri)
+        }
+    }
+
+    private fun configureMediaPlayer(mp: MediaPlayer, bindSource: () -> Unit) {
+        runCatching {
+            mp.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            setDataSource(context, uri)
-            setOnPreparedListener {
+            bindSource()
+            mp.setOnPreparedListener {
                 isPrepared = true
                 onPreparedCallback?.invoke(it.duration)
             }
-            setOnCompletionListener { onCompletionCallback?.invoke() }
-            prepareAsync()
+            mp.setOnCompletionListener { onCompletionCallback?.invoke() }
+            mp.setOnErrorListener { _, what, extra ->
+                releasePlayer()
+                onErrorCallback?.invoke("Audio decoder error ($what/$extra)")
+                true
+            }
+            mp.prepareAsync()
+            mediaPlayer = mp
+        }.onFailure { err ->
+            runCatching { mp.release() }
+            isPrepared = false
+            mediaPlayer = null
+            onErrorCallback?.invoke(err.message ?: "Unable to open selected audio track")
         }
-        mediaPlayer = mp
     }
 
     fun executeSyncedCommand(command: String, hostTargetTimeMs: Long, positionMs: Long, isHost: Boolean) {

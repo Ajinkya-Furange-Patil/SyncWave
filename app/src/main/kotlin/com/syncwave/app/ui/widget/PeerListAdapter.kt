@@ -4,6 +4,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.syncwave.app.R
 import com.syncwave.app.databinding.ItemPeerCardBinding
@@ -12,7 +14,7 @@ import com.syncwave.app.model.PeerDevice
 
 class PeerListAdapter(
     private val onPeerClicked: ((PeerDevice) -> Unit)? = null
-) : RecyclerView.Adapter<PeerListAdapter.PeerVH>() {
+) : ListAdapter<PeerDevice, PeerListAdapter.PeerVH>(DIFF_CALLBACK) {
 
     private val pastelColors = intArrayOf(
         R.color.sw_pastel_mint,
@@ -23,11 +25,8 @@ class PeerListAdapter(
         R.color.sw_pastel_teal
     )
 
-    private var items: List<PeerDevice> = emptyList()
-
-    fun submitList(peers: List<PeerDevice>) {
-        items = peers
-        notifyDataSetChanged()
+    override fun submitList(list: List<PeerDevice>?) {
+        super.submitList(list?.toList())
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PeerVH {
@@ -36,7 +35,7 @@ class PeerListAdapter(
     }
 
     override fun onBindViewHolder(holder: PeerVH, position: Int) {
-        val peer = items[position]
+        val peer = getItem(position)
         val colorRes = pastelColors[position % pastelColors.size]
         holder.binding.peerCardRoot.setCardBackgroundColor(
             ContextCompat.getColor(holder.itemView.context, colorRes)
@@ -56,7 +55,15 @@ class PeerListAdapter(
         }
     }
 
-    override fun getItemCount(): Int = items.size
-
     class PeerVH(val binding: ItemPeerCardBinding) : RecyclerView.ViewHolder(binding.root)
+
+    companion object {
+        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<PeerDevice>() {
+            override fun areItemsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
+                oldItem.endpointId == newItem.endpointId
+
+            override fun areContentsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
+                oldItem == newItem
+        }
+    }
 }

@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.os.SystemClock
+import java.util.concurrent.locks.LockSupport
 
 class PlaybackScheduler {
 
@@ -30,11 +31,17 @@ class PlaybackScheduler {
     }
 
     private fun spinWaitUntil(targetElapsedMs: Long) {
-        val maxSpinStop = SystemClock.elapsedRealtime() + 8L
-        while (SystemClock.elapsedRealtime() < targetElapsedMs &&
-            SystemClock.elapsedRealtime() < maxSpinStop
-        ) {
-            // Sub-3ms precision spin loop
+        val maxWaitStop = SystemClock.elapsedRealtime() + 8L
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            val rem = targetElapsedMs - now
+            if (rem <= 0L || now >= maxWaitStop) break
+            // Sleep without busy-burning CPU when > 1 ms remains; sub-millisecond final align
+            if (rem > 1L) {
+                LockSupport.parkNanos((rem - 1L) * 500_000L)
+            } else {
+                Thread.yield()
+            }
         }
     }
 

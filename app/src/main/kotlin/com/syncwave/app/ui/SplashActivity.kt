@@ -18,12 +18,18 @@ import com.syncwave.app.util.PermissionHelper
 class SplashActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySplashBinding
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var askedOnce = false
     private var launchedTourThisSession = false
+    private var waitingForSettingsReturn = false
+    private var navigatingAway = false
+
+    private val initialEvalRunnable = Runnable { evaluatePermissions() }
 
     private val tourLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
+        navigatingAway = false
         showWelcomeOrMain()
     }
 
@@ -41,10 +47,12 @@ class SplashActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnGrantPermissions.setOnClickListener {
+            mainHandler.removeCallbacks(initialEvalRunnable)
             val missing = PermissionHelper.getMissingPermissions(this)
             if (missing.isEmpty()) {
                 proceedNext()
             } else if (askedOnce && missing.none { shouldShowRequestPermissionRationale(it) }) {
+                waitingForSettingsReturn = true
                 startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                         data = Uri.fromParts("package", packageName, null)
@@ -72,17 +80,24 @@ class SplashActivity : AppCompatActivity() {
             finish()
         }
 
-        Handler(Looper.getMainLooper()).postDelayed({ evaluatePermissions() }, 700L)
+        mainHandler.postDelayed(initialEvalRunnable, 550L)
     }
 
     override fun onResume() {
         super.onResume()
-        if (askedOnce) {
+        if (waitingForSettingsReturn && !navigatingAway) {
+            waitingForSettingsReturn = false
             evaluatePermissions()
         }
     }
 
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(initialEvalRunnable)
+        super.onDestroy()
+    }
+
     private fun evaluatePermissions() {
+        if (navigatingAway || isFinishing || isDestroyed) return
         val missing = PermissionHelper.getMissingPermissions(this)
         if (missing.isEmpty()) {
             proceedNext()
@@ -97,9 +112,11 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun proceedNext() {
+        if (navigatingAway || isFinishing || isDestroyed) return
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
         if (!prefs.getBoolean(Constants.PREF_TOUR_COMPLETED, false) && !launchedTourThisSession) {
             launchedTourThisSession = true
+            navigatingAway = true
             tourLauncher.launch(
                 Intent(this, AppTourActivity::class.java)
                     .putExtra(AppTourActivity.EXTRA_FROM_ONBOARDING, true)
@@ -110,10 +127,12 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun showWelcomeOrMain() {
+        if (navigatingAway || isFinishing || isDestroyed) return
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
         if (!prefs.getBoolean(Constants.PREF_ONBOARDED, false)) {
             binding.onboardingOverlay.visibility = View.VISIBLE
         } else {
+            navigatingAway = true
             startActivity(Intent(this, MainShellActivity::class.java))
             finish()
         }

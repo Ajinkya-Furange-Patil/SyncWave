@@ -24,7 +24,7 @@ jobs:
       - name: Accept Android Licenses & Install SDK, NDK, and CMake
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -42,6 +42,29 @@ jobs:
 
       - name: Build Debug APK
         run: gradle assembleDebug
+
+      - name: Verify 16 KB ELF LOAD Alignment on All arm64-v8a Shared Libraries
+        run: |
+          set -euo pipefail
+          LLVM_READELF=$(find "$ANDROID_HOME/ndk/28.2.13676358" -name llvm-readelf | head -n 1)
+          APK=$(find app/build/outputs/apk/debug -name "*arm64-v8a*-debug.apk" | head -n 1)
+          python3 - "$APK" "$LLVM_READELF" <<'EOF'
+          import subprocess, sys, zipfile, tempfile
+          apk, readelf = sys.argv[1], sys.argv[2]
+          with tempfile.TemporaryDirectory() as d, zipfile.ZipFile(apk) as z:
+              sos = [n for n in z.namelist() if n.endswith(".so")]
+              assert sos, "No .so files found in arm64-v8a APK!"
+              for name in sos:
+                  out = z.extract(name, d)
+                  txt = subprocess.check_output([readelf, "-lW", out], text=True)
+                  for line in txt.splitlines():
+                      if line.strip().startswith("LOAD"):
+                          align_tok = line.strip().split()[-1]
+                          align = int(align_tok, 16) if align_tok.startswith("0x") else int(align_tok)
+                          if align < 16384:
+                              raise SystemExit(f"ERROR: {name} has <16KB LOAD alignment ({align}): {line}")
+                  print(f"OK 16KB ELF LOAD alignment verified: {name}")
+          EOF
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -68,7 +91,7 @@ jobs:
       - name: Accept Android Licenses & Install SDK, NDK, and CMake
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4

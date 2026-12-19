@@ -279,7 +279,8 @@ class TeamFragment : Fragment(), RefreshableTab {
                     code,
                     localIps,
                     shell.app.meshManager.instantHotspotSsid,
-                    shell.app.meshManager.instantHotspotPassphrase
+                    shell.app.meshManager.instantHotspotPassphrase,
+                    shell.app.meshManager.roomSecret
                 )
             }
             if (payload != lastQrPayload) {

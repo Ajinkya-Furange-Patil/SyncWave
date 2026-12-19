@@ -32,6 +32,17 @@ import com.syncwave.app.R
  */
 object WaveyDialogs {
 
+    private var activeToast: Toast? = null
+
+    fun showToast(context: Context, message: CharSequence, duration: Int = Toast.LENGTH_SHORT) {
+        activeToast?.cancel()
+        activeToast = Toast.makeText(context.applicationContext, message, duration).also { it.show() }
+    }
+
+    fun showToast(context: Context, messageRes: Int, duration: Int = Toast.LENGTH_SHORT) {
+        showToast(context, context.getString(messageRes), duration)
+    }
+
     data class JitterOption(val valueMs: Int, val title: String, val subtitle: String, val bgColorRes: Int)
 
     fun showAction(
@@ -328,7 +339,7 @@ object WaveyDialogs {
                 lp.dimAmount = 0.45f
                 attributes = lp
                 addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
             }
         }
     }

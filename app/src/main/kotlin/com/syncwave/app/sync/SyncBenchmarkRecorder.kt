@@ -61,8 +61,9 @@ data class BenchmarkSummary(
         peerCount: Int,
         jitterMs: Int
     ): String {
-        val safePair = devicePair.ifBlank { "Two-Phone LAN Pair" }.replace("|", "/")
-        val safeTransport = transportLabel.ifBlank { "Wi-Fi" }.replace("|", "/")
+        val safePair = sanitizeMarkdownCell(devicePair, "Two-Phone LAN Pair")
+        val safeTransport = sanitizeMarkdownCell(transportLabel, "Wi-Fi")
+        val safeAudioMode = sanitizeMarkdownCell(audioModeLabel, "Idle")
         val lossStr = String.format(Locale.US, "%.2f%%", packetLossPct)
         val memStr = String.format(Locale.US, "%.1f / %.1f MB", avgPssMb, peakPssMb)
         val activeSkew = if (liveSkewAbsStats.count > 0 && deltaRxPackets > 0) {
@@ -84,7 +85,7 @@ data class BenchmarkSummary(
         } else {
             "N/A"
         }
-        val mdRow = "| $safePair | $safeTransport | $audioModeLabel (${jitterMs}ms) | ${peerCount + 1} | $rttCol | $liveCol | $localCol | $lossStr | $memStr |"
+        val mdRow = "| $safePair | $safeTransport | $safeAudioMode (${jitterMs}ms) | ${peerCount + 1} | $rttCol | $liveCol | $localCol | $lossStr | $memStr |"
 
         return buildString {
             appendLine("### SyncWave Empirical Benchmark Report")
@@ -149,6 +150,19 @@ class SyncBenchmarkRecorder(val targetDurationSec: Int) {
     fun toCsv(): String = buildCsv(samples)
 
     companion object {
+        fun sanitizeMarkdownCell(raw: String, fallback: String): String {
+            val cleaned = raw
+                .replace('\r', ' ')
+                .replace('\n', ' ')
+                .replace('\t', ' ')
+                .replace("|", "/")
+                .replace("`", "'")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(64)
+            return cleaned.ifBlank { fallback }
+        }
+
         fun percentileSorted(sorted: List<Long>, percentile: Int): Long {
             if (sorted.isEmpty()) return 0L
             if (percentile <= 0) return sorted.first()

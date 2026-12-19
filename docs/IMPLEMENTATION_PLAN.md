@@ -312,28 +312,18 @@ jobs:
           generate_release_notes: true
 ```
 
-#### 8.4 Final Release, Empirical Benchmark & IzzyOnDroid Verification Checklist (`v3.4.0` / `CR-2026-016`)
-1. Commit all Phase 1–5 changes cleanly, push to `main`, and verify the `ci-verify` workflow (`cmake`/`ctest`, `gradle testDebugUnitTest lintDebug`, `assembleDebug`) passes green on GitHub Actions.
-2. Tag and push the final release tag to trigger `build-signed-release-apk`:
-   ```bash
-   git tag -a v3.4.0 -m "SyncWave v3.4.0 — Encrypted LAN Mesh, Drift Telemetry, Sync Lab & Sidecar"
-   git push origin main --tags
-   ```
-3. Confirm GitHub Actions `build-signed-release-apk` signs and uploads `arm64-v8a`, `armeabi-v7a`, and `universal` release APKs (`arm64-v8a <= 5.0 MB`) + `SHA256SUMS.txt`, with `dependenciesInfo` stripped (`F-Droid` / `IzzyOnDroid` reproducible).
-4. **Two-Phone Physical Verification & Benchmark Capture (Required Before Publishing Table Rows):**
-   - Sideload `app-universal-release.apk` (or ABI split) onto `>= 2` physical Android phones.
-   - Verify Room Pairing via: (a) Shared Wi-Fi + `SW3|` QR Scan, (b) Host Mobile Hotspot / 1-Tap Instant Hotspot, (c) Manual 4-digit ID with **`Ask Host`** and **`Key Locked`** admission, and (d) Connection Diagnostics + **Remove Peer**.
-   - Run two 60-second captures in **Profile -> Sync Lab & Benchmarks** (`Live System Audio` + `Local MP3 Track`), tap **Copy Markdown** + **Export CSV**, and commit the measured rows into [`BENCHMARKS.md`](./BENCHMARKS.md) + phone screenshots into `fastlane/metadata/android/en-US/images/phoneScreenshots/` and `README.md`.
-   - Test **Browser Audio Stream (`:45457`)** in Chrome/VLC on a laptop/second device on the same LAN, plus **Quick Settings Tile** and **Home Screen Widget**.
-5. Submit repository metadata (`fastlane/metadata/android/en-US/`) + `v3.4.0` tag for **IzzyOnDroid** / **F-Droid** listing.
+#### 8.4 Final Release, Empirical Benchmark & IzzyOnDroid Verification Checklist (`v3.5.0` / `CR-2026-017`)
+1. Commit all QA remediation phases (`DEF-01`–`DEF-18`), push to `main`, and verify `ci-verify` (`cmake`/`ctest`, `gradle testDebugUnitTest lintDebug`, `assembleDebug`, and `llvm-readelf` 16 KB alignment check on all `arm64-v8a` `.so` files) passes green on GitHub Actions.
+2. Tag and push `v3.5.0` to trigger `build-signed-release-apk` (`arm64-v8a <= 5.0 MB`, `armeabi-v7a`, `x86_64`, `universal`, `SHA256SUMS.txt`).
+3. Confirm physical two-phone empirical benchmarks (`docs/BENCHMARKS.md`) and submit to IzzyOnDroid / F-Droid.
 
 ---
 
-## 3. Multi-Phase Completeness Roadmap (`v3.0.1` → `v3.4.0`)
+## 3. Multi-Phase Completeness Roadmap (`v3.0.1` → `v3.5.0`)
 
 - **Phase 1 (`v3.0.1` — Implemented):** In-app Connection Diagnostics (`LanMeshTransport.getDiagnosticsSnapshot()`, `SyncWaveMeshManager.getDiagnosticsReport()`, `WaveyDialogs.showDiagnostics`) + Host Peer Inspector & Remove Peer (`kickPeer`).
 - **Phase 2 (`v3.1.0` — Implemented):** `ECDH P-256` + `HMAC-SHA256` challenge-response + `HKDF-SHA256` + C++17/Kotlin `ChaCha20-Poly1305` wire encryption (`FRAME_ENC` + `UDP v3`) + Host Member Admission (`Ask Host`/`Open`/`Key Locked`) + `LICENSE` (`Apache-2.0`) + `SECURITY.md` + `docs/WIRE_PROTOCOL.md`.
 - **Phase 3 (`v3.2.0` — Implemented):** JNI `JitterClockResampler` / `UdpStreamSocket` live atomic telemetry (`nativeGetSyncTelemetry`), closed-loop `POSITION_HEARTBEAT` + `PlaybackParams` drift control (`LocalSyncDriftMath`), and `SyncBenchmarkActivity` (`15s`/`60s` runner + Markdown & `FileProvider` CSV export) documented in [BENCHMARKS.md](./BENCHMARKS.md).
 - **Phase 4 (`v3.3.0` — Implemented):** Unencrypted Opt-In HTTP Browser Audio Sidecar (`HttpAudioSidecarServer` `:45457`), Quick Settings Tile (`SyncWaveTileService`), and Home Widget (`SyncWaveWidgetProvider`), verified via `Phase4SidecarAndSystemUiTest`.
 - **Phase 5 (`v3.4.0` — Implemented):** Root `README.md`, `THIRD_PARTY_LICENSES.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, `fastlane/metadata/android/en-US/`, and `dependenciesInfo { includeInApk = false }` F-Droid / IzzyOnDroid packaging.
-- **Phase 6 (Release Tag & Physical Validation Checklist):** Trigger `v3.4.0` CI release build, collect empirical 60s two-phone skew/RTT traces & screenshots on hardware, and submit to IzzyOnDroid / F-Droid.
+- **Phase 6 (`v3.5.0` — QA Hardening Implemented):** Remediated all 18 QA defects (`DEF-01`–`DEF-18`) — 16 KB ELF alignment (`NDK r28c` + `Oboe 1.9.3`), pre-auth allowlist, monotonic UDP `streamId`, cellular-only readiness guard, rotation & executor cleanup, synchronous `SESSION_ENDED` flush, `BottomNav` fix, streamlined onboarding, distinct Home card icons, `DiffUtil` adapters, and accessibility/i18n cleanup.

@@ -13,6 +13,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,7 +31,7 @@ class HttpAudioSidecarServer(
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
-    private val clientExecutor = Executors.newCachedThreadPool()
+    private var clientExecutor: ExecutorService? = null
     private val clients = CopyOnWriteArrayList<ClientSession>()
 
     @Volatile
@@ -63,6 +64,10 @@ class HttpAudioSidecarServer(
             }
             serverSocket = srv
             boundPort = srv.localPort
+            if (clientExecutor == null || clientExecutor?.isShutdown == true) {
+                clientExecutor = Executors.newCachedThreadPool()
+            }
+            val exec = clientExecutor!!
             running.set(true)
             acceptThread = Thread({
                 while (running.get()) {
@@ -78,9 +83,9 @@ class HttpAudioSidecarServer(
                         break
                     }
                     if (clients.size >= MAX_BROWSER_CLIENTS) {
-                        clientExecutor.execute { sendBusyAndClose(sock) }
+                        exec.execute { sendBusyAndClose(sock) }
                     } else {
-                        clientExecutor.execute { handleClient(sock) }
+                        exec.execute { handleClient(sock) }
                     }
                 }
             }, "SyncWaveHttpSidecarAccept").apply {
@@ -106,6 +111,8 @@ class HttpAudioSidecarServer(
         clients.clear()
         acceptThread?.interrupt()
         acceptThread = null
+        clientExecutor?.shutdownNow()
+        clientExecutor = null
     }
 
     fun pushPcmFrame(pcmBytes: ByteArray, length: Int) {
@@ -171,8 +178,7 @@ class HttpAudioSidecarServer(
             "HTTP/1.1 200 OK\r\n" +
                 "Content-Type: audio/wav\r\n" +
                 "Cache-Control: no-store, no-cache\r\n" +
-                "Connection: close\r\n" +
-                "Access-Control-Allow-Origin: *\r\n\r\n"
+                "Connection: close\r\n\r\n"
             ).toByteArray(Charsets.US_ASCII)
         out.write(httpHeaders)
         out.write(buildStreamingWavHeader())

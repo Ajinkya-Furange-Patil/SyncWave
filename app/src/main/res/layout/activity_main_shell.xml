@@ -36,6 +36,7 @@
             android:minHeight="76dp"
             android:background="@android:color/transparent"
             app:itemActiveIndicatorStyle="@style/SyncWave.NavIndicator"
+            app:itemRippleColor="@android:color/transparent"
             app:itemIconSize="22dp"
             app:itemPaddingTop="10dp"
             app:itemPaddingBottom="10dp"

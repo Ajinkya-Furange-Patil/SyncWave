@@ -30,8 +30,10 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -47,7 +49,6 @@ class LanMeshTransport(
 
     companion object {
         private const val FRAME_JSON: Byte = 1
-        private const val FRAME_FILE: Byte = 2
         private const val FRAME_ENC: Byte = 3
 
         private const val INNER_JSON: Byte = 1
@@ -879,44 +880,6 @@ class LanMeshTransport(
                             else -> break
                         }
                     }
-                    FRAME_FILE -> {
-                        // Legacy plaintext file frame only if unencrypted
-                        if (peer.rxKey != null) break
-                        val trackUuid = input.readUTF()
-                        val title = input.readUTF()
-                        val fileName = input.readUTF()
-                        val mimeType = input.readUTF()
-                        val sha256 = input.readUTF()
-                        val durationMs = input.readLong()
-                        val size = input.readLong()
-                        if (size <= 0 || size > Constants.MAX_TRACK_BYTES) break
-
-                        val target = cacheManager.resolveSafeCacheFile(trackUuid, mimeType)
-                        var received = 0L
-                        val buf = ByteArray(16384)
-                        target.outputStream().use { fos ->
-                            while (received < size) {
-                                val toRead = minOf(buf.size.toLong(), size - received).toInt()
-                                val n = input.read(buf, 0, toRead)
-                                if (n < 0) throw EOFException("Stream ended early")
-                                fos.write(buf, 0, n)
-                                received += n
-                                val pct = ((received * 100L) / size).toInt()
-                                callback?.onFileTransferProgress(peer.endpointId, trackUuid, pct)
-                            }
-                        }
-                        val meta = TrackMetadata(
-                            trackUuid = trackUuid,
-                            fileName = fileName,
-                            title = title,
-                            artist = "Unknown Artist",
-                            mimeType = mimeType,
-                            fileSize = size,
-                            durationMs = durationMs,
-                            sha256 = sha256
-                        )
-                        callback?.onFileReceived(peer.endpointId, meta, target)
-                    }
                     else -> break
                 }
             }
@@ -928,26 +891,30 @@ class LanMeshTransport(
         }
     }
 
+    private fun writeControlFrameLocked(peer: PeerSocket, jsonBytes: ByteArray) {
+        synchronized(peer.out) {
+            if (peer.txKey != null) {
+                val baos = ByteArrayOutputStream(5 + jsonBytes.size)
+                DataOutputStream(baos).apply {
+                    writeByte(INNER_JSON.toInt())
+                    writeInt(jsonBytes.size)
+                    write(jsonBytes)
+                }
+                writeEncryptedInnerFrame(peer, baos.toByteArray())
+            } else {
+                peer.out.writeByte(FRAME_JSON.toInt())
+                peer.out.writeInt(jsonBytes.size)
+                peer.out.write(jsonBytes)
+            }
+            peer.out.flush()
+        }
+    }
+
     override fun sendControlPacket(endpointId: String, jsonBytes: ByteArray) {
         val peer = clientSockets[endpointId] ?: return
         ioExecutor.execute {
             try {
-                synchronized(peer.out) {
-                    if (peer.txKey != null) {
-                        val baos = ByteArrayOutputStream(5 + jsonBytes.size)
-                        DataOutputStream(baos).apply {
-                            writeByte(INNER_JSON.toInt())
-                            writeInt(jsonBytes.size)
-                            write(jsonBytes)
-                        }
-                        writeEncryptedInnerFrame(peer, baos.toByteArray())
-                    } else {
-                        peer.out.writeByte(FRAME_JSON.toInt())
-                        peer.out.writeInt(jsonBytes.size)
-                        peer.out.write(jsonBytes)
-                    }
-                    peer.out.flush()
-                }
+                writeControlFrameLocked(peer, jsonBytes)
             } catch (_: Exception) {
                 disconnectEndpoint(endpointId)
             }
@@ -956,6 +923,32 @@ class LanMeshTransport(
 
     override fun broadcastControlPacket(endpointIds: List<String>, jsonBytes: ByteArray) {
         endpointIds.forEach { sendControlPacket(it, jsonBytes) }
+    }
+
+    fun broadcastControlPacketAndFlush(
+        endpointIds: List<String>,
+        jsonBytes: ByteArray,
+        timeoutMs: Long = 160L
+    ) {
+        if (endpointIds.isEmpty()) return
+        val latch = CountDownLatch(endpointIds.size)
+        endpointIds.forEach { epId ->
+            val peer = clientSockets[epId]
+            if (peer == null) {
+                latch.countDown()
+            } else {
+                ioExecutor.execute {
+                    try {
+                        writeControlFrameLocked(peer, jsonBytes)
+                    } catch (_: Exception) {
+                        // Peer closing during teardown
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+            }
+        }
+        runCatching { latch.await(timeoutMs, TimeUnit.MILLISECONDS) }
     }
 
     override fun sendFile(endpointIds: List<String>, audioFileUri: Uri, meta: TrackMetadata): Long {
@@ -999,25 +992,8 @@ class LanMeshTransport(
 
                                 writeEncryptedInnerFrame(peer, byteArrayOf(INNER_FILE_END))
                             } else {
-                                peer.out.writeByte(FRAME_FILE.toInt())
-                                peer.out.writeUTF(meta.trackUuid)
-                                peer.out.writeUTF(meta.title)
-                                peer.out.writeUTF(meta.fileName)
-                                peer.out.writeUTF(meta.mimeType)
-                                peer.out.writeUTF(meta.sha256)
-                                peer.out.writeLong(meta.durationMs)
-                                peer.out.writeLong(meta.fileSize)
-
-                                val buf = ByteArray(16384)
-                                var sent = 0L
-                                var read = stream.read(buf)
-                                while (read > 0) {
-                                    peer.out.write(buf, 0, read)
-                                    sent += read
-                                    val pct = if (meta.fileSize > 0) ((sent * 100L) / meta.fileSize).toInt() else 100
-                                    callback?.onFileTransferProgress(epId, meta.trackUuid, pct)
-                                    read = stream.read(buf)
-                                }
+                                // Refuse unencrypted file transfer before authenticated ECDH/AEAD completes (DEF-02)
+                                throw IllegalStateException("Session encryption key not established")
                             }
                             peer.out.flush()
                         }

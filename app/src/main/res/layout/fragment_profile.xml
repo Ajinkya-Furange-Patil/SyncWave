@@ -36,6 +36,7 @@
                 android:id="@+id/ivProfileAvatar"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:contentDescription="@string/cd_profile_avatar"
                 android:padding="6dp"
                 android:src="@drawable/ic_avatar_wavey_coral" />
         </com.google.android.material.card.MaterialCardView>

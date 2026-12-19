@@ -3,6 +3,8 @@ package com.syncwave.app.util
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import androidx.core.location.LocationManagerCompat
@@ -20,10 +22,44 @@ data class RadioStatus(
 
 object RadioCheckHelper {
 
+    fun isWifiApEnabledSafe(wifiMgr: WifiManager?): Boolean {
+        if (wifiMgr == null) return false
+        return runCatching {
+            val m = wifiMgr.javaClass.getMethod("isWifiApEnabled")
+            (m.invoke(wifiMgr) as? Boolean) == true
+        }.getOrDefault(false)
+    }
+
+    fun hasActiveWifiOrHotspotNetwork(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (cm != null) {
+            @Suppress("DEPRECATION")
+            val hasWifiTransport = runCatching {
+                cm.allNetworks.any { net ->
+                    cm.getNetworkCapabilities(net)
+                        ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                }
+            }.getOrDefault(false)
+            if (hasWifiTransport) return true
+        }
+        val wifiMgr = appCtx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        if (isWifiApEnabledSafe(wifiMgr)) return true
+
+        val ifaces = runCatching { RoomQrCodec.getLocalInterfaceIps() }.getOrDefault(emptyList())
+        return ifaces.any { info ->
+            val name = info.ifaceName.lowercase()
+            RoomQrCodec.isHotspotInterfaceName(name) ||
+                name.startsWith("wlan") ||
+                name.startsWith("wifi") ||
+                name.startsWith("p2p")
+        }
+    }
+
     fun checkRadios(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): RadioStatus {
         val wifiMgr = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val wifiOk = wifiMgr?.isWifiEnabled == true
-        val hasLocalIp = runCatching { RoomQrCodec.getLocalIpv4Addresses().isNotEmpty() }.getOrDefault(false)
+        val hasLocalIp = hasActiveWifiOrHotspotNetwork(context)
 
         val locMgr = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         val osLocationOn = locMgr != null && LocationManagerCompat.isLocationEnabled(locMgr)

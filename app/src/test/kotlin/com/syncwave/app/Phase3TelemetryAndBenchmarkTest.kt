@@ -122,13 +122,13 @@ class Phase3TelemetryAndBenchmarkTest {
         assertEquals(71.0, summary.peakPssMb, 0.01)
 
         val md = summary.toMarkdownReport(
-            devicePair = "Pixel 7 -> Galaxy A54",
+            devicePair = "Pixel 7 | Line\n`Injected`",
             transportLabel = "Wi-Fi 5GHz",
             audioModeLabel = "Live AEAD",
             peerCount = 1,
             jitterMs = 50
         )
-        assertTrue(md.contains("| Pixel 7 -> Galaxy A54 | Wi-Fi 5GHz | Live AEAD (50ms) | 2 |"))
+        assertTrue(md.contains("| Pixel 7 / Line 'Injected' | Wi-Fi 5GHz | Live AEAD (50ms) | 2 |"))
 
         val csv = recorder.toCsv()
         val lines = csv.trim().lines()

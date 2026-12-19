@@ -1,5 +1,6 @@
 package com.syncwave.app
 
+import com.syncwave.app.mesh.DjTokenManager
 import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.security.AuthKind
 import com.syncwave.app.security.ChaCha20Poly1305
@@ -119,5 +120,20 @@ class SecurityCryptoTest {
         val qrV2 = RoomQrCodec.encode("4092", listOf("192.168.1.5"))
         assertTrue(qrV2.startsWith("SW2|"))
         assertEquals("", RoomQrCodec.parse(qrV2)?.roomSecret)
+    }
+
+    @Test
+    fun `DjTokenManager monotonically increments streamId across restarts to prevent AEAD nonce reuse`() {
+        val tokens = DjTokenManager()
+        assertEquals(1, tokens.activeStreamId)
+        val next1 = tokens.allocateNextStreamId()
+        val next2 = tokens.allocateNextStreamId()
+        assertTrue(next1 > 1)
+        assertTrue(next2 > next1)
+
+        tokens.syncObservedStream(streamId = 10, djId = "peer_9")
+        assertEquals(10, tokens.activeStreamId)
+        assertEquals("peer_9", tokens.activeDjId)
+        assertEquals(11, tokens.allocateNextStreamId())
     }
 }

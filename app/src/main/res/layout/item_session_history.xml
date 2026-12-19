@@ -55,7 +55,7 @@
                         android:paddingVertical="2dp"
                         android:text="@string/open_room_action"
                         android:textColor="@color/sw_text_primary"
-                        android:textSize="10.5sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>

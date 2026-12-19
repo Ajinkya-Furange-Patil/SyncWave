@@ -167,10 +167,12 @@ class ProfileFragment : Fragment(), RefreshableTab {
             ?: shell.app.meshManager.clockSync.lastRttMs
         b.tvStatSyncMs.text = if (peerCount > 0 && measuredRtt > 0L) "${measuredRtt}ms" else "--"
 
-        dbExecutor.execute {
-            val count = shell.app.sessionDao.getAllSessionsNewestFirst().size
-            shell.runOnUiThread {
-                _binding?.tvStatSessions?.text = count.toString()
+        if (!dbExecutor.isShutdown) {
+            dbExecutor.execute {
+                val count = shell.app.sessionDao.getAllSessionsNewestFirst().size
+                shell.runOnUiThread {
+                    _binding?.tvStatSessions?.text = count.toString()
+                }
             }
         }
     }
@@ -180,5 +182,10 @@ class ProfileFragment : Fragment(), RefreshableTab {
         activeEditorSession = null
         _binding = null
         super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        dbExecutor.shutdownNow()
+        super.onDestroy()
     }
 }

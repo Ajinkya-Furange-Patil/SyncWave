@@ -51,6 +51,7 @@
                 <ImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_dj_crown" />
 
                 <TextView
@@ -80,6 +81,7 @@
                 <ImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_nav_team" />
 
                 <TextView
@@ -109,6 +111,7 @@
                 <ImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_nav_studio" />
 
                 <TextView
@@ -138,6 +141,7 @@
                 <ImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_music_note" />
 
                 <TextView
@@ -167,6 +171,7 @@
                 <ImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_headset" />
 
                 <TextView
@@ -197,6 +202,7 @@
                 <ImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_nav_home" />
 
                 <TextView

@@ -17,6 +17,7 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_music_note" />
 
         <LinearLayout
@@ -51,6 +52,7 @@
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:layout_marginStart="8dp"
+            android:contentDescription="@string/cd_buffered_ready"
             android:src="@drawable/ic_check_circle" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

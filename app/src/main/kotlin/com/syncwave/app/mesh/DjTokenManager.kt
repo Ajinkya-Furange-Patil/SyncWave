@@ -88,6 +88,20 @@ class DjTokenManager(
         listener.onActiveDjChanged(ANCHOR_ID, activeStreamId)
     }
 
+    fun allocateNextStreamId(minExclusive: Int = activeStreamId): Int {
+        activeStreamId = maxOf(activeStreamId, minExclusive) + 1
+        return activeStreamId
+    }
+
+    fun syncObservedStream(streamId: Int, djId: String? = null) {
+        if (streamId > activeStreamId) {
+            activeStreamId = streamId
+        }
+        if (!djId.isNullOrBlank()) {
+            activeDjId = djId
+        }
+    }
+
     fun onPeerDisconnected(endpointId: String, listener: Listener) {
         if (pendingRequest?.requesterId == endpointId) {
             pendingRequest = null

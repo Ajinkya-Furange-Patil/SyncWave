@@ -3,18 +3,17 @@ package com.syncwave.app.ui.widget
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.syncwave.app.R
 import com.syncwave.app.databinding.ItemBufferPeerBinding
 import com.syncwave.app.model.PeerDevice
 
-class BufferPeerAdapter : RecyclerView.Adapter<BufferPeerAdapter.BufferVH>() {
+class BufferPeerAdapter : ListAdapter<PeerDevice, BufferPeerAdapter.BufferVH>(DIFF_CALLBACK) {
 
-    private var items: List<PeerDevice> = emptyList()
-
-    fun submitList(peers: List<PeerDevice>) {
-        items = peers
-        notifyDataSetChanged()
+    override fun submitList(list: List<PeerDevice>?) {
+        super.submitList(list?.toList())
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BufferVH {
@@ -23,7 +22,7 @@ class BufferPeerAdapter : RecyclerView.Adapter<BufferPeerAdapter.BufferVH>() {
     }
 
     override fun onBindViewHolder(holder: BufferVH, position: Int) {
-        val peer = items[position]
+        val peer = getItem(position)
         val ctx = holder.itemView.context
         if (peer.bufferedReady) {
             holder.binding.tvBufferPeerLabel.text = ctx.getString(R.string.peer_ready_fmt, peer.deviceName)
@@ -40,7 +39,15 @@ class BufferPeerAdapter : RecyclerView.Adapter<BufferPeerAdapter.BufferVH>() {
         }
     }
 
-    override fun getItemCount(): Int = items.size
-
     class BufferVH(val binding: ItemBufferPeerBinding) : RecyclerView.ViewHolder(binding.root)
+
+    companion object {
+        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<PeerDevice>() {
+            override fun areItemsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
+                oldItem.endpointId == newItem.endpointId
+
+            override fun areContentsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
+                oldItem == newItem
+        }
+    }
 }

@@ -178,8 +178,11 @@ class AppTourActivity : AppCompatActivity() {
                 }
             }
         )
-        binding.tourScroll.setOnTouchListener { _, event ->
-            gestureDetector.onTouchEvent(event)
+        binding.tourScroll.setOnTouchListener { v, event ->
+            val handled = gestureDetector.onTouchEvent(event)
+            if (event.action == MotionEvent.ACTION_UP && !handled) {
+                v.performClick()
+            }
             false
         }
 
@@ -313,6 +316,9 @@ class AppTourActivity : AppCompatActivity() {
             val dot = MaterialCardView(this).apply {
                 radius = 5f * dp
                 cardElevation = 0f
+                isClickable = true
+                isFocusable = true
+                contentDescription = getString(R.string.tour_badge_fmt, i + 1, slides.size)
                 setCardBackgroundColor(
                     ContextCompat.getColor(
                         this@AppTourActivity,
@@ -337,6 +343,11 @@ class AppTourActivity : AppCompatActivity() {
         getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             .edit()
             .putBoolean(Constants.PREF_TOUR_COMPLETED, true)
+            .apply {
+                if (fromOnboarding) {
+                    putBoolean(Constants.PREF_ONBOARDED, true)
+                }
+            }
             .apply()
         setResult(RESULT_OK)
         finish()

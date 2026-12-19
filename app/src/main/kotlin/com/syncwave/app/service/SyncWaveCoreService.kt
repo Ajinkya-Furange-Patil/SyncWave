@@ -96,7 +96,13 @@ class SyncWaveCoreService : Service() {
     override fun onCreate() {
         super.onCreate()
         app = application as SyncWaveApplication
-        localPlayer = LocalPlayerController(this, app.meshManager.clockSync)
+        localPlayer = LocalPlayerController(this, app.meshManager.clockSync).apply {
+            onErrorCallback = { msg ->
+                mainHandler.post {
+                    android.widget.Toast.makeText(this@SyncWaveCoreService, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
         headsetReceiver = HeadsetStateReceiver(this) { outType, label ->
             app.meshManager.sendOutputUpdate(outType, label)
@@ -182,6 +188,16 @@ class SyncWaveCoreService : Service() {
     ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
 
+        // Validate anchor address before promoting MEDIA_PROJECTION foreground type (DEF-14)
+        val anchorInt = if (isAnchor) {
+            0
+        } else {
+            val anchorAddr = app.meshManager.getAnchorAddress() ?: return false
+            val ipInt = NativeAudioBridge.inetToNetworkInt(anchorAddr)
+            if (ipInt == 0) return false
+            ipInt
+        }
+
         // Android 14+ mandatory ordering: promote FGS with MEDIA_PROJECTION BEFORE getMediaProjection()
         promoteForeground(
             withMediaProjection = true,
@@ -194,22 +210,18 @@ class SyncWaveCoreService : Service() {
         NativeAudioBridge.nativeStopPlayback()
 
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val projection = mpm.getMediaProjection(resultCode, projectionData) ?: return false
+        val projection = mpm.getMediaProjection(resultCode, projectionData)
+        if (projection == null) {
+            rollbackFailedLiveCapture()
+            return false
+        }
 
         sourceMonitor.start()
         activeLiveStreamId = streamId
         activeLiveJitterMs = jitterMs
         app.meshManager.activeJitterMs = jitterMs
-        val anchorInt = if (isAnchor) {
-            0
-        } else {
-            val anchorAddr = app.meshManager.getAnchorAddress() ?: return false
-            val ipInt = NativeAudioBridge.inetToNetworkInt(anchorAddr)
-            if (ipInt == 0) return false
-            ipInt
-        }
 
-        return captureEngine?.startCapture(
+        val started = captureEngine?.startCapture(
             projection = projection,
             streamId = streamId,
             isAnchor = isAnchor,
@@ -236,6 +248,19 @@ class SyncWaveCoreService : Service() {
                 httpSidecar?.pushPcmFrame(pcmBytes, len)
             }
         ) == true
+
+        if (!started) {
+            runCatching { projection.stop() }
+            rollbackFailedLiveCapture()
+        }
+        return started
+    }
+
+    private fun rollbackFailedLiveCapture() {
+        sourceMonitor.stop()
+        val code = app.meshManager.currentTeamCode
+        val fallbackLabel = if (code.isNotBlank()) "Hosting • ROOM-$code" else "SyncWave Ready"
+        promoteForeground(withMediaProjection = false, statusText = fallbackLabel)
     }
 
     fun setHttpSidecarEnabled(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) {

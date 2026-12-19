@@ -209,6 +209,7 @@ class HomeFragment : Fragment(), RefreshableTab {
 
     private fun loadHistory() {
         val shell = activity as? MainShellActivity ?: return
+        if (dbExecutor.isShutdown) return
         dbExecutor.execute {
             val rows = shell.app.sessionDao.getAllSessionsNewestFirst()
             shell.runOnUiThread {
@@ -256,5 +257,10 @@ class HomeFragment : Fragment(), RefreshableTab {
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        dbExecutor.shutdownNow()
+        super.onDestroy()
     }
 }

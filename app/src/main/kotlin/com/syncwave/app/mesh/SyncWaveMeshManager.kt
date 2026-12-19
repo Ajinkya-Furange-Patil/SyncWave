@@ -430,7 +430,7 @@ class SyncWaveMeshManager(
                 ControlPacket.TYPE_SESSION_ENDED,
                 JSONObject().put("reason", "ANCHOR_CLOSED")
             )
-            transport.broadcastControlPacket(verifiedPeers.keys.toList(), packet.toUtf8Bytes())
+            transport.broadcastControlPacketAndFlush(verifiedPeers.keys.toList(), packet.toUtf8Bytes())
         }
 
         transport.stopAll()
@@ -555,14 +555,32 @@ class SyncWaveMeshManager(
         }
     }
 
+    fun nextStreamIdForRestart(): Int {
+        val next = djTokenManager.allocateNextStreamId(activeLiveStreamId)
+        activeLiveStreamId = next
+        if (NativeAudioBridge.isLoaded) {
+            if (isHost) {
+                NativeAudioBridge.nativeSetRelaySource(0, next)
+            }
+            NativeAudioBridge.nativeSetExpectedStreamId(next)
+        }
+        return next
+    }
+
     fun broadcastStreamStart(streamId: Int, jitterMs: Int, sourceApp: String) {
-        activeLiveStreamId = streamId
+        activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+        djTokenManager.syncObservedStream(activeLiveStreamId)
         activeJitterMs = jitterMs
         activeLiveSourceLabel = sourceApp
         activeTrackMeta = null
         activeTrackUri = null
-        val pkt = buildStreamStartPacket(streamId, jitterMs, sourceApp)
-        transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        if (isHost) {
+            val pkt = buildStreamStartPacket(streamId, jitterMs, sourceApp)
+            transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        } else if (verifiedPeers.containsKey(anchorEndpointId)) {
+            val pkt = buildStreamStartPacket(streamId, jitterMs, sourceApp)
+            transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
+        }
     }
 
     private fun buildStreamStartPacket(streamId: Int, jitterMs: Int, sourceApp: String): ControlPacket {
@@ -689,6 +707,20 @@ class SyncWaveMeshManager(
 
     private fun handleControlPacket(endpointId: String, jsonBytes: ByteArray) {
         val packet = ControlPacket.parse(String(jsonBytes, Charsets.UTF_8)) ?: return
+        val isVerified = verifiedPeers.containsKey(endpointId)
+        if (!isVerified) {
+            val allowedPreAuth = when (packet.type) {
+                ControlPacket.TYPE_HANDSHAKE_AUTH -> isHost
+                ControlPacket.TYPE_HANDSHAKE_CHALLENGE,
+                ControlPacket.TYPE_HANDSHAKE_OK -> !isHost
+                ControlPacket.TYPE_ERROR_REJECT -> true
+                else -> false
+            }
+            if (!allowedPreAuth) {
+                transport.disconnectEndpoint(endpointId)
+                return
+            }
+        }
         when (packet.type) {
             ControlPacket.TYPE_HANDSHAKE_CHALLENGE -> handleHandshakeChallenge(endpointId, packet.payload)
             ControlPacket.TYPE_HANDSHAKE_AUTH -> handleHandshakeAuth(endpointId, packet.payload)
@@ -755,13 +787,31 @@ class SyncWaveMeshManager(
                 }
             }
             ControlPacket.TYPE_STREAM_START -> {
+                if (isHost && endpointId != djTokenManager.activeDjId) return
                 val streamId = packet.payload.optInt("stream_id", 1)
                 val djId = packet.payload.optString("dj_id", DjTokenManager.ANCHOR_ID)
                 val jitter = packet.payload.optInt("jitter_ms", Constants.DEFAULT_JITTER_MS)
                 val source = packet.payload.optString("source_app", "System Audio")
                 activeJitterMs = jitter
+                activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+                djTokenManager.syncObservedStream(activeLiveStreamId, djId)
                 if (NativeAudioBridge.isLoaded) {
-                    NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                    if (isHost) {
+                        val djAddr = transport.getPeerAddresses()[endpointId]
+                        val djIpInt = NativeAudioBridge.inetToNetworkInt(djAddr)
+                        if (endpointId == djTokenManager.activeDjId && djIpInt != 0) {
+                            NativeAudioBridge.nativeSetRelaySource(djIpInt, streamId)
+                        }
+                    } else {
+                        NativeAudioBridge.nativeSetExpectedStreamId(streamId)
+                    }
+                }
+                if (isHost) {
+                    val others = verifiedPeers.keys.filter { it != endpointId }
+                    if (others.isNotEmpty()) {
+                        val relayPkt = buildStreamStartPacket(streamId, jitter, source)
+                        transport.broadcastControlPacket(others, relayPkt.toUtf8Bytes())
+                    }
                 }
                 recordLiveSourceHistory(source)
                 mainHandler.post { listener?.onStreamStarted(streamId, djId, jitter, source) }
@@ -788,6 +838,8 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_DJ_CHANGED -> {
                 val djId = packet.payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
                 val streamId = packet.payload.optInt("stream_id", 1)
+                activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+                djTokenManager.syncObservedStream(activeLiveStreamId, djId)
                 if (NativeAudioBridge.isLoaded) {
                     NativeAudioBridge.nativeSetExpectedStreamId(streamId)
                 }

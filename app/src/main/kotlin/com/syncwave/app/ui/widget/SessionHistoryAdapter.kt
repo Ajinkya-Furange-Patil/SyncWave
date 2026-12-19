@@ -3,6 +3,8 @@ package com.syncwave.app.ui.widget
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.syncwave.app.R
 import com.syncwave.app.data.SessionWithTracks
@@ -11,15 +13,24 @@ import com.syncwave.app.databinding.ItemSessionHistoryBinding
 class SessionHistoryAdapter(
     private val onSessionClicked: (SessionWithTracks) -> Unit = {},
     private val onDeleteClicked: (SessionWithTracks) -> Unit
-) : RecyclerView.Adapter<SessionHistoryAdapter.SessionVH>() {
+) : ListAdapter<SessionHistoryAdapter.HistoryUiRow, SessionHistoryAdapter.SessionVH>(DIFF_CALLBACK) {
 
-    private var items: List<SessionWithTracks> = emptyList()
+    data class HistoryUiRow(
+        val session: SessionWithTracks,
+        val isActive: Boolean
+    )
+
     private var activeRoomCode: String = ""
 
     fun submitList(list: List<SessionWithTracks>, activeCode: String = activeRoomCode) {
-        items = list
         activeRoomCode = activeCode
-        notifyDataSetChanged()
+        val rows = list.map { item ->
+            HistoryUiRow(
+                session = item,
+                isActive = activeCode.isNotBlank() && item.teamId == activeCode
+            )
+        }
+        super.submitList(rows)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SessionVH {
@@ -32,9 +43,10 @@ class SessionHistoryAdapter(
     }
 
     override fun onBindViewHolder(holder: SessionVH, position: Int) {
-        val item = items[position]
+        val row = getItem(position)
+        val item = row.session
         val ctx = holder.binding.root.context
-        val isActive = activeRoomCode.isNotBlank() && item.teamId == activeRoomCode
+        val isActive = row.isActive
 
         holder.binding.tvSessionTitle.text = "ROOM-${item.teamId} • ${item.role}"
         val trackSummary = item.tracks.joinToString(", ") { it.trackName }.ifBlank { "Room Session" }
@@ -61,7 +73,15 @@ class SessionHistoryAdapter(
         holder.binding.btnDeleteSession.setOnClickListener { onDeleteClicked(item) }
     }
 
-    override fun getItemCount(): Int = items.size
-
     class SessionVH(val binding: ItemSessionHistoryBinding) : RecyclerView.ViewHolder(binding.root)
+
+    companion object {
+        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<HistoryUiRow>() {
+            override fun areItemsTheSame(oldItem: HistoryUiRow, newItem: HistoryUiRow): Boolean =
+                oldItem.session.sessionId == newItem.session.sessionId
+
+            override fun areContentsTheSame(oldItem: HistoryUiRow, newItem: HistoryUiRow): Boolean =
+                oldItem == newItem
+        }
+    }
 }

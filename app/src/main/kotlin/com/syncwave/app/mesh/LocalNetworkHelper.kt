@@ -52,13 +52,15 @@ class LocalNetworkHelper(context: Context) {
         get() = hotspotReservation != null && instantHotspotSsid.isNotBlank()
 
     fun isLocalNetworkReady(): Boolean {
-        return wifiManager?.isWifiEnabled == true || RoomQrCodec.getLocalIpv4Addresses().isNotEmpty()
+        return wifiManager?.isWifiEnabled == true ||
+            isInstantHotspotActive ||
+            RadioCheckHelper.hasActiveWifiOrHotspotNetwork(appContext)
     }
 
     fun hasHotspotInterfaceActive(): Boolean {
+        if (RadioCheckHelper.isWifiApEnabledSafe(wifiManager)) return true
         val ifaces = RoomQrCodec.getLocalInterfaceIps()
-        if (ifaces.any { RoomQrCodec.isHotspotInterfaceName(it.ifaceName) }) return true
-        return wifiManager?.isWifiEnabled == false && ifaces.isNotEmpty()
+        return ifaces.any { RoomQrCodec.isHotspotInterfaceName(it.ifaceName) }
     }
 
     fun findActiveWifiNetwork(matchingIp: InetAddress? = null): Network? {
@@ -232,16 +234,14 @@ class LocalNetworkHelper(context: Context) {
     private fun extractCredentials(reservation: WifiManager.LocalOnlyHotspotReservation): Pair<String, String> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val cfg = reservation.softApConfiguration
-            if (cfg != null) {
-                val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    cfg.wifiSsid?.bytes?.let { String(it, Charsets.UTF_8) }.orEmpty()
-                } else {
-                    @Suppress("DEPRECATION")
-                    cfg.ssid.orEmpty()
-                }.removeSurrounding("\"")
-                val pass = cfg.passphrase.orEmpty()
-                return ssid to pass
-            }
+            val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                cfg.wifiSsid?.bytes?.let { String(it, Charsets.UTF_8) }.orEmpty()
+            } else {
+                @Suppress("DEPRECATION")
+                cfg.ssid.orEmpty()
+            }.removeSurrounding("\"")
+            val pass = cfg.passphrase.orEmpty()
+            return ssid to pass
         }
         @Suppress("DEPRECATION")
         val legacy = reservation.wifiConfiguration

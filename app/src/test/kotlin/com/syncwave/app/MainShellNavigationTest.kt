@@ -409,4 +409,75 @@ class MainShellNavigationTest {
         assertEquals(View.VISIBLE, diagBtn.visibility)
         diagBtn.performClick()
     }
+
+    @Test
+    fun `DEF-04 Wi-Fi OFF readiness check blocks cellular-only hosting and updates Home status cleanly`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiMgr.isWifiEnabled = false
+
+        val radios = com.syncwave.app.util.RadioCheckHelper.checkRadios(ctx)
+        assertFalse(radios.wifiEnabled)
+        assertFalse(radios.isLocalMeshReady)
+
+        val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
+        val activity = controller.get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val label = activity.findViewById<TextView>(R.id.tvReadinessLabel).text.toString()
+        assertFalse(label.contains("100% Network Ready"))
+        assertTrue(label.contains("Enable Wi-Fi or Hotspot"))
+        assertFalse(activity.startHostSession())
+    }
+
+    @Test
+    fun `DEF-06 openSavedRoom restores persisted KEY_LOCKED admission mode and DEF-05_07 preserve tab on recreate`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiMgr.isWifiEnabled = true
+        ctx.getSharedPreferences(Constants.PREFS_NAME, 0)
+            .edit()
+            .putString(Constants.PREF_ROOM_ADMISSION_MODE, RoomAdmissionMode.KEY_LOCKED.name)
+            .commit()
+
+        val controller = Robolectric.buildActivity(MainShellActivity::class.java).setup()
+        val activity = controller.get()
+        assertTrue(activity.openSavedRoom("2025", "HOST"))
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(RoomAdmissionMode.KEY_LOCKED, activity.app.meshManager.admissionMode)
+
+        // Single checked item invariant on BottomNavigationView (DEF-05)
+        activity.switchTab(R.id.nav_studio)
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val nav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
+        val checkedIds = (0 until nav.menu.size())
+            .map { nav.menu.getItem(it) }
+            .filter { it.isChecked }
+            .map { it.itemId }
+        assertEquals(listOf(R.id.nav_studio), checkedIds)
+
+        // Recreation preserves active Studio tab instead of reverting to Home (DEF-07)
+        controller.recreate()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val recreated = controller.get()
+        recreated.supportFragmentManager.executePendingTransactions()
+        assertTrue(recreated.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is StudioFragment)
+    }
+
+    @Test
+    fun `DEF-09 AppTourActivity fromOnboarding marks both tour and onboarded flags complete`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        ctx.getSharedPreferences(Constants.PREFS_NAME, 0).edit().clear().commit()
+
+        val intent = Intent(ctx, AppTourActivity::class.java)
+            .putExtra(AppTourActivity.EXTRA_FROM_ONBOARDING, true)
+        val tour = Robolectric.buildActivity(AppTourActivity::class.java, intent).setup().get()
+        tour.findViewById<View>(R.id.tvTourSkip).performClick()
+
+        val prefs = ctx.getSharedPreferences(Constants.PREFS_NAME, 0)
+        assertTrue(prefs.getBoolean(Constants.PREF_TOUR_COMPLETED, false))
+        assertTrue(prefs.getBoolean(Constants.PREF_ONBOARDED, false))
+    }
 }

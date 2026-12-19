@@ -24,6 +24,7 @@
                 android:id="@+id/ivHomeAvatar"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
+                android:contentDescription="@string/cd_profile_avatar"
                 android:src="@drawable/ic_avatar_wavey_coral" />
 
             <TextView
@@ -107,9 +108,10 @@
                     android:padding="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_card_eyes" />
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_nav_team" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -138,9 +140,10 @@
                     android:padding="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_card_eyes" />
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_qr_scan" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -169,9 +172,10 @@
                     android:padding="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_card_eyes" />
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_music_note" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -200,9 +204,10 @@
                     android:padding="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_card_eyes" />
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_history_clock" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -235,6 +240,7 @@
                 <ImageView
                     android:layout_width="32dp"
                     android:layout_height="32dp"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_nav_studio" />
 
                 <LinearLayout

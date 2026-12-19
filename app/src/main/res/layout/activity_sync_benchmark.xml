@@ -129,7 +129,7 @@
                             android:layout_height="wrap_content"
                             android:text="LIVE ENGINE SKEW"
                             android:textColor="@color/sw_text_secondary"
-                            android:textSize="10.5sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -172,7 +172,7 @@
                             android:layout_height="wrap_content"
                             android:text="LOCAL TRACK &amp; RAM"
                             android:textColor="@color/sw_text_secondary"
-                            android:textSize="10.5sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -215,7 +215,7 @@
                         android:layout_height="wrap_content"
                         android:text="RESAMPLER &amp; UDP AEAD HEALTH"
                         android:textColor="@color/sw_text_secondary"
-                        android:textSize="10.5sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView

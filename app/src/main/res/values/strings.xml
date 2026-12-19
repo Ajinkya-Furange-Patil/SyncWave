@@ -209,4 +209,12 @@
     <string name="widget_idle_sub">Offline • Tap Open to Host or Join</string>
     <string name="widget_open">Open</string>
     <string name="widget_stop">Stop</string>
+
+    <!-- Accessibility Descriptions -->
+    <string name="cd_prev_track">Restart Track</string>
+    <string name="cd_play_pause_track">Play or Pause Track</string>
+    <string name="cd_next_track">Choose Another Track</string>
+    <string name="cd_dj_crown">Active DJ</string>
+    <string name="cd_buffered_ready">Track buffered and ready</string>
+    <string name="cd_profile_avatar">User Profile Avatar</string>
 </resources>

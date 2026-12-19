@@ -15,7 +15,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -119,7 +118,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         if (res.resultCode == Activity.RESULT_OK && res.data != null) {
             val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             val jitter = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-            val streamId = app.meshManager.djTokenManager.activeStreamId
+            val streamId = app.meshManager.nextStreamIdForRestart()
             val ok = coreService?.startLiveCaptureAsDj(
                 resultCode = res.resultCode,
                 projectionData = res.data!!,
@@ -136,10 +135,10 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 app.meshManager.broadcastStreamStart(streamId, jitter, activeSourceLabel)
                 switchTab(R.id.nav_studio)
             } else {
-                Toast.makeText(this, "Failed to start Live Audio Capture", Toast.LENGTH_SHORT).show()
+                WaveyDialogs.showToast(this, "Failed to start Live Audio Capture")
             }
         } else {
-            Toast.makeText(this, "Screen/Audio capture consent cancelled", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "Screen/Audio capture consent cancelled")
         }
     }
 
@@ -169,12 +168,13 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             true
         }
 
-        val initialTab = when (intent.getStringExtra("tab")) {
+        val defaultTab = when (intent.getStringExtra("tab")) {
             "TEAM" -> R.id.nav_team
             "STUDIO" -> R.id.nav_studio
             "PROFILE" -> R.id.nav_profile
             else -> R.id.nav_home
         }
+        val initialTab = savedInstanceState?.getInt("active_tab_id", defaultTab) ?: defaultTab
         switchTab(initialTab, updateNav = true)
 
         when (intent.getStringExtra("action")) {
@@ -183,6 +183,11 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "PICK_TRACK" -> launchAudioPicker()
         }
         handleOpenSavedRoomIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("active_tab_id", activeTabId)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -200,11 +205,17 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun switchTab(menuItemId: Int, updateNav: Boolean = true) {
         activeTabId = menuItemId
+        updatingNavSelection = true
         if (updateNav && binding.bottomNav.selectedItemId != menuItemId) {
-            updatingNavSelection = true
             binding.bottomNav.selectedItemId = menuItemId
-            updatingNavSelection = false
         }
+        val menu = binding.bottomNav.menu
+        for (i in 0 until menu.size()) {
+            val mItem = menu.getItem(i)
+            mItem.isChecked = (mItem.itemId == menuItemId)
+        }
+        updatingNavSelection = false
+        binding.bottomNav.clearFocus()
         val target: Fragment = when (menuItemId) {
             R.id.nav_team -> teamFragment
             R.id.nav_studio -> studioFragment
@@ -214,6 +225,19 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragmentContainer, target)
             .commitAllowingStateLoss()
+    }
+
+    private fun restoreHostPoliciesFromPrefs() {
+        val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+        app.meshManager.djTokenManager.requireHostApproval =
+            prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
+        val savedMode = runCatching {
+            RoomAdmissionMode.valueOf(
+                prefs.getString(Constants.PREF_ROOM_ADMISSION_MODE, RoomAdmissionMode.ASK_HOST.name)
+                    ?: RoomAdmissionMode.ASK_HOST.name
+            )
+        }.getOrDefault(RoomAdmissionMode.ASK_HOST)
+        app.meshManager.updateAdmissionMode(savedMode)
     }
 
     fun startHostSession(): Boolean {
@@ -230,23 +254,14 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             }
             return false
         }
-        val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
-        app.meshManager.djTokenManager.requireHostApproval =
-            prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
-        val savedMode = runCatching {
-            RoomAdmissionMode.valueOf(
-                prefs.getString(Constants.PREF_ROOM_ADMISSION_MODE, RoomAdmissionMode.ASK_HOST.name)
-                    ?: RoomAdmissionMode.ASK_HOST.name
-            )
-        }.getOrDefault(RoomAdmissionMode.ASK_HOST)
-        app.meshManager.updateAdmissionMode(savedMode)
+        restoreHostPoliciesFromPrefs()
 
         val code = app.meshManager.generateTeamCode()
         activeDjLabel = "You (Host)"
         app.meshManager.startHosting(code)
         coreService?.syncRoomNotification()
         switchTab(R.id.nav_team)
-        Toast.makeText(this, "Hosting ROOM-$code", Toast.LENGTH_SHORT).show()
+        WaveyDialogs.showToast(this, "Hosting ROOM-$code")
         return true
     }
 
@@ -258,7 +273,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         val currentCode = app.meshManager.currentTeamCode
         if (currentCode == teamId) {
             switchTab(R.id.nav_team)
-            Toast.makeText(this, "Opened active ROOM-$teamId", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "Opened active ROOM-$teamId")
             return true
         }
 
@@ -286,23 +301,21 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             app.meshManager.startJoining(teamId)
             coreService?.syncRoomNotification()
             switchTab(R.id.nav_team)
-            Toast.makeText(this, "Connecting to ROOM-$teamId…", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "Connecting to ROOM-$teamId…")
         } else {
-            val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
-            app.meshManager.djTokenManager.requireHostApproval =
-                prefs.getBoolean(Constants.PREF_REQUIRE_DJ_APPROVAL, true)
+            restoreHostPoliciesFromPrefs()
             activeDjLabel = "You (Host)"
             app.meshManager.startHosting(teamCode = teamId, reuseExistingSession = true)
             coreService?.syncRoomNotification()
             switchTab(R.id.nav_team)
-            Toast.makeText(this, "Hosting ROOM-$teamId", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "Hosting ROOM-$teamId")
         }
         return true
     }
 
     fun startLiveAnyAppHost() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            Toast.makeText(this, "Universal Live Capture requires Android 10+", Toast.LENGTH_LONG).show()
+            WaveyDialogs.showToast(this, "Universal Live Capture requires Android 10+", android.widget.Toast.LENGTH_LONG)
             return
         }
         if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
@@ -313,7 +326,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
         }.onFailure {
-            Toast.makeText(this, "Unable to open audio capture prompt", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "Unable to open audio capture prompt")
         }
     }
 
@@ -324,7 +337,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         runCatching {
             audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*"))
         }.onFailure {
-            Toast.makeText(this, "Unable to open audio file picker", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "Unable to open audio file picker")
         }
     }
 
@@ -412,7 +425,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             }
             if (fileSize < Constants.MIN_TRACK_BYTES || fileSize > Constants.MAX_TRACK_BYTES) {
                 runOnUiThread {
-                    Toast.makeText(this, "Track must be between 1 KB and 100 MB", Toast.LENGTH_LONG).show()
+                    WaveyDialogs.showToast(this, "Track must be between 1 KB and 100 MB", android.widget.Toast.LENGTH_LONG)
                 }
                 return@execute
             }
@@ -456,7 +469,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 studioFragment.updateStaticWaveform(peaks)
                 app.meshManager.broadcastLocalTrack(uri, meta)
                 if (fileSize > Constants.ADVISORY_TRACK_BYTES) {
-                    Toast.makeText(this, "Large file (>25 MB): transfer may take longer", Toast.LENGTH_SHORT).show()
+                    WaveyDialogs.showToast(this, "Large file (>25 MB): transfer may take longer")
                 }
                 refreshVisibleFragment()
             }
@@ -475,16 +488,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             WaveyDialogs.showAction(
                 context = this,
                 title = "Background Streaming Reliability",
-                message = "Allow unrestricted background battery so Android does not pause Wi-Fi audio when screen turns off.",
-                positiveLabel = "Allow",
+                message = "Allow unrestricted background battery for SyncWave in Device settings so Android does not pause Wi-Fi audio when screen turns off.",
+                positiveLabel = "Open Settings",
                 negativeLabel = "Later"
             ) {
                 runCatching {
-                    startActivity(
-                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                            data = Uri.parse("package:$packageName")
-                        }
-                    )
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
             }
         }
@@ -517,19 +526,19 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onJoinApprovalPrompt(request: PendingJoinRequest) {
         pendingJoinRequest = request
-        Toast.makeText(this, getString(R.string.join_request_fmt, request.deviceName), Toast.LENGTH_SHORT).show()
+        WaveyDialogs.showToast(this, getString(R.string.join_request_fmt, request.deviceName))
         refreshVisibleFragment()
     }
 
     override fun onDjDecisionReceived(approved: Boolean, reason: String) {
         if (approved && !app.meshManager.isHost) {
-            Toast.makeText(this, "DJ Approved! Select Live Capture or Track", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "DJ Approved! Select Live Capture or Track")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
             }
         } else if (!approved) {
-            Toast.makeText(this, "DJ Request $reason", Toast.LENGTH_SHORT).show()
+            WaveyDialogs.showToast(this, "DJ Request $reason")
         }
     }
 
@@ -575,18 +584,18 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onSessionEnded(reason: String) {
-        Toast.makeText(this, "Session ended ($reason)", Toast.LENGTH_SHORT).show()
+        WaveyDialogs.showToast(this, "Session ended ($reason)")
         clearSessionUiState()
         refreshVisibleFragment()
         switchTab(R.id.nav_home)
     }
 
     override fun onDiscoveryTimedOut() {
-        Toast.makeText(this, getString(R.string.team_not_found_retry), Toast.LENGTH_SHORT).show()
+        WaveyDialogs.showToast(this, R.string.team_not_found_retry)
     }
 
     override fun onError(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        WaveyDialogs.showToast(this, message)
     }
 
     override fun onRoomQrUpdated(qrPayload: String) {
@@ -594,8 +603,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onDestroy() {
+        if (app.meshManager.listener === this) {
+            app.meshManager.listener = null
+        }
+        coreService?.liveUiListener = null
         if (serviceBound) {
-            unbindService(serviceConn)
+            runCatching { unbindService(serviceConn) }
             serviceBound = false
         }
         bgExecutor.shutdownNow()
