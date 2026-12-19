@@ -25,6 +25,7 @@ import com.syncwave.app.sync.ClockSyncProtocol
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
 import com.syncwave.app.widget.SyncWaveWidgetProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.InetAddress
@@ -32,6 +33,7 @@ import java.security.KeyPair
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -121,6 +123,20 @@ class SyncWaveMeshManager(
     private var activeLiveStreamId: Int = 1
 
     @Volatile
+    var localMemberEndpointId: String = ""
+        private set
+    @Volatile
+    var hostDisplayName: String = ""
+        private set
+    @Volatile
+    var activeDjDisplayName: String = ""
+        private set
+    private val latestRoomRoster = CopyOnWriteArrayList<PeerDevice>()
+
+    val isRoomConnected: Boolean
+        get() = currentTeamCode.isNotBlank() && (verifiedPeers.isNotEmpty() || latestRoomRoster.isNotEmpty())
+
+    @Volatile
     var admissionMode: RoomAdmissionMode = RoomAdmissionMode.ASK_HOST
     @Volatile
     var roomSecret: String = ""
@@ -185,6 +201,29 @@ class SyncWaveMeshManager(
         }
 
         override fun onFileReceived(endpointId: String, meta: TrackMetadata, file: File) {
+            if (isHost) {
+                if (endpointId != djTokenManager.activeDjId) return
+                val actualSha = HashUtils.sha256Hex(file)
+                if (meta.sha256.isNotBlank() && !actualSha.equals(meta.sha256, ignoreCase = true)) {
+                    mainHandler.post { listener?.onError("Shared song verification failed") }
+                    return
+                }
+                activeTrackMeta = meta
+                activeTrackUri = Uri.fromFile(file)
+                activeLiveSourceLabel = null
+                verifiedPeers[endpointId]?.let { existing ->
+                    verifiedPeers[endpointId] = existing.copy(bufferedReady = true, bufferProgressPct = 100)
+                }
+                val others = verifiedPeers.keys.filter { it != endpointId }
+                if (others.isNotEmpty()) {
+                    transport.sendFile(others, Uri.fromFile(file), meta)
+                }
+                broadcastRoomRoster()
+                notifyPeers()
+                mainHandler.post { listener?.onTrackReadyForPlayback(meta, file) }
+                return
+            }
+
             val ack = buildPacket(
                 ControlPacket.TYPE_BUFFERED_READY,
                 JSONObject()
@@ -262,12 +301,15 @@ class SyncWaveMeshManager(
 
     fun startHosting(
         teamCode: String = generateTeamCode(),
-        deviceName: String = Build.MODEL,
+        deviceName: String = localDisplayName(),
         reuseExistingSession: Boolean = false
     ) {
         stopSession(broadcastEnd = false)
         isHost = true
         currentTeamCode = teamCode
+        localMemberEndpointId = DjTokenManager.ANCHOR_ID
+        hostDisplayName = deviceName
+        activeDjDisplayName = deviceName
         clockSync.reset()
         nextMemberSlot.set(1)
 
@@ -317,7 +359,40 @@ class SyncWaveMeshManager(
     }
 
     fun getPeerSnapshot(): List<PeerDevice> {
-        return verifiedPeers.values.toList()
+        return getRoomRosterOrPeers()
+    }
+
+    fun getRoomRosterOrPeers(): List<PeerDevice> {
+        if (isHost) return verifiedPeers.values.toList()
+        return if (latestRoomRoster.isNotEmpty()) latestRoomRoster.toList() else verifiedPeers.values.toList()
+    }
+
+    fun localDisplayName(): String {
+        val raw = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(Constants.PREF_USER_NAME, "").orEmpty().trim()
+        val fallback = Build.MODEL?.trim().orEmpty().ifBlank { "Phone" }
+        return if (raw.isBlank() || raw == "SyncWave User") fallback else raw
+    }
+
+    fun isLocalActiveDj(): Boolean {
+        return if (isHost) {
+            djTokenManager.activeDjId == DjTokenManager.ANCHOR_ID
+        } else {
+            localMemberEndpointId.isNotBlank() && djTokenManager.activeDjId == localMemberEndpointId
+        }
+    }
+
+    fun currentDjDisplayLabel(): String {
+        if (isLocalActiveDj()) {
+            return if (isHost) "You (Host)" else "You (${localDisplayName()})"
+        }
+        val djId = djTokenManager.activeDjId
+        if (djId == DjTokenManager.ANCHOR_ID) {
+            return hostDisplayName.ifBlank { "Host" }
+        }
+        return verifiedPeers[djId]?.deviceName
+            ?: latestRoomRoster.firstOrNull { it.endpointId == djId }?.deviceName
+            ?: activeDjDisplayName.ifBlank { "Friend" }
     }
 
     fun kickPeer(endpointId: String) {
@@ -368,13 +443,17 @@ class SyncWaveMeshManager(
         }
     }
 
-    fun startJoining(teamCode: String, deviceName: String = Build.MODEL, passcode: String = "") {
+    fun startJoining(teamCode: String, deviceName: String = localDisplayName(), passcode: String = "") {
         require(Constants.TEAM_CODE_REGEX.matches(teamCode)) { "Room ID must be 4 digits" }
         stopSession(broadcastEnd = false)
         isHost = false
         currentTeamCode = teamCode
         joinQrSecret = ""
         joinPasscode = passcode.trim()
+        localMemberEndpointId = ""
+        hostDisplayName = ""
+        activeDjDisplayName = ""
+        latestRoomRoster.clear()
         anchorEndpointId = DjTokenManager.ANCHOR_ID
         clockSync.reset()
 
@@ -382,13 +461,17 @@ class SyncWaveMeshManager(
         transport.startJoining(teamCode, deviceName, transportCallback)
     }
 
-    fun startJoiningFromQr(qrPayload: String, deviceName: String = Build.MODEL): String? {
+    fun startJoiningFromQr(qrPayload: String, deviceName: String = localDisplayName()): String? {
         val parsed = RoomQrCodec.parse(qrPayload) ?: return null
         stopSession(broadcastEnd = false)
         isHost = false
         currentTeamCode = parsed.roomCode
         joinQrSecret = parsed.roomSecret
         joinPasscode = ""
+        localMemberEndpointId = ""
+        hostDisplayName = ""
+        activeDjDisplayName = ""
+        latestRoomRoster.clear()
         anchorEndpointId = DjTokenManager.ANCHOR_ID
         clockSync.reset()
 
@@ -451,11 +534,15 @@ class SyncWaveMeshManager(
         joinQrSecret = ""
         joinPasscode = ""
         verifiedPeers.clear()
+        latestRoomRoster.clear()
         pingSamples.clear()
         activeTrackMeta = null
         activeTrackUri = null
         activeLiveSourceLabel = null
         activeLiveStreamId = 1
+        localMemberEndpointId = ""
+        hostDisplayName = ""
+        activeDjDisplayName = ""
         currentTeamCode = ""
         currentRoomQrPayload = ""
         currentSessionId = -1L
@@ -483,14 +570,22 @@ class SyncWaveMeshManager(
     }
 
     fun broadcastLocalTrack(uri: Uri, meta: TrackMetadata) {
+        if (!isLocalActiveDj() && !isHost) return
         activeTrackMeta = meta
         activeTrackUri = uri
         activeLiveSourceLabel = null
         val metaPacket = buildTrackMetadataPacket(meta)
-        val targets = verifiedPeers.keys.toList()
+        val targets = if (isHost) {
+            verifiedPeers.keys.toList()
+        } else {
+            listOfNotNull(anchorEndpointId.takeIf { verifiedPeers.containsKey(it) })
+        }
         transport.broadcastControlPacket(targets, metaPacket.toUtf8Bytes())
         if (targets.isNotEmpty()) {
             transport.sendFile(targets, uri, meta)
+        }
+        if (isHost) {
+            broadcastRoomRoster()
         }
 
         dbExecutor.execute {
@@ -520,6 +615,7 @@ class SyncWaveMeshManager(
     }
 
     fun broadcastPlaybackCommand(command: String, targetTimeMs: Long, positionMs: Long) {
+        if (!isLocalActiveDj() && !isHost) return
         val pkt = buildPacket(
             ControlPacket.TYPE_PLAYBACK_CMD,
             JSONObject().apply {
@@ -528,13 +624,15 @@ class SyncWaveMeshManager(
                 put("position_ms", positionMs)
             }
         )
-        transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        if (isHost) {
+            transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        } else if (verifiedPeers.containsKey(anchorEndpointId)) {
+            transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
+        }
     }
 
     fun broadcastPositionHeartbeat(hostElapsedMs: Long, positionMs: Long, isPlaying: Boolean) {
-        if (!isHost) return
-        val targets = verifiedPeers.keys.toList()
-        if (targets.isEmpty()) return
+        if (!isLocalActiveDj() && !isHost) return
         val pkt = buildPacket(
             ControlPacket.TYPE_POSITION_HEARTBEAT,
             JSONObject().apply {
@@ -543,7 +641,13 @@ class SyncWaveMeshManager(
                 put("is_playing", isPlaying)
             }
         )
-        transport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
+        if (isHost) {
+            val targets = verifiedPeers.keys.toList()
+            if (targets.isEmpty()) return
+            transport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
+        } else if (verifiedPeers.containsKey(anchorEndpointId)) {
+            transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
+        }
     }
 
     fun requestClockSyncBurstNow() {
@@ -600,13 +704,31 @@ class SyncWaveMeshManager(
     }
 
     fun broadcastStreamSilence(sourceApp: String) {
-        val targets = verifiedPeers.keys.toList()
+        val targets = if (isHost) {
+            verifiedPeers.keys.toList()
+        } else {
+            listOfNotNull(anchorEndpointId.takeIf { verifiedPeers.containsKey(it) })
+        }
         if (targets.isEmpty()) return
         val pkt = buildPacket(
             ControlPacket.TYPE_STREAM_SILENCE,
             JSONObject().put("source_app", sourceApp)
         )
         transport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
+    }
+
+    fun yieldDjControl() {
+        if (isHost) return
+        activeLiveSourceLabel = null
+        activeTrackMeta = null
+        activeTrackUri = null
+        if (verifiedPeers.containsKey(anchorEndpointId)) {
+            val pkt = buildPacket(
+                ControlPacket.TYPE_DJ_REVOKE,
+                JSONObject().put("reason", "YIELDED")
+            )
+            transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
+        }
     }
 
     fun sendOutputUpdate(type: AudioOutputType, label: String) {
@@ -622,12 +744,12 @@ class SyncWaveMeshManager(
         transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
     }
 
-    fun requestDjRole(mode: ShareMode, deviceName: String = Build.MODEL) {
+    fun requestDjRole(mode: ShareMode, deviceName: String = localDisplayName()) {
         if (isHost) return
         val pkt = buildPacket(
             ControlPacket.TYPE_DJ_REQUEST,
             JSONObject().apply {
-                put("requester_id", deviceName)
+                put("requester_id", localMemberEndpointId.ifBlank { deviceName })
                 put("device_name", deviceName)
                 put("mode", mode.name)
             }
@@ -701,6 +823,7 @@ class SyncWaveMeshManager(
 
         if (isHost) {
             djTokenManager.onPeerDisconnected(endpointId, this)
+            broadcastRoomRoster()
         }
         notifyPeers()
     }
@@ -730,9 +853,26 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_SYNC_RESULT -> {
                 val theta = packet.payload.optLong("theta_ms", 0L)
                 val rtt = packet.payload.optLong("rtt_ms", 0L)
+                val qual = runCatching {
+                    com.syncwave.app.model.SyncQuality.valueOf(
+                        packet.payload.optString("quality", com.syncwave.app.model.SyncQuality.GOOD.name)
+                    )
+                }.getOrDefault(com.syncwave.app.model.SyncQuality.GOOD)
                 clockSync.applyCalibration(theta, rtt)
                 if (NativeAudioBridge.isLoaded) {
                     NativeAudioBridge.nativeSetSyncParams(theta, activeJitterMs, userOffsetMs)
+                }
+                if (!isHost) {
+                    verifiedPeers[anchorEndpointId]?.let { existing ->
+                        verifiedPeers[anchorEndpointId] = existing.copy(syncRttMs = rtt, syncQuality = qual)
+                    }
+                    for (i in 0 until latestRoomRoster.size) {
+                        val item = latestRoomRoster[i]
+                        if (item.isHostDevice) {
+                            latestRoomRoster[i] = item.copy(syncRttMs = rtt, syncQuality = qual)
+                        }
+                    }
+                    notifyPeers()
                 }
             }
             ControlPacket.TYPE_OUTPUT_UPDATE -> {
@@ -742,10 +882,12 @@ class SyncWaveMeshManager(
                 val label = packet.payload.optString("device_label", "Speaker")
                 verifiedPeers[endpointId]?.let { existing ->
                     verifiedPeers[endpointId] = existing.copy(outputType = outType, outputLabel = label)
+                    if (isHost) broadcastRoomRoster()
                     notifyPeers()
                 }
             }
             ControlPacket.TYPE_TRACK_METADATA -> {
+                if (isHost && endpointId != djTokenManager.activeDjId) return
                 val meta = TrackMetadata(
                     trackUuid = packet.payload.optString("track_uuid"),
                     fileName = packet.payload.optString("file_name"),
@@ -757,6 +899,14 @@ class SyncWaveMeshManager(
                     sha256 = packet.payload.optString("sha256")
                 )
                 activeTrackMeta = meta
+                activeLiveSourceLabel = null
+                if (isHost) {
+                    val others = verifiedPeers.keys.filter { it != endpointId }
+                    if (others.isNotEmpty()) {
+                        transport.broadcastControlPacket(others, buildTrackMetadataPacket(meta).toUtf8Bytes())
+                    }
+                    broadcastRoomRoster()
+                }
                 recordLiveSourceHistory(meta.title)
                 mainHandler.post { listener?.onTrackMetadataReceived(meta) }
             }
@@ -767,23 +917,52 @@ class SyncWaveMeshManager(
                         bufferedReady = ready,
                         bufferProgressPct = if (ready) 100 else 0
                     )
+                    if (isHost) broadcastRoomRoster()
                     notifyPeers()
                 }
             }
             ControlPacket.TYPE_PLAYBACK_CMD -> {
+                if (isHost && endpointId != djTokenManager.activeDjId) return
                 val cmd = packet.payload.optString("command")
                 val targetTime = packet.payload.optLong("target_time")
                 val posMs = packet.payload.optLong("position_ms")
+                if (isHost) {
+                    val others = verifiedPeers.keys.filter { it != endpointId }
+                    if (others.isNotEmpty()) {
+                        val relayPkt = buildPacket(
+                            ControlPacket.TYPE_PLAYBACK_CMD,
+                            JSONObject().apply {
+                                put("command", cmd)
+                                put("target_time", targetTime)
+                                put("position_ms", posMs)
+                            }
+                        )
+                        transport.broadcastControlPacket(others, relayPkt.toUtf8Bytes())
+                    }
+                }
                 mainHandler.post { listener?.onPlaybackCommandReceived(cmd, targetTime, posMs) }
             }
             ControlPacket.TYPE_POSITION_HEARTBEAT -> {
-                if (!isHost) {
-                    val hostElapsed = packet.payload.optLong("host_elapsed_ms")
-                    val posMs = packet.payload.optLong("position_ms")
-                    val isPlaying = packet.payload.optBoolean("is_playing", false)
-                    mainHandler.post {
-                        listener?.onPositionHeartbeatReceived(hostElapsed, posMs, isPlaying)
+                if (isHost && endpointId != djTokenManager.activeDjId) return
+                val hostElapsed = packet.payload.optLong("host_elapsed_ms")
+                val posMs = packet.payload.optLong("position_ms")
+                val isPlaying = packet.payload.optBoolean("is_playing", false)
+                if (isHost) {
+                    val others = verifiedPeers.keys.filter { it != endpointId }
+                    if (others.isNotEmpty()) {
+                        val relayPkt = buildPacket(
+                            ControlPacket.TYPE_POSITION_HEARTBEAT,
+                            JSONObject().apply {
+                                put("host_elapsed_ms", hostElapsed)
+                                put("position_ms", posMs)
+                                put("is_playing", isPlaying)
+                            }
+                        )
+                        transport.broadcastControlPacket(others, relayPkt.toUtf8Bytes())
                     }
+                }
+                mainHandler.post {
+                    listener?.onPositionHeartbeatReceived(hostElapsed, posMs, isPlaying)
                 }
             }
             ControlPacket.TYPE_STREAM_START -> {
@@ -794,6 +973,9 @@ class SyncWaveMeshManager(
                 val source = packet.payload.optString("source_app", "System Audio")
                 activeJitterMs = jitter
                 activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+                activeLiveSourceLabel = source
+                activeTrackMeta = null
+                activeTrackUri = null
                 djTokenManager.syncObservedStream(activeLiveStreamId, djId)
                 if (NativeAudioBridge.isLoaded) {
                     if (isHost) {
@@ -812,12 +994,24 @@ class SyncWaveMeshManager(
                         val relayPkt = buildStreamStartPacket(streamId, jitter, source)
                         transport.broadcastControlPacket(others, relayPkt.toUtf8Bytes())
                     }
+                    broadcastRoomRoster()
                 }
                 recordLiveSourceHistory(source)
                 mainHandler.post { listener?.onStreamStarted(streamId, djId, jitter, source) }
             }
             ControlPacket.TYPE_STREAM_SILENCE -> {
+                if (isHost && endpointId != djTokenManager.activeDjId) return
                 val src = packet.payload.optString("source_app", "Standby")
+                if (isHost) {
+                    val others = verifiedPeers.keys.filter { it != endpointId }
+                    if (others.isNotEmpty()) {
+                        val relay = buildPacket(
+                            ControlPacket.TYPE_STREAM_SILENCE,
+                            JSONObject().put("source_app", src)
+                        )
+                        transport.broadcastControlPacket(others, relay.toUtf8Bytes())
+                    }
+                }
                 mainHandler.post { listener?.onStreamSilence(src) }
             }
             ControlPacket.TYPE_DJ_REQUEST -> {
@@ -830,21 +1024,56 @@ class SyncWaveMeshManager(
                     )
                 }
             }
+            ControlPacket.TYPE_DJ_REVOKE -> {
+                if (isHost && endpointId == djTokenManager.activeDjId) {
+                    djTokenManager.reclaimDjByAnchor(this)
+                }
+            }
             ControlPacket.TYPE_DJ_DECISION -> {
                 val approved = packet.payload.optBoolean("approved", false)
                 val reason = packet.payload.optString("reason", "")
+                val assignedId = packet.payload.optString("assigned_dj_id", "")
+                val streamId = packet.payload.optInt("stream_id", activeLiveStreamId)
+                if (approved && !isHost) {
+                    if (assignedId.isNotBlank()) {
+                        localMemberEndpointId = assignedId
+                    }
+                    activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+                    activeDjDisplayName = localDisplayName()
+                    djTokenManager.syncObservedStream(
+                        activeLiveStreamId,
+                        localMemberEndpointId.ifBlank { djTokenManager.activeDjId }
+                    )
+                }
                 mainHandler.post { listener?.onDjDecisionReceived(approved, reason) }
             }
             ControlPacket.TYPE_DJ_CHANGED -> {
                 val djId = packet.payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
+                val djName = packet.payload.optString("active_dj_name", "").trim()
                 val streamId = packet.payload.optInt("stream_id", 1)
                 activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+                if (djName.isNotBlank()) {
+                    activeDjDisplayName = djName
+                }
                 djTokenManager.syncObservedStream(activeLiveStreamId, djId)
                 if (NativeAudioBridge.isLoaded) {
                     NativeAudioBridge.nativeSetExpectedStreamId(streamId)
                 }
+                verifiedPeers.replaceAll { _, peer ->
+                    val matchHost = peer.isHostDevice && djId == DjTokenManager.ANCHOR_ID
+                    val matchPeer = !peer.isHostDevice && peer.endpointId == djId
+                    peer.copy(isActiveDj = matchHost || matchPeer)
+                }
+                for (i in 0 until latestRoomRoster.size) {
+                    val item = latestRoomRoster[i]
+                    val matchHost = item.isHostDevice && djId == DjTokenManager.ANCHOR_ID
+                    val matchPeer = !item.isHostDevice && item.endpointId == djId
+                    latestRoomRoster[i] = item.copy(isActiveDj = matchHost || matchPeer)
+                }
+                notifyPeers()
                 mainHandler.post { listener?.onActiveDjUpdated(djId, streamId) }
             }
+            ControlPacket.TYPE_ROOM_ROSTER -> handleRoomRoster(packet.payload)
             ControlPacket.TYPE_SESSION_ENDED -> {
                 val reason = packet.payload.optString("reason", "HOST_CLOSED")
                 stopSession(broadcastEnd = false)
@@ -932,7 +1161,7 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_HANDSHAKE_AUTH,
             JSONObject().apply {
                 put("room_code", currentTeamCode)
-                put("device_name", Build.MODEL)
+                put("device_name", localDisplayName())
                 put("output_type", localOutputType.name)
                 put("nonce_m", nonceMHex)
                 put("ecdh_pub_m", pubM)
@@ -1053,11 +1282,25 @@ class SyncWaveMeshManager(
         val aad = "SW3_AUDIO_KEY|$currentTeamCode|${sessionKeys.senderSlot}".toByteArray(Charsets.UTF_8)
         val (cipher, tag) = ChaCha20Poly1305.seal(sessionKeys.ctrlHostToMember, encNonce, aad, audioKey)
 
+        val rawHostName = localDisplayName()
+        val shareModeWire = when {
+            activeTrackMeta != null -> ShareMode.LOCAL_FILE.name
+            !activeLiveSourceLabel.isNullOrBlank() -> ShareMode.LIVE_ANY_APP.name
+            else -> ""
+        }
         val ack = buildPacket(
             ControlPacket.TYPE_HANDSHAKE_OK,
             JSONObject().apply {
                 put("room_code", currentTeamCode)
-                put("device_name", Build.MODEL)
+                put("device_name", rawHostName)
+                put("assigned_endpoint_id", endpointId)
+                put("active_dj_id", djTokenManager.activeDjId)
+                put("active_dj_name", rawActiveDjName(djTokenManager.activeDjId))
+                put("active_stream_id", activeLiveStreamId)
+                put("jitter_ms", activeJitterMs)
+                put("share_mode", shareModeWire)
+                put("track_title", activeTrackMeta?.title.orEmpty())
+                put("source_app", activeLiveSourceLabel.orEmpty())
                 put("mac_h", macH)
                 put("sender_slot", sessionKeys.senderSlot)
                 put("enc_audio_nonce", Base64.getEncoder().encodeToString(encNonce))
@@ -1088,6 +1331,7 @@ class SyncWaveMeshManager(
             val peerIp = transport.getPeerAddresses()[endpointId]
             transport.networkHelper.bindProcessForSession(isHost = true, peerIp = peerIp)
             updateNativePeerTargets()
+            broadcastRoomRoster()
             notifyPeers()
 
             dbExecutor.execute {
@@ -1158,13 +1402,35 @@ class SyncWaveMeshManager(
         pendingAuthTimers.remove(endpointId)?.let { mainHandler.removeCallbacks(it) }
         transport.markHandshakeVerified()
 
-        val devName = payload.optString("device_name", "Host")
-        verifiedPeers[endpointId] = PeerDevice(
+        val devName = payload.optString("device_name", "Host").ifBlank { "Host" }
+        val assignedId = payload.optString("assigned_endpoint_id", "")
+        val initDjId = payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
+        val initDjName = payload.optString("active_dj_name", devName).ifBlank { devName }
+        val initStreamId = payload.optInt("active_stream_id", 1)
+        val initJitter = payload.optInt("jitter_ms", Constants.DEFAULT_JITTER_MS)
+        val initSource = payload.optString("source_app", "")
+
+        localMemberEndpointId = assignedId
+        hostDisplayName = devName
+        activeDjDisplayName = initDjName
+        activeLiveStreamId = maxOf(activeLiveStreamId, initStreamId)
+        activeJitterMs = initJitter
+        if (initSource.isNotBlank()) {
+            activeLiveSourceLabel = initSource
+        }
+        djTokenManager.syncObservedStream(activeLiveStreamId, initDjId)
+
+        val hostPeer = PeerDevice(
             endpointId = endpointId,
             deviceName = devName,
             outputType = AudioOutputType.SPEAKER,
-            outputLabel = "Speaker"
+            outputLabel = "Speaker",
+            isActiveDj = (initDjId == DjTokenManager.ANCHOR_ID),
+            isHostDevice = true
         )
+        verifiedPeers[endpointId] = hostPeer
+        latestRoomRoster.clear()
+        latestRoomRoster.add(hostPeer)
         updateNativePeerTargets()
         notifyPeers()
 
@@ -1235,6 +1501,7 @@ class SyncWaveMeshManager(
                         transport.sendControlPacket(endpointId, syncPkt.toUtf8Bytes())
                         verifiedPeers[endpointId]?.let { p ->
                             verifiedPeers[endpointId] = p.copy(syncRttMs = res.rttMs, syncQuality = res.quality)
+                            broadcastRoomRoster()
                             notifyPeers()
                         }
                     } else {
@@ -1246,6 +1513,7 @@ class SyncWaveMeshManager(
                         }
                         verifiedPeers[endpointId]?.let { p ->
                             verifiedPeers[endpointId] = p.copy(syncRttMs = res.rttMs, syncQuality = res.quality)
+                            broadcastRoomRoster()
                             notifyPeers()
                         }
                     }
@@ -1281,36 +1549,194 @@ class SyncWaveMeshManager(
     override fun onDjDecision(requesterId: String, approved: Boolean, reason: String) {
         val pkt = buildPacket(
             ControlPacket.TYPE_DJ_DECISION,
-            JSONObject().put("approved", approved).put("reason", reason)
+            JSONObject().apply {
+                put("approved", approved)
+                put("reason", reason)
+                if (approved) {
+                    put("assigned_dj_id", requesterId)
+                    put("stream_id", djTokenManager.activeStreamId)
+                }
+            }
         )
         transport.sendControlPacket(requesterId, pkt.toUtf8Bytes())
     }
 
     override fun onActiveDjChanged(newDjId: String, newStreamId: Int) {
         activeLiveStreamId = newStreamId
+        activeLiveSourceLabel = null
+        activeTrackMeta = null
+        activeTrackUri = null
         if (NativeAudioBridge.isLoaded) {
             val djAddr = transport.getPeerAddresses()[newDjId]
             val djIpInt = if (newDjId == DjTokenManager.ANCHOR_ID) 0 else NativeAudioBridge.inetToNetworkInt(djAddr)
             NativeAudioBridge.nativeSetRelaySource(djIpInt, newStreamId)
         }
 
+        val djName = rawActiveDjName(newDjId)
+        activeDjDisplayName = djName
+
         verifiedPeers.replaceAll { id, peer -> peer.copy(isActiveDj = (id == newDjId)) }
+        broadcastRoomRoster()
         notifyPeers()
 
         val pkt = buildPacket(
             ControlPacket.TYPE_DJ_CHANGED,
-            JSONObject().put("active_dj_id", newDjId).put("stream_id", newStreamId)
+            JSONObject()
+                .put("active_dj_id", newDjId)
+                .put("active_dj_name", djName)
+                .put("stream_id", newStreamId)
         )
         transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
         mainHandler.post { listener?.onActiveDjUpdated(newDjId, newStreamId) }
     }
 
+    private fun rawActiveDjName(djId: String): String {
+        return if (djId == DjTokenManager.ANCHOR_ID) {
+            hostDisplayName.ifBlank { localDisplayName() }
+        } else {
+            verifiedPeers[djId]?.deviceName ?: activeDjDisplayName.ifBlank { "Friend" }
+        }
+    }
+
+    private fun broadcastRoomRoster() {
+        if (!isHost || currentTeamCode.isBlank() || verifiedPeers.isEmpty()) return
+        val membersArr = JSONArray()
+        verifiedPeers.values.forEach { peer ->
+            membersArr.put(
+                JSONObject().apply {
+                    put("id", peer.endpointId)
+                    put("name", peer.deviceName)
+                    put("output_type", peer.outputType.name)
+                    put("output_label", peer.outputLabel)
+                    put("buffered_ready", peer.bufferedReady)
+                    put("buffer_pct", peer.bufferProgressPct)
+                    put("rtt_ms", peer.syncRttMs)
+                    put("sync_quality", peer.syncQuality.name)
+                    put("is_dj", peer.isActiveDj)
+                }
+            )
+        }
+        val pkt = buildPacket(
+            ControlPacket.TYPE_ROOM_ROSTER,
+            JSONObject().apply {
+                put("host_name", hostDisplayName.ifBlank { localDisplayName() })
+                put("host_output_type", localOutputType.name)
+                put("host_output_label", if (localOutputType == AudioOutputType.HEADSET) "Headset" else "Speaker")
+                put("active_dj_id", djTokenManager.activeDjId)
+                put("active_dj_name", rawActiveDjName(djTokenManager.activeDjId))
+                put("active_stream_id", activeLiveStreamId)
+                put("source_app", activeLiveSourceLabel.orEmpty())
+                put("members", membersArr)
+            }
+        )
+        transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+    }
+
+    private fun handleRoomRoster(payload: JSONObject) {
+        if (isHost || currentTeamCode.isBlank()) return
+        val hName = payload.optString("host_name", hostDisplayName.ifBlank { "Host" }).ifBlank { "Host" }
+        val hOutType = runCatching {
+            AudioOutputType.valueOf(payload.optString("host_output_type", "SPEAKER"))
+        }.getOrDefault(AudioOutputType.SPEAKER)
+        val hOutLabel = payload.optString("host_output_label", "Speaker").ifBlank { "Speaker" }
+        val djId = payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
+        val djName = payload.optString("active_dj_name", hName).ifBlank { hName }
+        val streamId = payload.optInt("active_stream_id", activeLiveStreamId)
+        val sourceApp = payload.optString("source_app", "")
+
+        hostDisplayName = hName
+        activeDjDisplayName = djName
+        activeLiveStreamId = maxOf(activeLiveStreamId, streamId)
+        djTokenManager.syncObservedStream(activeLiveStreamId, djId)
+        if (sourceApp.isNotBlank()) {
+            activeLiveSourceLabel = sourceApp
+        }
+
+        val existingHost = verifiedPeers[anchorEndpointId]
+        val hostRtt = existingHost?.syncRttMs?.takeIf { it > 0L } ?: clockSync.lastRttMs
+        val hostQual = existingHost?.syncQuality ?: com.syncwave.app.model.SyncQuality.GOOD
+        val updatedHost = PeerDevice(
+            endpointId = anchorEndpointId,
+            deviceName = hName,
+            outputType = hOutType,
+            outputLabel = hOutLabel,
+            syncRttMs = hostRtt,
+            syncQuality = hostQual,
+            isActiveDj = (djId == DjTokenManager.ANCHOR_ID),
+            isHostDevice = true
+        )
+        verifiedPeers[anchorEndpointId] = updatedHost
+
+        val roster = mutableListOf(updatedHost)
+        val arr = payload.optJSONArray("members")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "")
+                if (id.isBlank() || id == localMemberEndpointId) continue
+                val pOutType = runCatching {
+                    AudioOutputType.valueOf(obj.optString("output_type", "SPEAKER"))
+                }.getOrDefault(AudioOutputType.SPEAKER)
+                val pQual = runCatching {
+                    com.syncwave.app.model.SyncQuality.valueOf(
+                        obj.optString("sync_quality", com.syncwave.app.model.SyncQuality.GOOD.name)
+                    )
+                }.getOrDefault(com.syncwave.app.model.SyncQuality.GOOD)
+                roster.add(
+                    PeerDevice(
+                        endpointId = id,
+                        deviceName = obj.optString("name", "Friend").ifBlank { "Friend" },
+                        outputType = pOutType,
+                        outputLabel = obj.optString("output_label", "Speaker"),
+                        bufferedReady = obj.optBoolean("buffered_ready", false),
+                        bufferProgressPct = obj.optInt("buffer_pct", 0),
+                        syncRttMs = obj.optLong("rtt_ms", 0L),
+                        syncQuality = pQual,
+                        isActiveDj = obj.optBoolean("is_dj", false) || id == djId,
+                        isHostDevice = false
+                    )
+                )
+            }
+        }
+        latestRoomRoster.clear()
+        latestRoomRoster.addAll(roster)
+        notifyPeers()
+    }
+
     private fun notifyPeers() {
+        val snapshot = getRoomRosterOrPeers()
         mainHandler.post {
-            listener?.onPeersUpdated(verifiedPeers.values.toList())
+            listener?.onPeersUpdated(snapshot)
             SyncWaveWidgetProvider.refreshAllWidgets(context)
             SyncWaveTileService.requestTileRefresh(context)
         }
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun setMemberSessionForTest(
+        teamCode: String,
+        assignedId: String,
+        hostName: String,
+        anchorId: String = DjTokenManager.ANCHOR_ID
+    ) {
+        isHost = false
+        currentTeamCode = teamCode
+        localMemberEndpointId = assignedId
+        hostDisplayName = hostName
+        anchorEndpointId = anchorId
+        verifiedPeers[anchorId] = PeerDevice(
+            endpointId = anchorId,
+            deviceName = hostName,
+            outputType = AudioOutputType.SPEAKER,
+            outputLabel = "Speaker",
+            isActiveDj = true,
+            isHostDevice = true
+        )
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun processControlPacketForTest(endpointId: String, packet: ControlPacket) {
+        handleControlPacket(endpointId, packet.toUtf8Bytes())
     }
 
     private fun buildPacket(type: String, payload: JSONObject): ControlPacket {

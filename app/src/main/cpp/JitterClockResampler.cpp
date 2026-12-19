@@ -12,6 +12,11 @@ void JitterClockResampler::renderAlignedFrames(
     size_t numFrames,
     int64_t expectedCaptureHostMs
 ) noexcept {
+    if (ring.consumeFlushIfRequested()) {
+        lastL_ = 0;
+        lastR_ = 0;
+        lastErrMs_.store(0, std::memory_order_relaxed);
+    }
     const size_t availFrames = ring.availableToRead() / 2;
     lastRingFillMs_.store(static_cast<int64_t>((availFrames * 1000ULL) / 48000ULL), std::memory_order_relaxed);
     if (availFrames == 0) {

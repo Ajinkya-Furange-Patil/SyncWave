@@ -58,6 +58,22 @@ class PeerListAdapter(
             holder.binding.ivPeerOutput.setImageResource(R.drawable.ic_speaker)
             holder.binding.tvPeerOutput.text = holder.itemView.context.getString(R.string.speaker_badge)
         }
+
+        val roleTag = when {
+            peer.isHostDevice && peer.isActiveDj -> "Host • Playing"
+            peer.isHostDevice -> "Host"
+            peer.isActiveDj -> "Playing now"
+            else -> ""
+        }
+        val rttTag = if (peer.syncRttMs > 0L) "${peer.syncRttMs} ms" else ""
+        val metaText = listOf(roleTag, rttTag).filter { it.isNotBlank() }.joinToString(" • ")
+        if (metaText.isNotBlank()) {
+            holder.binding.tvPeerMeta.visibility = View.VISIBLE
+            holder.binding.tvPeerMeta.text = metaText
+        } else {
+            holder.binding.tvPeerMeta.visibility = View.GONE
+        }
+
         holder.binding.peerCardRoot.setOnClickListener {
             onPeerClicked?.invoke(peer)
         }

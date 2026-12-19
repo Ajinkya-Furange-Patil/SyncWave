@@ -107,11 +107,17 @@ void UdpStreamSocket::setPeerTargets(const std::vector<uint32_t>& ipv4NetworkOrd
 
 void UdpStreamSocket::setRelaySource(uint32_t activeDjIpv4NetOrder, uint32_t activeStreamId) noexcept {
     activeDjIpv4_.store(activeDjIpv4NetOrder, std::memory_order_release);
-    activeStreamId_.store(activeStreamId, std::memory_order_release);
+    const uint32_t prev = activeStreamId_.exchange(activeStreamId, std::memory_order_acq_rel);
+    if (prev != activeStreamId) {
+        ring_.requestConsumerFlush();
+    }
 }
 
 void UdpStreamSocket::setExpectedStreamId(uint32_t streamId) noexcept {
-    activeStreamId_.store(streamId, std::memory_order_release);
+    const uint32_t prev = activeStreamId_.exchange(streamId, std::memory_order_acq_rel);
+    if (prev != streamId) {
+        ring_.requestConsumerFlush();
+    }
 }
 
 void UdpStreamSocket::setAudioKey(const uint8_t* keyBytes, size_t keyLen, uint8_t senderSlot) noexcept {

@@ -53,7 +53,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/sync_lab_sub"
                 android:textColor="@color/sw_text_secondary"
-                android:textSize="11.5sp" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -97,7 +97,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="RTT: -- ms • Clock Offset (theta): 0 ms • Jitter: 50 ms"
+                        android:text="Sync Delay: -- ms • Smoothness Buffer: 50 ms"
                         android:textColor="@color/sw_text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -127,7 +127,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="LIVE ENGINE SKEW"
+                            android:text="LIVE SOUND SYNC"
                             android:textColor="@color/sw_text_secondary"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -147,9 +147,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Ring: 0 ms fill"
+                            android:text="Buffer: 0 ms"
                             android:textColor="@color/sw_text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -170,7 +170,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="LOCAL TRACK &amp; RAM"
+                            android:text="SONG TIMING &amp; MEMORY"
                             android:textColor="@color/sw_text_secondary"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -180,7 +180,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="0 ms (IDLE)"
+                            android:text="0 ms (Idle)"
                             android:textColor="@color/sw_text_primary"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -190,9 +190,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Start Delta: 0 ms • PSS: 0.0 MB"
+                            android:text="Start Offset: 0 ms • Memory: 0.0 MB"
                             android:textColor="@color/sw_text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -213,7 +213,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="RESAMPLER &amp; UDP AEAD HEALTH"
+                        android:text="CONNECTION STABILITY"
                         android:textColor="@color/sw_text_secondary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -223,7 +223,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Drops: 0 • Inserts: 0 • Hard Snaps: 0 • PLC Fade: 0 frames"
+                        android:text="Micro-adjustments: 0 • Resyncs: 0 • Gaps filled: 0"
                         android:textColor="@color/sw_text_primary"
                         android:textSize="12.5sp" />
 
@@ -232,7 +232,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="RX Packets: 0 • Lost Seq: 0 • Auth Rejects: 0"
+                        android:text="Audio frames received: 0 • Missed: 0 • Blocked: 0"
                         android:textColor="@color/sw_text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -257,7 +257,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="EMPIRICAL SKEW BENCHMARK RUNNER"
+                        android:text="SYNC SPEED RECORDER"
                         android:textColor="@color/sw_coral_dark"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -266,7 +266,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Records real RTT, audio drift, packet loss, and PSS RAM at 4 Hz to export verifiable two-device proof for docs/BENCHMARKS.md."
+                        android:text="Records live sync delay and signal stability between connected phones."
                         android:textColor="@color/sw_text_secondary"
                         android:textSize="12sp" />
 
@@ -371,10 +371,10 @@
                         android:background="@drawable/bg_custom_input_box"
                         android:fontFamily="monospace"
                         android:padding="10dp"
-                        android:text="Tap Start 15s or Start 60s during an active session to measure empirical min/p50/p95/max skew."
+                        android:text="Tap 15s Check or 60s Check while connected to see real sync speed."
                         android:textColor="@color/sw_text_primary"
                         android:textIsSelectable="true"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"

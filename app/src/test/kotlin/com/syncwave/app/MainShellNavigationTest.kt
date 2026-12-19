@@ -14,6 +14,9 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.syncwave.app.mesh.PendingJoinRequest
 import com.syncwave.app.mesh.RoomQrCodec
+import com.syncwave.app.model.AudioOutputType
+import com.syncwave.app.model.ControlPacket
+import com.syncwave.app.model.ShareMode
 import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.ui.AppTourActivity
 import com.syncwave.app.ui.HomeFragment
@@ -479,5 +482,185 @@ class MainShellNavigationTest {
         val prefs = ctx.getSharedPreferences(Constants.PREFS_NAME, 0)
         assertTrue(prefs.getBoolean(Constants.PREF_TOUR_COMPLETED, false))
         assertTrue(prefs.getBoolean(Constants.PREF_ONBOARDED, false))
+    }
+
+    @Test
+    fun `Receiver Room tab shows Connected card, full roster, Open Player and Leave Room without Connecting bug`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiMgr.isWifiEnabled = true
+
+        val app = ctx as com.syncwave.app.SyncWaveApplication
+        app.meshManager.setMemberSessionForTest(
+            teamCode = "4092",
+            assignedId = "ep_1",
+            hostName = "Pixel Host",
+            anchorId = "ep_anchor"
+        )
+        val members = org.json.JSONArray().apply {
+            put(
+                org.json.JSONObject()
+                    .put("id", "ep_1")
+                    .put("name", "Receiver Phone")
+                    .put("output_type", "SPEAKER")
+                    .put("output_label", "Speaker")
+                    .put("rtt_ms", 6L)
+                    .put("sync_quality", "GOOD")
+                    .put("is_dj", false)
+            )
+            put(
+                org.json.JSONObject()
+                    .put("id", "ep_2")
+                    .put("name", "Galaxy Friend")
+                    .put("output_type", "HEADSET")
+                    .put("output_label", "Headset")
+                    .put("rtt_ms", 9L)
+                    .put("sync_quality", "GOOD")
+                    .put("is_dj", false)
+            )
+        }
+        app.meshManager.processControlPacketForTest(
+            "ep_anchor",
+            ControlPacket(
+                type = ControlPacket.TYPE_ROOM_ROSTER,
+                seq = 1L,
+                senderTsMs = 100L,
+                payload = org.json.JSONObject()
+                    .put("host_name", "Pixel Host")
+                    .put("active_dj_id", "ANCHOR")
+                    .put("active_dj_name", "Pixel Host")
+                    .put("active_stream_id", 1)
+                    .put("source_app", "Spotify")
+                    .put("members", members)
+            )
+        )
+        app.meshManager.processControlPacketForTest(
+            "ep_anchor",
+            ControlPacket(
+                type = ControlPacket.TYPE_SYNC_RESULT,
+                seq = 2L,
+                senderTsMs = 105L,
+                payload = org.json.JSONObject()
+                    .put("theta_ms", 2L)
+                    .put("rtt_ms", 6L)
+                    .put("quality", "GOOD")
+            )
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val controller = Robolectric.buildActivity(
+            MainShellActivity::class.java,
+            Intent(ctx, MainShellActivity::class.java).putExtra("tab", "TEAM")
+        ).setup()
+        val activity = controller.get()
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TeamFragment)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.cardMemberRoomStatus).visibility)
+        assertEquals("Connected", activity.findViewById<TextView>(R.id.tvMemberStatusBadge).text.toString())
+        assertTrue(activity.findViewById<TextView>(R.id.tvMemberHostInfo).text.toString().contains("Pixel Host"))
+        assertTrue(activity.findViewById<TextView>(R.id.tvMemberHostInfo).text.toString().contains("3 phones in room"))
+        assertTrue(activity.findViewById<TextView>(R.id.tvMemberSyncSpeed).text.toString().contains("6 ms"))
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.tvTeamEmptyHint).visibility)
+        assertEquals("Leave Room", activity.findViewById<MaterialButton>(R.id.btnEndSession).text.toString())
+
+        val peerRv = activity.findViewById<RecyclerView>(R.id.rvPeerGrid)
+        // Own device excluded so roster lists Host + Galaxy Friend = 2 other phones
+        assertEquals(2, peerRv.adapter?.itemCount)
+
+        activity.findViewById<MaterialButton>(R.id.btnMemberOpenPlayer).performClick()
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(activity.supportFragmentManager.findFragmentById(R.id.fragmentContainer) is StudioFragment)
+
+        app.meshManager.stopSession(broadcastEnd = false)
+    }
+
+    @Test
+    fun `DJ token handoff updates Receiver control state and reverts cleanly when Host reclaims`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val wifiMgr = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiMgr.isWifiEnabled = true
+
+        val app = ctx as com.syncwave.app.SyncWaveApplication
+        app.meshManager.setMemberSessionForTest(
+            teamCode = "4099",
+            assignedId = "ep_1",
+            hostName = "Host Pixel",
+            anchorId = "ep_anchor"
+        )
+
+        val controller = Robolectric.buildActivity(
+            MainShellActivity::class.java,
+            Intent(ctx, MainShellActivity::class.java).putExtra("tab", "STUDIO")
+        ).setup()
+        val activity = controller.get()
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val djBtn = activity.findViewById<MaterialButton>(R.id.btnDjAction)
+        val nextBtn = activity.findViewById<View>(R.id.btnNextTrack)
+        assertEquals(activity.getString(R.string.request_dj), djBtn.text.toString())
+        assertFalse(nextBtn.isEnabled)
+
+        // Simulate Host approving Member B as DJ -> TYPE_DJ_CHANGED
+        app.meshManager.processControlPacketForTest(
+            "ep_anchor",
+            ControlPacket(
+                type = ControlPacket.TYPE_DJ_CHANGED,
+                seq = 10L,
+                senderTsMs = 200L,
+                payload = org.json.JSONObject()
+                    .put("active_dj_id", "ep_1")
+                    .put("active_dj_name", "Receiver Phone")
+                    .put("stream_id", 2)
+            )
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(app.meshManager.isLocalActiveDj())
+        assertEquals(activity.getString(R.string.member_give_back_turn), djBtn.text.toString())
+        assertTrue(nextBtn.isEnabled)
+
+        // Simulate Host reclaiming DJ control -> Receiver stops DJ mode and returns to listener UI
+        app.meshManager.processControlPacketForTest(
+            "ep_anchor",
+            ControlPacket(
+                type = ControlPacket.TYPE_DJ_CHANGED,
+                seq = 11L,
+                senderTsMs = 250L,
+                payload = org.json.JSONObject()
+                    .put("active_dj_id", "ANCHOR")
+                    .put("active_dj_name", "Host Pixel")
+                    .put("stream_id", 3)
+            )
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(app.meshManager.isLocalActiveDj())
+        assertEquals(activity.getString(R.string.request_dj), djBtn.text.toString())
+        assertFalse(nextBtn.isEnabled)
+
+        app.meshManager.stopSession(broadcastEnd = false)
+    }
+
+    @Test
+    fun `WaveformView adaptive auto-gain avoids clipping loud peaks to 1_0 wall`() {
+        val wave = WaveformView(RuntimeEnvironment.getApplication())
+        wave.measure(
+            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY)
+        )
+        wave.layout(0, 0, 1000, 400)
+
+        for (step in 0 until 8) {
+            wave.pushLivePeakRms(32_000)
+            Thread.sleep(100)
+        }
+        val levels = wave.snapshotLiveLevels()
+        val nonZero = levels.filter { it > 0f }
+        assertTrue(nonZero.isNotEmpty())
+        assertTrue("Loud audio peaks must scale naturally (< 0.88) instead of clipping at 1.0", nonZero.all { it <= 0.87f })
     }
 }

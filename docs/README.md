@@ -4,7 +4,7 @@
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
 **Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-011`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
-**Document & Release Version:** `3.5.0`  
+**Document & Release Version:** `3.6.0`  
 **Last Updated:** `2026-12-19`  
 
 > **Ready-to-Use Android APK:** Download the latest signed, R8-minified APK (`app-universal-release.apk` for all 32/64-bit ARM phones, plus `arm64-v8a` / `armeabi-v7a` splits) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.

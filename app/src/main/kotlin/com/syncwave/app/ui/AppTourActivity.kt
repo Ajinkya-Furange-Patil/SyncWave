@@ -48,98 +48,98 @@ class AppTourActivity : AppCompatActivity() {
     private val slides by lazy {
         listOf(
             TourSlide(
-                eyebrow = "STEP 1 • OVERVIEW",
-                title = "Group Audio Sync, Local Network Mesh",
-                summary = "Turn multiple Android phones into one synchronized speaker or headphone wall over local Wi-Fi or Hotspot — zero cloud servers.",
+                eyebrow = "STEP 1 • WELCOME",
+                title = "Play Music Together on Nearby Phones",
+                summary = "Turn friends' phones into synchronized speakers using local Wi-Fi or Hotspot — no internet data needed.",
                 heroBgRes = R.color.sw_pastel_amber,
                 iconRes = R.drawable.ic_wavey_mascot,
                 bullets = listOf(
                     TourBullet(
                         "1",
                         "One Host, Up to 8 Friends",
-                        "Create a Room on one phone (Host) and connect friends over shared Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot."
+                        "Create a Room on one phone and invite friends to join by scanning a simple QR code."
                     ),
                     TourBullet(
                         "2",
-                        "20ms Clock Synchronization",
-                        "SyncWave aligns playback timestamps over TCP 45455 & UDP 45454 so beats land together."
+                        "Stays Under 20 ms Delay",
+                        "SyncWave automatically measures delay between phones so beats play together on time."
                     ),
                     TourBullet(
                         "3",
-                        "Background-First Service",
-                        "A live foreground notification keeps audio streaming safely even when screens turn off."
+                        "Works With Screen Off",
+                        "Music keeps playing smoothly in your pocket until you stop it."
                     )
                 )
             ),
             TourSlide(
                 eyebrow = "STEP 2 • CONNECT PHONES",
-                title = "3 Easy Ways to Join a Room",
-                summary = "Pick the network option that works best where you are.",
+                title = "Easy Ways to Connect",
+                summary = "Put phones on the same Wi-Fi or Hotspot, then scan or type the 4-digit code.",
                 heroBgRes = R.color.sw_pastel_sky,
                 iconRes = R.drawable.ic_qr_scan,
                 bullets = listOf(
                     TourBullet(
                         "1",
-                        "Method A: Mobile Hotspot or Same Wi-Fi + QR",
-                        "Put both phones on the same Wi-Fi or Host's Hotspot -> Friend scans the Room QR to connect in < 1 second."
+                        "Phone Hotspot or Same Wi-Fi + QR",
+                        "Connect both phones to the same Wi-Fi or one phone's Hotspot, then scan the QR code to join right away."
                     ),
                     TourBullet(
                         "2",
-                        "Method B: 1-Tap Instant Hotspot (No Router)",
-                        "No Wi-Fi around? Host taps 'Instant Hotspot' in Room tab -> Friend scans QR to join the local AP automatically."
+                        "No Router? Use Quick Hotspot",
+                        "On Host's Room tab, tap 'Quick Hotspot' and have friends scan the QR code on screen."
                     ),
                     TourBullet(
                         "3",
-                        "Method C: Typed 4-Digit ID (mDNS)",
-                        "On shared Wi-Fi/Hotspot, Friend simply types the 4-digit Room ID and mDNS finds the Host automatically."
+                        "Type the 4-Digit Room Code",
+                        "Prefer typing? Open Join Room on friend phones and enter the 4-digit code shown on Host."
                     )
                 )
             ),
             TourSlide(
-                eyebrow = "STEP 3 • AUDIO SOURCES",
-                title = "Stream Any App or Local Music",
-                summary = "Choose Live Any-App Capture for social/video apps or Local Track for lossless pre-cached sync.",
+                eyebrow = "STEP 3 • CHOOSE SOUND",
+                title = "Play Phone Songs or Any App Sound",
+                summary = "Pick a song saved on your phone, or play live sound from YouTube, Spotify, or Instagram.",
                 heroBgRes = R.color.sw_pastel_mint,
                 iconRes = R.drawable.ic_music_note,
                 bullets = listOf(
                     TourBullet(
                         "1",
-                        "Share Any App Live (YouTube, Insta, WhatsApp)",
-                        "Host taps 'Share Any App Live' (Android 10+) and plays any app. Silence switches to Standby automatically."
+                        "Play Any App Sound (Android 10+)",
+                        "Tap 'Play Any App Sound' on Home, allow sharing, and play anything in YouTube, Spotify, or Reels."
                     ),
                     TourBullet(
                         "2",
-                        "Wear Headphones on Host for Live Mode",
-                        "Android apps play live audio immediately on Host while peers buffer 35–80ms, so headphones prevent echo."
+                        "Use Headphones on Host for Live App Sound",
+                        "Friends buffer a tiny fraction of a second for smooth sound, so headphones prevent echo on the playing phone."
                     ),
                     TourBullet(
                         "3",
-                        "Pick Track (.mp3 / .wav) for Full Sync",
-                        "Pre-caches audio with SHA-256 verification across all phones so Host & Friends play in strict lockstep."
+                        "Play Song File (.mp3 / .wav) for Best Sync",
+                        "Saved songs load onto every phone beforehand so all speakers play together in tight sync."
                     )
                 )
             ),
             TourSlide(
-                eyebrow = "STEP 4 • CONTROLS & HELP",
-                title = "DJ Handoff, Sync Slider & Manual",
-                summary = "Let friends take turns playing music and tweak millisecond sync right in Studio.",
+                eyebrow = "STEP 4 • TAKE TURNS",
+                title = "Share the DJ Turn Anytime",
+                summary = "Any friend in the room can ask to play next, right from the Room or Player tab.",
                 heroBgRes = R.color.sw_pastel_lavender,
                 iconRes = R.drawable.ic_dj_crown,
                 bullets = listOf(
                     TourBullet(
                         "1",
-                        "Tap-to-Approve DJ Handoff",
-                        "Any friend can tap 'Request DJ' in Room/Studio. Host taps Accept to swap the active broadcaster."
+                        "Take Turn Playing",
+                        "Friends tap 'Take Turn Playing'. Once Host taps Allow, that phone controls music for everyone."
                     ),
                     TourBullet(
                         "2",
-                        "Studio Waveform & Sync Slider",
-                        "Monitor real-time waveform energy, adjust ±10ms fine sync, or enable ±200ms BT for Bluetooth headsets."
+                        "Bluetooth Timing Adjust",
+                        "Using Bluetooth headphones? Open 'Bluetooth & Timing Adjust' in Player if anything sounds slightly off."
                     ),
                     TourBullet(
                         "3",
-                        "Full User Manual Anytime in Profile",
-                        "Visit Profile -> User Manual for detailed steps, Privacy Policy, or Contact Us support anytime."
+                        "Need Help Anytime?",
+                        "Open Profile -> How to Use for clear instructions whenever you need them."
                     )
                 )
             )

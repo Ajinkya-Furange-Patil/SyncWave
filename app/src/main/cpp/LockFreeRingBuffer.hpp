@@ -22,6 +22,23 @@ public:
         writeIdx_.store(0, std::memory_order_release);
         headTimestampUs_.store(0, std::memory_order_release);
         consumerSubMsMod_ = 0;
+        flushRequested_.store(false, std::memory_order_release);
+    }
+
+    void requestConsumerFlush() noexcept {
+        flushRequested_.store(true, std::memory_order_release);
+    }
+
+    // SPSC-safe: only the consumer audio thread advances readIdx_ to writeIdx_.
+    bool consumeFlushIfRequested() noexcept {
+        if (!flushRequested_.exchange(false, std::memory_order_acq_rel)) {
+            return false;
+        }
+        const size_t w = writeIdx_.load(std::memory_order_acquire);
+        readIdx_.store(w, std::memory_order_release);
+        headTimestampUs_.store(0, std::memory_order_release);
+        consumerSubMsMod_ = 0;
+        return true;
     }
 
     size_t availableToRead() const noexcept {
@@ -103,6 +120,7 @@ private:
     std::atomic<size_t> readIdx_{0};
     std::atomic<size_t> writeIdx_{0};
     std::atomic<int64_t> headTimestampUs_{0};
+    std::atomic<bool> flushRequested_{false};
     int64_t consumerSubMsMod_{0};
 };
 

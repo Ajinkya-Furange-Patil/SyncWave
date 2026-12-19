@@ -75,8 +75,10 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
 
 ## 5. Closed-Loop Local Sync Heartbeat (`v3.2.0`)
 
-- **`POSITION_HEARTBEAT` (`FRAME_ENC` -> `INNER_JSON`):** Broadcast by Host every `5,000 ms` during local `.mp3`/`.wav` playback:
-  `{"host_elapsed_ms":<elapsedRealtime>,"position_ms":<playerPos>,"is_playing":true}`
+- **`POSITION_HEARTBEAT` (`FRAME_ENC` -> `INNER_JSON`):** Broadcast by the Active DJ (`Host`, or relayed via `Host` from active Member DJ) every `5,000 ms` during local `.mp3`/`.wav` playback:
+  `{"host_elapsed_ms":<anchorElapsed>,"position_ms":<playerPos>,"is_playing":true}`
+- **`ROOM_ROSTER` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`):** Broadcast by Host to connected Receivers carrying `host_name`, `active_dj_id`, `active_dj_name`, `active_stream_id`, `source_app`, and all connected room peers (`id`, `name`, `output_type`, `rtt_ms`, `is_dj`) so Receivers render complete room state cleanly.
+- **`DJ_REVOKE` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`):** Sent by the active Member DJ when tapping `"Give Turn Back"` (or canceling capture setup) to return control cleanly to the Host Anchor.
 - Members project `expectedPosMs = hostPosMs + (nowLocalMs - toPeerTargetElapsed(hostElapsedMs))` and run `LocalSyncDriftMath`:
   - `|drift| <= 5 ms`: deadband (`1.0x`)
   - `6..18 ms`: `MediaPlayer.setPlaybackParams` smooth `1.02x` / `0.98x` micro-nudge (`150–1,100 ms`)

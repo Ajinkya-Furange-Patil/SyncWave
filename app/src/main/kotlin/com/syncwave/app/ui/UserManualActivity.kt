@@ -55,133 +55,85 @@ class UserManualActivity : AppCompatActivity() {
     private fun renderManualSections() {
         val sections = listOf(
             ManualSection(
-                tag = "CONNECTION METHOD 1 • RECOMMENDED",
-                heading = "Shared Wi-Fi or Mobile Hotspot + QR Code",
-                subtitle = "Fastest direct TCP/UDP connection — works with or without internet",
+                tag = "1 • CONNECTING PHONES",
+                heading = "Same Wi-Fi or Mobile Hotspot + QR Code",
+                subtitle = "Fastest way to connect — works anywhere even without mobile internet",
                 headerColorRes = R.color.sw_pastel_sky,
                 steps = listOf(
                     ManualStep(
-                        "Step 1: Connect Both Phones to One Local Network",
-                        "Turn ON Mobile Hotspot on Host and connect Friend phones to that Hotspot (best for travel/college Wi-Fi), OR connect all phones to the same Wi-Fi router. Mobile data/internet is optional."
+                        "Put Phones on the Same Wi-Fi or Hotspot",
+                        "Turn ON Mobile Hotspot on one phone and connect friend phones to it (great when outdoors), OR connect all phones to the same home/room Wi-Fi."
                     ),
                     ManualStep(
-                        "Step 2 (Host): Host Room & Open the Room Tab",
-                        "Tap 'Host Room' on Home and open the 'Room' tab. SyncWave binds TCP 45455 & UDP 45454, displays your Host IP (e.g., 192.168.43.1), registers mDNS (_syncwave._tcp.), and shows a live QR Code."
+                        "Create a Room on One Phone",
+                        "Tap 'Create Room' on Home. The Room tab opens with your 4-digit Room Code and a QR code for friends."
                     ),
                     ManualStep(
-                        "Step 3 (Friend): Scan the Room QR Code",
-                        "Tap 'Join Room' -> 'Scan Room QR Code' and scan the Host screen. SyncWave reads the Host IP directly from the QR and connects in under 1 second (no Location toggle required)."
+                        "Scan QR or Type Code on Friend Phones",
+                        "On friend phones, tap 'Join Room' -> 'Scan Room QR Code' (or type the 4-digit code). Phones link up in a moment."
                     )
                 ),
-                tipNote = "Important: Some public/college Wi-Fi routers enable AP Client Isolation, which blocks phone-to-phone connections. If scanning on router Wi-Fi times out, switch to Host Mobile Hotspot or Instant Hotspot."
+                tipNote = "Tip: Some public/college Wi-Fi routers block phones from talking directly to each other. If scanning on public Wi-Fi doesn't connect, turn on your Phone Hotspot instead!"
             ),
             ManualSection(
-                tag = "CONNECTION METHOD 2 • ROUTERLESS OFFLINE",
-                heading = "1-Tap Instant Hotspot (Local-Only Wi-Fi)",
-                subtitle = "Creates a temporary local Wi-Fi AP inside SyncWave — no router needed",
+                tag = "2 • NO WIFI ROUTER?",
+                heading = "Quick Hotspot (1-Tap Offline Connection)",
+                subtitle = "Creates a private local connection straight between phones",
                 headerColorRes = R.color.sw_pastel_mint,
                 steps = listOf(
                     ManualStep(
-                        "Step 1 (Host): Tap 'Instant Hotspot' in Room Tab",
-                        "Keep Wi-Fi turned ON, tap 'Host Room', open the 'Room' tab, and tap 'Instant Hotspot'. Android spins up an isolated local Wi-Fi network and updates the Room QR with the Hotspot name, password, and Host IP."
+                        "Tap 'Quick Hotspot' in the Room Tab",
+                        "Keep Wi-Fi turned ON, create a room, and tap 'Quick Hotspot'. Your phone displays the hotspot details inside the QR code."
                     ),
                     ManualStep(
-                        "Step 2 (Friend): Scan QR or Join Shown Wi-Fi",
-                        "On Android 10+, scanning the QR automatically prompts 1 tap to connect to the Host's Instant Hotspot. On Android 8–9 (or if prompted), connect to the Wi-Fi name and password shown on Host's card."
-                    ),
-                    ManualStep(
-                        "Step 3: Automatic Wi-Fi Network Binding",
-                        "SyncWave binds its TCP/UDP audio sockets to the local Wi-Fi network so cellular mobile data never hijacks local 'No Internet' traffic."
+                        "Friends Scan the QR Code",
+                        "Friends simply scan your screen QR (or join the Wi-Fi name and password shown) to enter the room."
                     )
                 ),
-                tipNote = "Some device brands restrict programmatic Local-Only Hotspot; if unavailable, enable your phone's built-in Mobile Hotspot and tap 'Refresh QR'."
+                tipNote = "Some phone brands prefer their built-in Mobile Hotspot toggle in Android Settings; either one works great with SyncWave."
             ),
             ManualSection(
-                tag = "CONNECTION METHOD 3 • TYPED ROOM ID",
-                heading = "4-Digit Room ID via mDNS (_syncwave._tcp.)",
-                subtitle = "Zero-scan pairing on shared Wi-Fi or Hotspot using Android NsdManager",
-                headerColorRes = R.color.sw_pastel_lavender,
-                steps = listOf(
-                    ManualStep(
-                        "Step 1: Share the Same Wi-Fi or Hotspot",
-                        "Ensure Host and Friend devices are on the same Wi-Fi router or Host Mobile Hotspot."
-                    ),
-                    ManualStep(
-                        "Step 2 (Host): Keep Room Open",
-                        "Host keeps the Room active on SyncWave, advertising 'SyncWave-XXXX' via mDNS and UDP 45456 local beacon."
-                    ),
-                    ManualStep(
-                        "Step 3 (Friend): Enter 4-Digit Code & Tap Join",
-                        "Open 'Join Room', enter the 4-digit Room ID (e.g., 4092), and tap 'Join Room'. SyncWave resolves the Host IP via NsdManager mDNS and connects automatically."
-                    )
-                )
-            ),
-            ManualSection(
-                tag = "AUDIO MODE A • UNIVERSAL APP CAPTURE",
-                heading = "Share Any App Live (YouTube, Insta, WhatsApp)",
-                subtitle = "Captures internal device audio at 48 kHz & streams at ~48 KB/s ADPCM",
+                tag = "3 • PLAYING MUSIC TOGETHER",
+                heading = "Play Phone Songs or Any App Sound",
+                subtitle = "Target delay stays under 20 ms for natural in-sync listening",
                 headerColorRes = R.color.sw_pastel_peach,
                 steps = listOf(
                     ManualStep(
-                        "Step 1: Connect Peers in a Room First",
-                        "Confirm at least 1 friend appears in the 'Room' tab (or Host banner shows connected peers)."
+                        "Play a Song File (MP3 / WAV — Best Sync)",
+                        "Tap 'Play Song' on Home or the next icon in Player. SyncWave prepares the song on every phone first, then starts Play/Pause/Seek together."
                     ),
                     ManualStep(
-                        "Step 2: Tap 'Share Any App Live' (Android 10+ Host)",
-                        "From Home, tap 'Share Any App Live' and accept Android's Screen/Audio Capture prompt. A persistent SyncWave notification keeps background capture alive."
+                        "Play Any App Sound (YouTube, Spotify, Reels)",
+                        "Tap 'Play Any App Sound' (Android 10+) and confirm Android's audio prompt. Whatever app you play is shared live with the whole room."
                     ),
                     ManualStep(
-                        "Step 3: Open YouTube, Instagram, WhatsApp, or Spotify",
-                        "Press play in any app! SyncWave auto-detects speech/music, displays real-time waveform energy, and switches to 'Standby' whenever playback pauses or goes silent."
-                    ),
-                    ManualStep(
-                        "Browser Audio Stream (:45457), Quick Tile & Home Widget",
-                        "Host can optionally toggle 'Browser Audio Stream (:45457)' inside the Room tab so any laptop or TV browser plays live audio at http://<host-ip>:45457/ (unencrypted LAN stream). Use the Android Quick Settings tile or Home Screen Widget for 1-tap Room status & Stop Sync."
+                        "Listen in a Web Browser (Optional)",
+                        "Inside Room Settings, Host can toggle 'Listen in Web Browser' so a laptop or smart TV can open the link and play along on the same Wi-Fi."
                     )
                 ),
-                tipNote = "Single-Room Tip: Wear headphones on the Host in Live Mode because third-party apps play audio instantly on Host speakers while Friends buffer 35–80 ms. DRM-protected streams and voice calls are blocked by Android OS security policy."
+                tipNote = "Echo Tip: When playing Live App Sound, wearing headphones on the playing phone stops sound from overlapping out loud with friend speakers."
             ),
             ManualSection(
-                tag = "AUDIO MODE B • LOCAL MUSIC FILES",
-                heading = "Pick Local Track (.mp3 / .wav) — Sub-20ms Sync",
-                subtitle = "Pre-caches the verified file to all phones for sample-tight Host + Friend playback",
-                headerColorRes = R.color.sw_pastel_teal,
-                steps = listOf(
-                    ManualStep(
-                        "Step 1: Tap 'Pick Track' on Home",
-                        "Select any local .mp3 or .wav file up to 100 MB (files under 25 MB transfer fastest)."
-                    ),
-                    ManualStep(
-                        "Step 2: Wait for 100% SHA-256 Pre-Buffer",
-                        "Each peer caches the audio file locally, verifies its SHA-256 hash, and reports READY TO SYNC PLAYBACK."
-                    ),
-                    ManualStep(
-                        "Step 3: Control Playback in Studio",
-                        "Play, Pause, and Seek in Studio execute at an aligned Host clock timestamp (+1.2 s lead) so every phone stays within <= 20 ms."
-                    )
-                )
-            ),
-            ManualSection(
-                tag = "DJ HANDOFF, SYNC SLIDER & TROUBLESHOOTING",
-                heading = "Passing DJ Role, Adjusting Delay & Fixing Drops",
-                subtitle = "Multi-DJ control and per-device fine tuning",
+                tag = "4 • TAKING TURNS & SETTINGS",
+                heading = "Let Friends Play, Fix Bluetooth Delay & Privacy",
+                subtitle = "Simple turn-taking and sound smoothness controls",
                 headerColorRes = R.color.sw_pastel_amber,
                 steps = listOf(
                     ManualStep(
-                        "Room Access Security (Ask Host / Open / Key Locked)",
-                        "In the Room tab, Host chooses how manual room-code or mDNS joiners are admitted: Ask Host (Host taps Accept/Decline, default), Open (any room-code peer enters automatically), or Key Locked (requires the 6-char Host Room Key shown in Room Security). QR joiners prove possession of the room secret embedded in the QR payload."
+                        "Who Can Join & Room Lock",
+                        "Open 'Room Settings' on Host's Room tab anytime to switch between Ask Host (default), Anyone on Wi-Fi, or Passcode lock."
                     ),
                     ManualStep(
-                        "DJ Handoff (Friend Wants to Play Next)",
-                        "Friend taps 'Request DJ' in Studio. With 'Require DJ Approval' ON (default in Room tab), Host taps 'Accept' — or Host toggles approval OFF for instant takeover. Host can tap 'Reclaim DJ' anytime."
+                        "Take Turn Playing",
+                        "Any connected friend can tap 'Take Turn Playing' in Room or Player. Once Host taps Allow, that friend can play app audio or pick a song from their phone — and give control back anytime."
                     ),
                     ManualStep(
-                        "Fine Sync Slider (-10ms to +10ms / +-200ms BT)",
-                        "In Studio, slide left/right in 1 ms steps if a device sounds slightly early/late. Tap '+-200ms BT' chip when wearing Bluetooth earphones."
+                        "Bluetooth Timing & Sound Smoothness",
+                        "Wearing Bluetooth headphones that sound slightly delayed? Open 'Bluetooth & Timing Adjust' in Player, turn on Bluetooth Mode, and slide slightly until beats match. In Profile -> Audio Smoothness, pick 'Extra Smooth' if Wi-Fi is crowded."
                     ),
                     ManualStep(
-                        "Diagnostics, Background Stability & Battery",
-                        "Tap the network info banner in Room (or 'Check Connection Diagnostics' on Join) to inspect active TCP 45455, mDNS, UDP 45454, and peer IPs. Visit Profile -> Device settings to allow unrestricted battery usage, and Profile -> Mesh settings to choose 35ms, 50ms, or 80ms jitter buffer."
+                        "Keep Playing When Screen Turns Off",
+                        "In Profile -> Keep Playing in Background, allow unrestricted background activity so Android won't pause music while your phone is locked."
                     )
                 )
             )

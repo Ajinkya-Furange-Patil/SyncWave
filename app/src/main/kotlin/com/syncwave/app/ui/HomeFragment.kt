@@ -186,22 +186,23 @@ class HomeFragment : Fragment(), RefreshableTab {
         if (radios.isLocalMeshReady) pct += 33
         if (radios.hasLocalNetwork) pct += 33
 
+        val peers = if (shell.latestPeers.isNotEmpty()) shell.latestPeers else shell.app.meshManager.getRoomRosterOrPeers()
         val teamCode = shell.app.meshManager.currentTeamCode
-        val peerCount = shell.latestPeers.size
+        val peerCount = peers.size
         b.pbReadiness.progress = pct
         b.tvReadinessLabel.text = when {
             teamCode.isNotBlank() && peerCount > 0 ->
-                "Active: ROOM-$teamCode • $peerCount peer(s) synced"
+                "Room $teamCode • ${peerCount + 1} phones connected"
             teamCode.isNotBlank() ->
-                "ROOM-$teamCode open • Waiting for peers"
+                "Room $teamCode open • Ready for friends"
             !radios.isLocalMeshReady ->
-                "$pct% Ready • Enable Wi-Fi or Hotspot to host or join"
+                "$pct% Ready • Enable Wi-Fi or Hotspot to start a room"
             !permsOk ->
-                "$pct% Ready • Grant missing permissions"
+                "$pct% Ready • Tap bell or allow missing permissions"
             !radios.hasLocalNetwork ->
-                "$pct% Ready • Join Wi-Fi / Hotspot (or use Instant Hotspot)"
+                "$pct% Ready • Connect Wi-Fi or turn on Hotspot"
             else ->
-                "100% Network Ready • Local Wi-Fi / Hotspot Mesh"
+                "Ready to connect phones nearby (Wi-Fi / Hotspot)"
         }
 
         loadHistory()
@@ -243,6 +244,7 @@ class HomeFragment : Fragment(), RefreshableTab {
         }
         b.tvEmptyHistory.visibility = if (total == 0) View.VISIBLE else View.GONE
         b.tvOpenFullHistory.visibility = if (total > 0) View.VISIBLE else View.GONE
+        b.tvClearHistory.visibility = if (total > 0) View.VISIBLE else View.GONE
 
         if (total > HOME_PAGE_SIZE) {
             b.llHistoryPagination.visibility = View.VISIBLE

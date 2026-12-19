@@ -21,6 +21,7 @@ class StudioFragment : Fragment(), RefreshableTab {
     private val uiHandler = Handler(Looper.getMainLooper())
     private var maxOffsetMs = Constants.MAX_USER_OFFSET_MS
     private var pendingStaticPeaks: FloatArray? = null
+    private var timingDrawerExpanded = false
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -38,6 +39,8 @@ class StudioFragment : Fragment(), RefreshableTab {
                 val player = shell.coreService?.localPlayer
                 val dur = player?.durationMs() ?: 0
                 val pos = player?.currentPositionMs() ?: 0
+                val playing = player?.isPlaying() == true
+                b.fabPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
                 if (dur > 0) {
                     b.seekTrackProgress.max = dur
                     b.seekTrackProgress.progress = pos
@@ -66,9 +69,13 @@ class StudioFragment : Fragment(), RefreshableTab {
         }
         binding.tvStudioDelayBanner.setOnClickListener(openSyncLab)
         binding.btnOpenSyncLab.setOnClickListener(openSyncLab)
+        binding.tvToggleTimingDrawer.setOnClickListener {
+            timingDrawerExpanded = !timingDrawerExpanded
+            refreshUi()
+        }
 
         binding.fabPlayPause.setOnClickListener {
-            if (!shell.app.meshManager.isHost) return@setOnClickListener
+            if (!shell.app.meshManager.isLocalActiveDj()) return@setOnClickListener
             val playing = shell.coreService?.localPlayer?.isPlaying() == true
             if (playing) {
                 shell.triggerLocalPause()
@@ -80,7 +87,7 @@ class StudioFragment : Fragment(), RefreshableTab {
         }
 
         binding.btnPrevTrack.setOnClickListener {
-            if (shell.app.meshManager.isHost) {
+            if (shell.app.meshManager.isLocalActiveDj()) {
                 shell.triggerLocalSeek(0L)
             }
         }
@@ -92,7 +99,7 @@ class StudioFragment : Fragment(), RefreshableTab {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) = Unit
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                if (shell.app.meshManager.isHost) {
+                if (shell.app.meshManager.isLocalActiveDj()) {
                     shell.triggerLocalSeek((seekBar?.progress ?: 0).toLong())
                 }
             }
@@ -110,7 +117,7 @@ class StudioFragment : Fragment(), RefreshableTab {
         binding.seekSyncOffset.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val offset = progress - maxOffsetMs
-                binding.tvSyncSliderHeader.text = "Sync Slider: ${if (offset >= 0) "+$offset" else "$offset"}ms"
+                binding.tvSyncSliderHeader.text = "Timing Adjust: ${if (offset >= 0) "+$offset" else "$offset"}ms"
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
@@ -121,10 +128,30 @@ class StudioFragment : Fragment(), RefreshableTab {
         })
 
         binding.btnDjAction.setOnClickListener {
-            if (shell.app.meshManager.isHost) {
-                shell.app.meshManager.djTokenManager.reclaimDjByAnchor(shell.app.meshManager)
-            } else {
-                shell.app.meshManager.requestDjRole(shell.currentShareMode)
+            val mesh = shell.app.meshManager
+            when {
+                mesh.isHost && !mesh.isLocalActiveDj() -> {
+                    mesh.djTokenManager.reclaimDjByAnchor(mesh)
+                }
+                mesh.isHost && mesh.isLocalActiveDj() -> {
+                    com.syncwave.app.ui.widget.WaveyDialogs.showDjSourceChooser(
+                        context = requireContext(),
+                        canCaptureAppSound = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q,
+                        onPickAppSound = { shell.startLiveAnyAppHost() },
+                        onPickMusicFile = { shell.launchAudioPicker() },
+                        onCancel = {}
+                    )
+                }
+                mesh.isLocalActiveDj() -> {
+                    shell.yieldDjControlToHost()
+                }
+                else -> {
+                    mesh.requestDjRole(shell.currentShareMode)
+                    com.syncwave.app.ui.widget.WaveyDialogs.showToast(
+                        requireContext(),
+                        "Request sent to Host"
+                    )
+                }
             }
         }
 
@@ -163,15 +190,15 @@ class StudioFragment : Fragment(), RefreshableTab {
         val b = _binding ?: return
         val shell = activity as? MainShellActivity ?: return
         val teamCode = shell.app.meshManager.currentTeamCode
-        val peerCount = shell.latestPeers.size
+        val peers = if (shell.latestPeers.isNotEmpty()) shell.latestPeers else shell.app.meshManager.getRoomRosterOrPeers()
+        val peerCount = peers.size
         val inSession = teamCode.isNotBlank()
 
-        // Honest banner with ZERO fake device counts or fake 3ms delay
         b.tvStudioDelayBanner.text = when {
             !inSession -> getString(R.string.studio_no_session)
             peerCount == 0 -> getString(R.string.studio_waiting_peers_fmt, teamCode)
             else -> {
-                val measuredRtt = shell.latestPeers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+                val measuredRtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
                     ?: shell.app.meshManager.clockSync.lastRttMs
                 if (measuredRtt > 0L) {
                     getString(R.string.studio_status_fmt, peerCount + 1, measuredRtt)
@@ -205,14 +232,32 @@ class StudioFragment : Fragment(), RefreshableTab {
         }
 
         val isHost = shell.app.meshManager.isHost
-        val canControlLocal = isHost && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LOCAL_FILE
+        val iAmDj = shell.app.meshManager.isLocalActiveDj()
+        val canControlLocal = iAmDj && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LOCAL_FILE
         b.fabPlayPause.isEnabled = canControlLocal
         b.fabPlayPause.alpha = if (canControlLocal) 1.0f else 0.45f
+        b.btnPrevTrack.isEnabled = canControlLocal
+        b.btnPrevTrack.alpha = if (canControlLocal) 1.0f else 0.45f
+        b.btnNextTrack.isEnabled = iAmDj || !inSession
+        b.btnNextTrack.alpha = if (iAmDj || !inSession) 1.0f else 0.45f
         b.seekTrackProgress.isEnabled = canControlLocal
         b.btnDjAction.visibility = if (inSession) View.VISIBLE else View.GONE
-        b.btnDjAction.setText(if (isHost) R.string.reclaim_dj else R.string.request_dj)
+        b.btnDjAction.setText(
+            when {
+                isHost && !iAmDj -> R.string.reclaim_dj
+                isHost && iAmDj -> R.string.switch_sound_source
+                iAmDj -> R.string.member_give_back_turn
+                else -> R.string.request_dj
+            }
+        )
+        b.tvToggleTimingDrawer.text = if (timingDrawerExpanded) {
+            "${getString(R.string.sync_timing_drawer_toggle)} ▲"
+        } else {
+            "${getString(R.string.sync_timing_drawer_toggle)} ▾"
+        }
+        b.cardSyncTimingDrawer.visibility = if (timingDrawerExpanded) View.VISIBLE else View.GONE
         b.tvSilentRelayTip.visibility =
-            if (isHost && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
+            if (iAmDj && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
                 View.VISIBLE
             } else {
                 View.GONE

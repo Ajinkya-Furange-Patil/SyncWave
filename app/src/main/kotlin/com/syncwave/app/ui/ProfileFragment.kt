@@ -90,7 +90,12 @@ class ProfileFragment : Fragment(), RefreshableTab {
             val current = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
             WaveyDialogs.showJitterSelector(requireContext(), current) { chosenMs ->
                 prefs.edit().putInt(Constants.PREF_JITTER_MS, chosenMs).apply()
-                Toast.makeText(requireContext(), "Jitter buffer set to $chosenMs ms", Toast.LENGTH_SHORT).show()
+                val label = when (chosenMs) {
+                    35 -> "Fast Response"
+                    80 -> "Extra Smooth"
+                    else -> "Balanced"
+                }
+                Toast.makeText(requireContext(), "Audio smoothness set to $label", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -136,7 +141,7 @@ class ProfileFragment : Fragment(), RefreshableTab {
         }
 
         binding.tvProfileFooterVersion.text =
-            "SyncWave v${BuildConfig.VERSION_NAME} • MAD Mini / Micro Project"
+            "SyncWave v${BuildConfig.VERSION_NAME}"
 
         refreshUi()
     }
@@ -160,10 +165,11 @@ class ProfileFragment : Fragment(), RefreshableTab {
 
         ProfileAvatarHelper.bindAvatar(requireContext(), b.ivProfileAvatar)
 
-        val peerCount = shell.latestPeers.size
+        val peers = if (shell.latestPeers.isNotEmpty()) shell.latestPeers else shell.app.meshManager.getRoomRosterOrPeers()
+        val peerCount = peers.size
         b.tvStatPeers.text = peerCount.toString()
 
-        val measuredRtt = shell.latestPeers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+        val measuredRtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
             ?: shell.app.meshManager.clockSync.lastRttMs
         b.tvStatSyncMs.text = if (peerCount > 0 && measuredRtt > 0L) "${measuredRtt}ms" else "--"
 

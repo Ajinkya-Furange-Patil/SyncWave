@@ -24,7 +24,9 @@ data class PeerDevice(
     val bufferProgressPct: Int = 0,
     val syncRttMs: Long = 0L,
     val syncQuality: SyncQuality = SyncQuality.GOOD,
-    val isActiveDj: Boolean = false
+    val isActiveDj: Boolean = false,
+    val isHostDevice: Boolean = false,
+    val isSelf: Boolean = false
 )
 
 data class TrackMetadata(

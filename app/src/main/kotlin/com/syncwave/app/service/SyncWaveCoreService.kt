@@ -73,9 +73,15 @@ class SyncWaveCoreService : Service() {
 
     private val localHeartbeatRunnable = object : Runnable {
         override fun run() {
-            if (app.meshManager.isHost && localPlayer.isPlaying()) {
+            if (app.meshManager.isLocalActiveDj() && localPlayer.isPlaying()) {
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                val anchorElapsed = if (app.meshManager.isHost) {
+                    nowElapsed
+                } else {
+                    app.meshManager.clockSync.toAnchorCaptureTime(nowElapsed)
+                }
                 app.meshManager.broadcastPositionHeartbeat(
-                    hostElapsedMs = android.os.SystemClock.elapsedRealtime(),
+                    hostElapsedMs = anchorElapsed,
                     positionMs = localPlayer.currentPositionMs().toLong(),
                     isPlaying = true
                 )
@@ -168,7 +174,7 @@ class SyncWaveCoreService : Service() {
 
     fun startMemberLiveListening(jitterMs: Int = Constants.DEFAULT_JITTER_MS) {
         app.meshManager.activeJitterMs = jitterMs
-        promoteForeground(withMediaProjection = false, statusText = "Listening Live • ROOM-${app.meshManager.currentTeamCode}")
+        promoteForeground(withMediaProjection = false, statusText = "Listening • Room ${app.meshManager.currentTeamCode}")
         acquireBackgroundLocks()
         requestPlaybackAudioFocus()
         NativeAudioBridge.nativeSetSyncParams(
@@ -201,7 +207,7 @@ class SyncWaveCoreService : Service() {
         // Android 14+ mandatory ordering: promote FGS with MEDIA_PROJECTION BEFORE getMediaProjection()
         promoteForeground(
             withMediaProjection = true,
-            statusText = "Live Broadcasting • ROOM-${app.meshManager.currentTeamCode}"
+            statusText = "Sharing Audio • Room ${app.meshManager.currentTeamCode}"
         )
         acquireBackgroundLocks()
 
@@ -297,6 +303,20 @@ class SyncWaveCoreService : Service() {
         return maxOf(captured, socketPeak)
     }
 
+    fun stopLocalPlaybackOnly() {
+        stopLocalHeartbeatLoop()
+        localPlayer.releasePlayer()
+    }
+
+    fun stopListeningBeforeDjBroadcast() {
+        stopLocalPlaybackOnly()
+        abandonPlaybackAudioFocus()
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeStopPlayback() }
+        }
+        syncRoomNotification()
+    }
+
     fun stopLiveCaptureOnly() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
@@ -319,9 +339,9 @@ class SyncWaveCoreService : Service() {
             return
         }
         val label = if (app.meshManager.isHost) {
-            "Hosting • ROOM-$code"
+            "Hosting • Room $code"
         } else {
-            "Listening Live • ROOM-$code"
+            "Listening • Room $code"
         }
         if (isForegroundActive) {
             updateNotification(label)

@@ -51,9 +51,9 @@ class SyncWaveWidgetProvider : AppWidgetProvider() {
                 val rtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
                     ?: mesh?.clockSync?.lastRttMs ?: 0L
                 val sub = if (rtt > 0L) {
-                    "${peers.size + 1} devices • ${rtt}ms RTT"
+                    "${peers.size + 1} phones • ${rtt} ms sync"
                 } else {
-                    "${peers.size} peers connected"
+                    "${peers.size + 1} phones connected"
                 }
                 rv.setTextViewText(R.id.tvWidgetSub, sub)
                 rv.setViewVisibility(R.id.btnWidgetStop, View.VISIBLE)

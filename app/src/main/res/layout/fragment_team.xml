@@ -12,7 +12,7 @@
         android:orientation="vertical"
         android:padding="@dimen/sw_screen_padding">
 
-        <!-- Screen 06 Header: Team: TEAM-4092 -->
+        <!-- Header: Room: ROOM-4092 + End/Leave Room -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -40,24 +40,339 @@
                 app:strokeColor="@color/sw_coral_primary" />
         </LinearLayout>
 
-        <EditText
-            android:id="@+id/etSearchPeers"
+        <!-- Receiver / Member Connected Room Status Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardMemberRoomStatus"
+            style="@style/SyncWave.Card"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_pill_input"
-            android:hint="@string/search_peers_hint"
-            android:paddingHorizontal="18dp"
-            android:textColor="@color/sw_text_primary"
-            android:textSize="14sp" />
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/sw_pastel_mint">
 
-        <!-- Require DJ Approval & Room Security Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvMemberStatusBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_custom_input_box"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="@string/member_connected_badge"
+                        android:textColor="@color/sw_status_ready"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvMemberSyncSpeed"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:textColor="@color/sw_text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvMemberHostInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvMemberNowPlaying"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/sw_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvMemberMyOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/sw_text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMemberOpenPlayer"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/member_open_player"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sw_surface_white"
+                        android:textSize="12.5sp"
+                        app:backgroundTint="@color/sw_coral_primary"
+                        app:cornerRadius="21dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMemberRequestDj"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/member_take_turn"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sw_text_primary"
+                        android:textSize="12.5sp"
+                        app:cornerRadius="21dp"
+                        app:strokeColor="@color/sw_text_primary" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Incoming Member Join Approval Banner -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardIncomingJoinRequest"
+            style="@style/SyncWave.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/sw_coral_primary">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/tvIncomingJoinName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/join_request_fmt"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAcceptJoin"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:text="@string/allow_label"
+                    android:textColor="@color/sw_coral_primary"
+                    android:textSize="12sp"
+                    app:backgroundTint="@color/sw_surface_white" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDeclineJoin"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/deny_label"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="12sp"
+                    app:strokeColor="@color/sw_surface_white" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Incoming Play-Turn Request Banner -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardIncomingDjRequest"
+            style="@style/SyncWave.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/sw_coral_primary">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/tvIncomingDjName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/dj_request_fmt"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAcceptDj"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:text="@string/accept"
+                    android:textColor="@color/sw_coral_primary"
+                    android:textSize="12sp"
+                    app:backgroundTint="@color/sw_surface_white" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDeclineDj"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/decline"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="12sp"
+                    app:strokeColor="@color/sw_surface_white" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Host Room Invite QR Card (top priority when Host creates a room) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardHostRoomQr"
+            style="@style/SyncWave.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/sw_surface_white">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tvRoomQrTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/team_header_fmt"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/ivHostRoomQr"
+                    android:layout_width="176dp"
+                    android:layout_height="176dp"
+                    android:layout_marginTop="10dp"
+                    android:contentDescription="@string/scan_room_qr"
+                    android:padding="4dp" />
+
+                <TextView
+                    android:id="@+id/tvHostNetworkInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_pill_input"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="7dp"
+                    android:text="@string/host_network_checking"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="@string/room_qr_sub"
+                    android:textColor="@color/sw_text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvRoomQrFreshness"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:textColor="@color/sw_status_ready"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRegenerateQr"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/regenerate_qr_code"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sw_coral_primary"
+                        android:textSize="12sp"
+                        app:cornerRadius="20dp"
+                        app:strokeColor="@color/sw_coral_primary" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnInstantHotspot"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/start_instant_hotspot"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sw_surface_white"
+                        android:textSize="12sp"
+                        app:backgroundTint="@color/sw_coral_primary"
+                        app:cornerRadius="20dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Host Room Settings Toggle (KISS: collapsed by default) -->
+        <TextView
+            android:id="@+id/tvToggleHostSettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_input"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:text="@string/room_options_toggle"
+            android:textColor="@color/sw_text_primary"
+            android:textSize="13.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Host Options Card (collapsed unless opened) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDjPolicy"
             style="@style/SyncWave.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
             app:cardBackgroundColor="@color/sw_surface_white">
 
             <LinearLayout
@@ -160,7 +475,7 @@
                         android:text="@string/new_key"
                         android:textAllCaps="false"
                         android:textColor="@color/sw_coral_primary"
-                        android:textSize="11.5sp"
+                        android:textSize="12sp"
                         app:cornerRadius="17dp"
                         app:strokeColor="@color/sw_coral_primary" />
                 </LinearLayout>
@@ -196,7 +511,7 @@
                             android:layout_height="wrap_content"
                             android:text="@string/http_sidecar_warning"
                             android:textColor="@color/sw_text_secondary"
-                            android:textSize="11sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -221,209 +536,32 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Incoming Member Join Approval Coral Banner -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardIncomingJoinRequest"
-            style="@style/SyncWave.Card"
-            android:layout_width="match_parent"
+        <!-- People in Room Heading & Optional Filter (>= 4 phones) -->
+        <TextView
+            android:id="@+id/tvRoomPeersHeading"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/sw_coral_primary">
+            android:layout_marginTop="14dp"
+            android:text="@string/connected_peers"
+            android:textColor="@color/sw_text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/tvIncomingJoinName"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/join_request_fmt"
-                    android:textColor="@color/sw_surface_white"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAcceptJoin"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="@string/allow_label"
-                    android:textColor="@color/sw_coral_primary"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/sw_surface_white" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDeclineJoin"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/deny_label"
-                    android:textColor="@color/sw_surface_white"
-                    android:textSize="12sp"
-                    app:strokeColor="@color/sw_surface_white" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Incoming DJ Approval Coral Banner -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardIncomingDjRequest"
-            style="@style/SyncWave.Card"
+        <EditText
+            android:id="@+id/etSearchPeers"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/sw_coral_primary">
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_pill_input"
+            android:hint="@string/search_peers_hint"
+            android:inputType="text"
+            android:paddingHorizontal="18dp"
+            android:textColor="@color/sw_text_primary"
+            android:textSize="14sp"
+            android:visibility="gone" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/tvIncomingDjName"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dj_request_fmt"
-                    android:textColor="@color/sw_surface_white"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAcceptDj"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="@string/accept"
-                    android:textColor="@color/sw_coral_primary"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/sw_surface_white" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDeclineDj"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/decline"
-                    android:textColor="@color/sw_surface_white"
-                    android:textSize="12sp"
-                    app:strokeColor="@color/sw_surface_white" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Host Room QR Card (shown while hosting an active room) -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardHostRoomQr"
-            style="@style/SyncWave.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/sw_surface_white">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:id="@+id/tvRoomQrTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/team_header_fmt"
-                    android:textColor="@color/sw_text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/ivHostRoomQr"
-                    android:layout_width="176dp"
-                    android:layout_height="176dp"
-                    android:layout_marginTop="10dp"
-                    android:contentDescription="@string/scan_room_qr"
-                    android:padding="4dp" />
-
-                <TextView
-                    android:id="@+id/tvHostNetworkInfo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_pill_input"
-                    android:gravity="center"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="7dp"
-                    android:text="@string/host_network_checking"
-                    android:textColor="@color/sw_text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="center"
-                    android:text="@string/room_qr_sub"
-                    android:textColor="@color/sw_text_secondary"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvRoomQrFreshness"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center"
-                    android:textColor="@color/sw_status_ready"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnRegenerateQr"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:text="@string/regenerate_qr_code"
-                        android:textAllCaps="false"
-                        android:textColor="@color/sw_coral_primary"
-                        android:textSize="12sp"
-                        app:cornerRadius="20dp"
-                        app:strokeColor="@color/sw_coral_primary" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnInstantHotspot"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:text="@string/start_instant_hotspot"
-                        android:textAllCaps="false"
-                        android:textColor="@color/sw_surface_white"
-                        android:textSize="12sp"
-                        app:backgroundTint="@color/sw_coral_primary"
-                        app:cornerRadius="20dp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Empty State Hint (shown instead of fake peers when disconnected/idle) -->
+        <!-- Empty / Idle / Waiting Hint -->
         <TextView
             android:id="@+id/tvTeamEmptyHint"
             android:layout_width="match_parent"
@@ -437,15 +575,50 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        <!-- 2x3 Pastel Eye Peer Grid -->
+        <!-- Quick Create/Join Buttons when Room Tab is Idle -->
+        <LinearLayout
+            android:id="@+id/llRoomIdleActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRoomHostQuick"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="@string/host_room"
+                android:textAllCaps="false"
+                android:textColor="@color/sw_surface_white"
+                app:backgroundTint="@color/sw_coral_primary"
+                app:cornerRadius="23dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRoomJoinQuick"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="@string/join_mesh"
+                android:textAllCaps="false"
+                android:textColor="@color/sw_coral_primary"
+                app:cornerRadius="23dp"
+                app:strokeColor="@color/sw_coral_primary" />
+        </LinearLayout>
+
+        <!-- Connected Devices Grid -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvPeerGrid"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:nestedScrollingEnabled="false" />
 
-        <!-- Screen 07: Audio Buffer Panel (Local Track Mode) -->
+        <!-- Song Sharing Progress (Local Track Mode) -->
         <LinearLayout
             android:id="@+id/audioBufferSection"
             android:layout_width="match_parent"
@@ -458,7 +631,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/audio_buffer_title"
                 android:textColor="@color/sw_text_primary"
-                android:textSize="18sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
@@ -485,7 +658,7 @@
                             android:id="@+id/tvBufferTrackTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="No track selected"
+                            android:text="No song selected"
                             android:textColor="@color/sw_text_primary"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -495,7 +668,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="0% Buffered"
+                            android:text="0% Ready"
                             android:textColor="@color/sw_text_secondary"
                             android:textSize="13sp" />
                     </LinearLayout>

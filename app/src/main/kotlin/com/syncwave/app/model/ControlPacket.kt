@@ -44,6 +44,7 @@ data class ControlPacket(
         const val TYPE_DJ_DECISION = "DJ_DECISION"
         const val TYPE_DJ_CHANGED = "DJ_CHANGED"
         const val TYPE_DJ_REVOKE = "DJ_REVOKE"
+        const val TYPE_ROOM_ROSTER = "ROOM_ROSTER"
         const val TYPE_SESSION_ENDED = "SESSION_ENDED"
         const val TYPE_ERROR_REJECT = "ERROR_REJECT"
 

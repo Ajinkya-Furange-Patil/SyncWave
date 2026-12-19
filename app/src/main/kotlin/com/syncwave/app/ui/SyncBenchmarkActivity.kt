@@ -162,13 +162,13 @@ class SyncBenchmarkActivity : AppCompatActivity() {
         val peers = mesh.getPeerSnapshot()
         val role = when {
             code.isBlank() -> "Idle • No Active Room"
-            mesh.isHost -> "Host • ROOM-$code (${peers.size} peers)"
-            else -> "Member • ROOM-$code (${peers.size} host/peers)"
+            mesh.isHost -> "Host • Room $code (${peers.size + 1} phones)"
+            else -> "Listener • Room $code (${peers.size + 1} phones)"
         }
         val mode = when {
-            mesh.activeTrackMeta != null -> "Local File (${mesh.activeTrackMeta?.title.orEmpty()})"
-            mesh.activeLiveSourceLabel != null -> "Live Capture (${mesh.activeLiveSourceLabel.orEmpty()})"
-            else -> "Standby"
+            mesh.activeTrackMeta != null -> "Phone Song (${mesh.activeTrackMeta?.title.orEmpty()})"
+            mesh.activeLiveSourceLabel != null -> "App Sound (${mesh.activeLiveSourceLabel.orEmpty()})"
+            else -> "Waiting"
         }
         binding.tvBenchSessionSummary.text = "$role • $mode"
 
@@ -176,24 +176,24 @@ class SyncBenchmarkActivity : AppCompatActivity() {
             .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
         val rttText = if (s.rttMs > 0L) "${s.rttMs} ms" else "-- ms"
         binding.tvBenchClockSummary.text =
-            "RTT: $rttText • Clock Offset (theta): ${s.thetaMs} ms • Jitter: ${jitter} ms"
+            "Sync Delay: $rttText • Smoothness Buffer: ${jitter} ms"
 
         binding.tvLiveErrValue.text = "${s.liveErrMs} ms"
-        binding.tvRingFillValue.text = "Ring: ${s.ringFillMs} ms fill"
+        binding.tvRingFillValue.text = "Buffer: ${s.ringFillMs} ms"
 
-        val localAction = coreService?.localPlayer?.lastDriftAction ?: "IDLE"
+        val localAction = coreService?.localPlayer?.lastDriftAction ?: "Idle"
         binding.tvLocalDriftValue.text = "${s.localDriftMs} ms ($localAction)"
         binding.tvMemAndStartDelta.text = String.format(
             Locale.US,
-            "Start Delta: %d ms • PSS: %.1f MB",
+            "Start Offset: %d ms • Memory: %.1f MB",
             s.localScheduleErrMs,
             s.pssMb
         )
 
         binding.tvResamplerDetails.text =
-            "Drops: ${s.resampleDrops} • Inserts: ${s.resampleInserts} • Hard Snaps: ${s.hardSnaps} • PLC Fade: ${s.plcFrames} frames"
+            "Micro-adjustments: ${s.resampleDrops + s.resampleInserts} • Resyncs: ${s.hardSnaps} • Gaps filled: ${s.plcFrames}"
         binding.tvUdpPacketDetails.text =
-            "RX Packets: ${s.rxPackets} • Lost Seq: ${s.lostPackets} • Auth Rejects: ${s.authRejectPackets}"
+            "Audio frames received: ${s.rxPackets} • Missed: ${s.lostPackets} • Blocked: ${s.authRejectPackets}"
     }
 
     private fun renderRecorderSummary(running: Boolean) {

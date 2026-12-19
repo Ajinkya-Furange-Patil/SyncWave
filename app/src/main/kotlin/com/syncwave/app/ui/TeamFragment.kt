@@ -41,6 +41,7 @@ class TeamFragment : Fragment(), RefreshableTab {
     private var lastQrPayload = ""
     private var qrGeneratedAtMs = 0L
     private var suppressSidecarToggle = false
+    private var hostSettingsExpanded = false
 
     private val qrFreshnessTicker = object : Runnable {
         override fun run() {
@@ -149,6 +150,27 @@ class TeamFragment : Fragment(), RefreshableTab {
         binding.btnEndSession.setOnClickListener {
             shell.endCurrentSession()
         }
+        binding.btnMemberOpenPlayer.setOnClickListener {
+            shell.switchTab(R.id.nav_studio)
+        }
+        binding.btnMemberRequestDj.setOnClickListener {
+            if (shell.app.meshManager.isLocalActiveDj()) {
+                shell.yieldDjControlToHost()
+            } else {
+                shell.app.meshManager.requestDjRole(shell.currentShareMode)
+                WaveyDialogs.showToast(requireContext(), "Turn request sent to Host")
+            }
+        }
+        binding.btnRoomHostQuick.setOnClickListener {
+            shell.startHostSession()
+        }
+        binding.btnRoomJoinQuick.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), MemberJoinActivity::class.java))
+        }
+        binding.tvToggleHostSettings.setOnClickListener {
+            hostSettingsExpanded = !hostSettingsExpanded
+            refreshUi()
+        }
         binding.btnReadyToSync.setOnClickListener {
             shell.switchTab(R.id.nav_studio)
         }
@@ -216,8 +238,10 @@ class TeamFragment : Fragment(), RefreshableTab {
     override fun refreshUi() {
         val b = _binding ?: return
         val shell = activity as? MainShellActivity ?: return
-        val code = shell.app.meshManager.currentTeamCode
+        val mesh = shell.app.meshManager
+        val code = mesh.currentTeamCode
         val inSession = code.isNotBlank()
+        val isHost = mesh.isHost
 
         b.tvTeamHeader.text = if (inSession) {
             getString(R.string.team_header_fmt, code)
@@ -225,12 +249,80 @@ class TeamFragment : Fragment(), RefreshableTab {
             getString(R.string.team_no_active_session)
         }
         b.btnEndSession.visibility = if (inSession) View.VISIBLE else View.GONE
-        b.cardDjPolicy.visibility = if (inSession && shell.app.meshManager.isHost) View.VISIBLE else View.GONE
-        if (inSession && shell.app.meshManager.isHost) {
-            val keyLocked = shell.app.meshManager.admissionMode == RoomAdmissionMode.KEY_LOCKED
+        b.btnEndSession.setText(if (isHost) R.string.end_session else R.string.leave_room)
+
+        // Receiver / Member Connected Room Status Card
+        if (inSession && !isHost) {
+            b.cardMemberRoomStatus.visibility = View.VISIBLE
+            val connected = mesh.isRoomConnected
+            val peerList = mesh.getRoomRosterOrPeers()
+            val ctx = requireContext()
+            if (connected) {
+                b.cardMemberRoomStatus.setCardBackgroundColor(
+                    ContextCompat.getColor(ctx, R.color.sw_pastel_mint)
+                )
+                b.tvMemberStatusBadge.setText(R.string.member_connected_badge)
+                b.tvMemberStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.sw_status_ready))
+            } else {
+                b.cardMemberRoomStatus.setCardBackgroundColor(
+                    ContextCompat.getColor(ctx, R.color.sw_surface_white)
+                )
+                b.tvMemberStatusBadge.setText(R.string.member_connecting_badge)
+                b.tvMemberStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.sw_coral_dark))
+            }
+            val measuredRtt = peerList.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+                ?: mesh.clockSync.lastRttMs
+            b.tvMemberSyncSpeed.text = when {
+                !connected -> "Searching Wi-Fi / Hotspot…"
+                measuredRtt > 0L -> "Sync: ${measuredRtt} ms"
+                else -> "Sync target: < 20 ms"
+            }
+            val hostName = mesh.hostDisplayName.ifBlank {
+                peerList.firstOrNull { it.isHostDevice }?.deviceName ?: "Host"
+            }
+            val deviceTotal = if (connected) peerList.size + 1 else 1
+            b.tvMemberHostInfo.text = if (connected) {
+                "Host: $hostName • $deviceTotal phone${if (deviceTotal == 1) "" else "s"} in room"
+            } else {
+                "Joining Room $code…"
+            }
+            b.tvMemberNowPlaying.text = when {
+                !connected -> "Stay on the same Wi-Fi or Host Hotspot"
+                shell.hasSelectedAudio -> {
+                    val dj = shell.activeDjLabel.ifBlank { mesh.currentDjDisplayLabel() }
+                    val src = shell.activeTrackTitle.ifBlank { shell.activeSourceLabel }
+                    "Playing now: $dj • $src"
+                }
+                else -> "Nothing playing yet — Host can start a song or app"
+            }
+            val myOut = if (mesh.localOutputType == com.syncwave.app.model.AudioOutputType.HEADSET) {
+                "Headphones"
+            } else {
+                "Phone Speaker"
+            }
+            b.tvMemberMyOutput.text = "This phone: $myOut (switches automatically)"
+            val iAmDj = mesh.isLocalActiveDj()
+            b.btnMemberRequestDj.isEnabled = connected
+            b.btnMemberRequestDj.setText(
+                if (iAmDj) R.string.member_give_back_turn else R.string.member_take_turn
+            )
+            b.btnMemberOpenPlayer.isEnabled = connected
+        } else {
+            b.cardMemberRoomStatus.visibility = View.GONE
+        }
+
+        b.tvToggleHostSettings.visibility = if (inSession && isHost) View.VISIBLE else View.GONE
+        b.tvToggleHostSettings.text = if (hostSettingsExpanded) {
+            "${getString(R.string.room_options_toggle)} ▲"
+        } else {
+            "${getString(R.string.room_options_toggle)} ▾"
+        }
+        b.cardDjPolicy.visibility = if (inSession && isHost && hostSettingsExpanded) View.VISIBLE else View.GONE
+        if (inSession && isHost) {
+            val keyLocked = mesh.admissionMode == RoomAdmissionMode.KEY_LOCKED
             b.llHostRoomPasscode.visibility = if (keyLocked) View.VISIBLE else View.GONE
             if (keyLocked) {
-                b.tvHostRoomPasscode.text = getString(R.string.host_room_key_fmt, shell.app.meshManager.roomPasscode)
+                b.tvHostRoomPasscode.text = getString(R.string.host_room_key_fmt, mesh.roomPasscode)
             }
             val sidecarOn = shell.coreService?.isHttpSidecarEnabled == true
             suppressSidecarToggle = true
@@ -242,45 +334,45 @@ class TeamFragment : Fragment(), RefreshableTab {
                 b.tvHttpSidecarUrl.text = "Open in browser: $sidecarUrl (Tap to copy)"
             } else if (sidecarOn) {
                 b.tvHttpSidecarUrl.visibility = View.VISIBLE
-                b.tvHttpSidecarUrl.text = "Listening on :${Constants.HTTP_SIDECAR_PORT} (connect Wi-Fi/Hotspot for LAN URL)"
+                b.tvHttpSidecarUrl.text = "Browser stream ready on :${Constants.HTTP_SIDECAR_PORT}"
             } else {
                 b.tvHttpSidecarUrl.visibility = View.GONE
             }
         }
 
         val pendingJoin = shell.pendingJoinRequest
-        if (inSession && shell.app.meshManager.isHost && pendingJoin != null) {
+        if (inSession && isHost && pendingJoin != null) {
             b.cardIncomingJoinRequest.visibility = View.VISIBLE
             b.tvIncomingJoinName.text = getString(R.string.join_request_fmt, pendingJoin.deviceName)
         } else {
             b.cardIncomingJoinRequest.visibility = View.GONE
         }
 
-        if (inSession && shell.app.meshManager.isHost) {
+        if (inSession && isHost) {
             b.cardHostRoomQr.visibility = View.VISIBLE
             b.tvRoomQrTitle.text = getString(R.string.room_qr_title_fmt, code)
             val localIps = RoomQrCodec.getLocalIpv4Addresses()
-            val hotspotActive = shell.app.meshManager.isInstantHotspotActive
+            val hotspotActive = mesh.isInstantHotspotActive
             b.btnInstantHotspot.setText(
                 if (hotspotActive) R.string.stop_instant_hotspot else R.string.start_instant_hotspot
             )
             b.tvHostNetworkInfo.text = when {
                 hotspotActive -> {
-                    val ipLabel = localIps.firstOrNull() ?: "Preparing IP..."
-                    "Hotspot: ${shell.app.meshManager.instantHotspotSsid} • Pass: ${shell.app.meshManager.instantHotspotPassphrase} • $ipLabel (Tap for diagnostics)"
+                    val ipLabel = localIps.firstOrNull() ?: "Preparing…"
+                    "Hotspot: ${mesh.instantHotspotSsid} • Pass: ${mesh.instantHotspotPassphrase} • $ipLabel"
                 }
                 localIps.isNotEmpty() ->
-                    "Host IP: ${localIps.joinToString(", ")} • Port ${Constants.TCP_CONTROL_PORT} (Tap for diagnostics)"
+                    "Room Code: $code • Ready on Wi-Fi (Tap for details)"
                 else ->
                     getString(R.string.host_no_lan_ip_hint)
             }
-            val payload = shell.app.meshManager.currentRoomQrPayload.ifBlank {
+            val payload = mesh.currentRoomQrPayload.ifBlank {
                 RoomQrCodec.encode(
                     code,
                     localIps,
-                    shell.app.meshManager.instantHotspotSsid,
-                    shell.app.meshManager.instantHotspotPassphrase,
-                    shell.app.meshManager.roomSecret
+                    mesh.instantHotspotSsid,
+                    mesh.instantHotspotPassphrase,
+                    mesh.roomSecret
                 )
             }
             if (payload != lastQrPayload) {
@@ -297,25 +389,42 @@ class TeamFragment : Fragment(), RefreshableTab {
         }
 
         val pending = shell.pendingDjRequest
-        if (inSession && shell.app.meshManager.isHost && pending != null) {
+        if (inSession && isHost && pending != null) {
             b.cardIncomingDjRequest.visibility = View.VISIBLE
             b.tvIncomingDjName.text = getString(R.string.dj_request_fmt, pending.deviceName)
         } else {
             b.cardIncomingDjRequest.visibility = View.GONE
         }
 
+        val rawPeers = if (shell.latestPeers.isNotEmpty()) shell.latestPeers else mesh.getRoomRosterOrPeers()
         val filtered = if (queryFilter.isBlank()) {
-            shell.latestPeers
+            rawPeers
         } else {
-            shell.latestPeers.filter { it.deviceName.contains(queryFilter, ignoreCase = true) }
+            rawPeers.filter { it.deviceName.contains(queryFilter, ignoreCase = true) }
         }
         peerAdapter.submitList(filtered)
 
-        b.tvTeamEmptyHint.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        b.etSearchPeers.visibility = if (inSession && (rawPeers.size >= 4 || queryFilter.isNotBlank())) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        b.tvRoomPeersHeading.visibility = if (inSession && rawPeers.isNotEmpty()) View.VISIBLE else View.GONE
+        b.tvRoomPeersHeading.text = getString(R.string.room_people_heading_fmt, rawPeers.size + 1)
+
+        b.llRoomIdleActions.visibility = if (!inSession) View.VISIBLE else View.GONE
+        val showEmptyHint = when {
+            !inSession -> true
+            queryFilter.isNotBlank() && filtered.isEmpty() -> true
+            !isHost && mesh.isRoomConnected -> false
+            filtered.isEmpty() -> true
+            else -> false
+        }
+        b.tvTeamEmptyHint.visibility = if (showEmptyHint) View.VISIBLE else View.GONE
         b.tvTeamEmptyHint.text = when {
             !inSession -> getString(R.string.team_empty_idle)
             queryFilter.isNotBlank() -> getString(R.string.team_no_search_match)
-            !shell.app.meshManager.isHost -> getString(R.string.room_member_connecting_fmt, code)
+            !isHost -> getString(R.string.room_member_connecting_fmt, code)
             else -> getString(R.string.team_waiting_peers_fmt, code)
         }
 
@@ -324,8 +433,8 @@ class TeamFragment : Fragment(), RefreshableTab {
         if (showBuffer) {
             b.tvBufferTrackTitle.text = shell.activeTrackTitle.ifBlank { getString(R.string.studio_no_audio_title) }
             b.tvBufferTrackPct.text = getString(R.string.buffered_pct_fmt, shell.currentBufferPct)
-            bufferAdapter.submitList(shell.latestPeers)
-            val allBuffered = shell.latestPeers.isNotEmpty() && shell.latestPeers.all { it.bufferedReady }
+            bufferAdapter.submitList(rawPeers)
+            val allBuffered = rawPeers.isNotEmpty() && rawPeers.all { it.bufferedReady }
             b.btnReadyToSync.isEnabled = allBuffered
         }
     }
@@ -347,11 +456,25 @@ class TeamFragment : Fragment(), RefreshableTab {
 
     private fun showPeerDetailsDialog(shell: MainShellActivity, peer: PeerDevice) {
         val ctx = context ?: return
-        val ip = shell.app.meshManager.getPeerIp(peer.endpointId) ?: "Unknown"
-        val rtt = if (peer.syncRttMs > 0L) "${peer.syncRttMs} ms (${peer.syncQuality.name})" else "Measuring…"
-        val role = if (peer.isActiveDj) "Active DJ" else "Listener"
-        val summary = "IP Address: $ip\nOutput: ${peer.outputLabel}\nClock Delay: $rtt\nRole: $role"
-        if (shell.app.meshManager.isHost) {
+        val rtt = if (peer.syncRttMs > 0L) {
+            val quality = if (peer.syncRttMs <= 20L) "Great" else "Busy Wi-Fi"
+            "${peer.syncRttMs} ms ($quality)"
+        } else {
+            "Checking…"
+        }
+        val role = when {
+            peer.isHostDevice && peer.isActiveDj -> "Room Host (Playing Now)"
+            peer.isHostDevice -> "Room Host"
+            peer.isActiveDj -> "Playing Now"
+            else -> "Listening"
+        }
+        val outLabel = if (peer.outputType == com.syncwave.app.model.AudioOutputType.HEADSET) {
+            "Headphones"
+        } else {
+            "Phone Speaker"
+        }
+        val summary = "Role: $role\nSound Output: $outLabel\nSync Delay: $rtt"
+        if (shell.app.meshManager.isHost && !peer.isHostDevice) {
             WaveyDialogs.showAction(
                 context = ctx,
                 title = peer.deviceName,

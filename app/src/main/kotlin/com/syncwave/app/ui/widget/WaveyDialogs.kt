@@ -98,13 +98,13 @@ object WaveyDialogs {
         onSelected: (Int) -> Unit
     ) {
         val options = listOf(
-            JitterOption(35, "Ultra-Low (35 ms)", "Fastest response on close Wi-Fi Direct", R.color.sw_pastel_mint),
-            JitterOption(50, "Balanced (50 ms)", "Recommended for everyday group sync", R.color.sw_pastel_sky),
-            JitterOption(80, "Stable (80 ms)", "Extra buffer for crowded or weak RF", R.color.sw_pastel_amber)
+            JitterOption(35, "Fast Response (~35 ms)", "Best when phones are close on strong Wi-Fi", R.color.sw_pastel_mint),
+            JitterOption(50, "Balanced (~50 ms)", "Recommended for smooth everyday listening", R.color.sw_pastel_sky),
+            JitterOption(80, "Extra Smooth (~80 ms)", "Best if sound cuts out on weak or busy Wi-Fi", R.color.sw_pastel_amber)
         )
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
-        view.findViewById<TextView>(R.id.tvChoiceTitle).text = "Live Audio Jitter Buffer"
-        view.findViewById<TextView>(R.id.tvChoiceSub).text = "Applies on next live playback session"
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = "Audio Smoothness"
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = "Takes effect the next time Live App Sound starts"
 
         val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
         val dialog = buildCustomDialog(context, view, bottomAligned = true)
@@ -168,6 +168,85 @@ object WaveyDialogs {
         }
 
         view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showDjSourceChooser(
+        context: Context,
+        canCaptureAppSound: Boolean,
+        onPickAppSound: () -> Unit,
+        onPickMusicFile: () -> Unit,
+        onCancel: () -> Unit
+    ) {
+        val options = buildList {
+            if (canCaptureAppSound) {
+                add(
+                    JitterOption(
+                        1,
+                        context.getString(R.string.dj_choice_app_sound),
+                        context.getString(R.string.dj_choice_app_sound_sub),
+                        R.color.sw_pastel_pink
+                    )
+                )
+            }
+            add(
+                JitterOption(
+                    2,
+                    context.getString(R.string.dj_choice_music_file),
+                    context.getString(R.string.dj_choice_music_file_sub),
+                    R.color.sw_pastel_mint
+                )
+            )
+        }
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = context.getString(R.string.dj_choice_title)
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = context.getString(R.string.dj_choice_sub)
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        dialog.setOnCancelListener { onCancel() }
+        val dp = context.resources.displayMetrics.density
+
+        options.forEach { opt ->
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                strokeWidth = (1.5f * dp).toInt()
+                strokeColor = ContextCompat.getColor(context, R.color.sw_border_subtle)
+                setCardBackgroundColor(ContextCompat.getColor(context, opt.bgColorRes))
+                cardElevation = 0f
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (10f * dp).toInt() }
+            }
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((16f * dp).toInt(), (14f * dp).toInt(), (16f * dp).toInt(), (14f * dp).toInt())
+            }
+            col.addView(TextView(context).apply {
+                text = opt.title
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                textSize = 15.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            col.addView(TextView(context).apply {
+                text = opt.subtitle
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+                textSize = 12.5f
+            })
+            card.addView(col)
+            card.setOnClickListener {
+                dialog.dismiss()
+                if (opt.valueMs == 1) onPickAppSound() else onPickMusicFile()
+            }
+            container.addView(card)
+        }
+
+        view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener {
+            dialog.dismiss()
+            onCancel()
+        }
         dialog.show()
         animateEntrance(view, fromBottom = true)
     }

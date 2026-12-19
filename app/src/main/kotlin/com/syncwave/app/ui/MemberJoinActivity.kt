@@ -97,9 +97,13 @@ class MemberJoinActivity : AppCompatActivity() {
 
         app.meshManager.listener = object : SyncWaveMeshManager.MeshEventListener {
             override fun onPeersUpdated(peers: List<PeerDevice>) {
-                if (peers.isNotEmpty()) {
+                if (peers.isNotEmpty() || app.meshManager.isRoomConnected) {
                     joinedSuccessfully = true
-                    startActivity(Intent(this@MemberJoinActivity, MainShellActivity::class.java).putExtra("tab", "STUDIO"))
+                    startActivity(
+                        Intent(this@MemberJoinActivity, MainShellActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .putExtra("tab", "TEAM")
+                    )
                     finish()
                 }
             }

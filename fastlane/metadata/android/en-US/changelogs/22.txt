@@ -1,0 +1,5 @@
+SyncWave v3.6.0 — User-Friendly KISS Redesign, Complete Receiver Room & Full DJ/Audio Handoff:
+- Receiver Room screen now prepares immediately upon joining with a dedicated Connected status card, Host name, real sync speed, full connected phone list, Open Player, Take Turn Playing, and Leave Room controls.
+- Complete multi-device DJ turn transfer: approved friends can play either Live App Sound or Songs saved on their phone (relayed cleanly through the Host), while devices losing control stop previous audio cleanly and resume listening.
+- Real PCM Waveform decoding & adaptive live auto-gain wave curve replace clipped vertical bars with smooth dynamic audio waves.
+- Plain, everyday non-technical language across Home, Room, Player, Settings, Tour, and User Manual with collapsible advanced controls.

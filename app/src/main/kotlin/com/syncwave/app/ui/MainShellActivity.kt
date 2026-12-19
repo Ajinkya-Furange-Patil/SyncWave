@@ -78,6 +78,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     private val profileFragment = ProfileFragment()
     private var activeTabId = R.id.nav_home
     private var updatingNavSelection = false
+    private var djUseAssignedStreamOnNextCapture = false
+    private var lastHandledDjKey: String = ""
 
     private val serviceConn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -115,10 +117,17 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { res ->
+        val useAssigned = djUseAssignedStreamOnNextCapture
+        djUseAssignedStreamOnNextCapture = false
         if (res.resultCode == Activity.RESULT_OK && res.data != null) {
             val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             val jitter = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-            val streamId = app.meshManager.nextStreamIdForRestart()
+            val streamId = if (useAssigned) {
+                app.meshManager.djTokenManager.activeStreamId
+            } else {
+                app.meshManager.nextStreamIdForRestart()
+            }
+            coreService?.stopLocalPlaybackOnly()
             val ok = coreService?.startLiveCaptureAsDj(
                 resultCode = res.resultCode,
                 projectionData = res.data!!,
@@ -129,16 +138,22 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             if (ok) {
                 currentShareMode = ShareMode.LIVE_ANY_APP
                 hasSelectedAudio = true
-                activeDjLabel = if (app.meshManager.isHost) "You (Host)" else getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE).getString(Constants.PREF_USER_NAME, "DJ").orEmpty()
-                activeSourceLabel = "Live Any-App Audio"
-                activeTrackTitle = "System Audio (Live)"
+                activeDjLabel = app.meshManager.currentDjDisplayLabel()
+                activeSourceLabel = "Live App Sound"
+                activeTrackTitle = "Playing App Sound"
                 app.meshManager.broadcastStreamStart(streamId, jitter, activeSourceLabel)
                 switchTab(R.id.nav_studio)
             } else {
-                WaveyDialogs.showToast(this, "Failed to start Live Audio Capture")
+                WaveyDialogs.showToast(this, "Could not start app sound sharing")
+                if (!app.meshManager.isHost && app.meshManager.isLocalActiveDj()) {
+                    yieldDjControlToHost()
+                }
             }
         } else {
-            WaveyDialogs.showToast(this, "Screen/Audio capture consent cancelled")
+            WaveyDialogs.showToast(this, "App sound permission cancelled")
+            if (!app.meshManager.isHost && app.meshManager.isLocalActiveDj()) {
+                yieldDjControlToHost()
+            }
         }
     }
 
@@ -158,6 +173,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
         app = application as SyncWaveApplication
         app.meshManager.listener = this
+        syncStateFromMeshManager()
 
         startAndBindCoreService()
 
@@ -168,12 +184,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             true
         }
 
-        val defaultTab = when (intent.getStringExtra("tab")) {
-            "TEAM" -> R.id.nav_team
-            "STUDIO" -> R.id.nav_studio
-            "PROFILE" -> R.id.nav_profile
-            else -> R.id.nav_home
-        }
+        val defaultTab = tabIdFromExtra(intent.getStringExtra("tab")) ?: R.id.nav_home
         val initialTab = savedInstanceState?.getInt("active_tab_id", defaultTab) ?: defaultTab
         switchTab(initialTab, updateNav = true)
 
@@ -185,6 +196,45 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         handleOpenSavedRoomIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        app.meshManager.listener = this
+        syncStateFromMeshManager()
+        refreshVisibleFragment()
+    }
+
+    private fun tabIdFromExtra(tab: String?): Int? = when (tab) {
+        "TEAM" -> R.id.nav_team
+        "STUDIO" -> R.id.nav_studio
+        "PROFILE" -> R.id.nav_profile
+        "HOME" -> R.id.nav_home
+        else -> null
+    }
+
+    private fun syncStateFromMeshManager() {
+        val mesh = app.meshManager
+        val snap = mesh.getRoomRosterOrPeers()
+        if (snap.isNotEmpty()) {
+            latestPeers = snap
+        }
+        if (mesh.currentTeamCode.isNotBlank()) {
+            activeDjLabel = mesh.currentDjDisplayLabel()
+            val trackMeta = mesh.activeTrackMeta
+            val liveSource = mesh.activeLiveSourceLabel
+            if (trackMeta != null) {
+                currentShareMode = ShareMode.LOCAL_FILE
+                hasSelectedAudio = true
+                activeTrackTitle = trackMeta.title
+                activeSourceLabel = getString(R.string.local_track)
+            } else if (!liveSource.isNullOrBlank()) {
+                currentShareMode = ShareMode.LIVE_ANY_APP
+                hasSelectedAudio = true
+                activeTrackTitle = liveSource
+                activeSourceLabel = liveSource
+            }
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("active_tab_id", activeTabId)
         super.onSaveInstanceState(outState)
@@ -193,7 +243,18 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        app.meshManager.listener = this
+        syncStateFromMeshManager()
+        tabIdFromExtra(intent.getStringExtra("tab"))?.let { targetTab ->
+            switchTab(targetTab, updateNav = true)
+        }
+        when (intent.getStringExtra("action")) {
+            "HOST_ROOM" -> startHostSession()
+            "LIVE_HOST" -> startLiveAnyAppHost()
+            "PICK_TRACK" -> launchAudioPicker()
+        }
         handleOpenSavedRoomIntent(intent)
+        refreshVisibleFragment()
     }
 
     private fun handleOpenSavedRoomIntent(intent: Intent?) {
@@ -308,60 +369,93 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         return true
     }
 
-    fun startLiveAnyAppHost() {
+    fun startLiveAnyAppHost(useAssignedStream: Boolean = false) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            WaveyDialogs.showToast(this, "Universal Live Capture requires Android 10+", android.widget.Toast.LENGTH_LONG)
+            WaveyDialogs.showToast(this, "App sound sharing requires Android 10+", android.widget.Toast.LENGTH_LONG)
             return
         }
-        if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
+        if (app.meshManager.currentTeamCode.isEmpty()) {
             if (!startHostSession()) return
+        } else if (!app.meshManager.isLocalActiveDj()) {
+            WaveyDialogs.showToast(this, "Tap 'Take Turn Playing' first")
+            return
         }
+        djUseAssignedStreamOnNextCapture = useAssignedStream
         promptBatteryExemptionIfNeeded()
         runCatching {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
         }.onFailure {
+            djUseAssignedStreamOnNextCapture = false
             WaveyDialogs.showToast(this, "Unable to open audio capture prompt")
         }
     }
 
     fun launchAudioPicker() {
-        if (!app.meshManager.isHost && app.meshManager.currentTeamCode.isEmpty()) {
+        if (app.meshManager.currentTeamCode.isEmpty()) {
             if (!startHostSession()) return
+        } else if (!app.meshManager.isLocalActiveDj()) {
+            WaveyDialogs.showToast(this, "Tap 'Take Turn Playing' first")
+            return
         }
         runCatching {
             audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*"))
         }.onFailure {
-            WaveyDialogs.showToast(this, "Unable to open audio file picker")
+            WaveyDialogs.showToast(this, "Unable to open music file picker")
         }
     }
 
     fun triggerLocalPlay() {
-        if (app.meshManager.isHost) {
-            val targetTime = SystemClock.elapsedRealtime() + Constants.PLAY_LEAD_TIME_MS
-            val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
-            app.meshManager.broadcastPlaybackCommand("PLAY", targetTime, pos)
-            coreService?.localPlayer?.executeSyncedCommand("PLAY", targetTime, pos, isHost = true)
-            coreService?.startLocalHeartbeatLoop()
+        if (!app.meshManager.isLocalActiveDj()) return
+        val localTarget = SystemClock.elapsedRealtime() + Constants.PLAY_LEAD_TIME_MS
+        val wireTarget = if (app.meshManager.isHost) {
+            localTarget
+        } else {
+            app.meshManager.clockSync.toAnchorCaptureTime(localTarget)
         }
+        val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
+        app.meshManager.broadcastPlaybackCommand("PLAY", wireTarget, pos)
+        coreService?.localPlayer?.executeSyncedCommand("PLAY", wireTarget, pos, isHost = app.meshManager.isHost)
+        coreService?.startLocalHeartbeatLoop()
     }
 
     fun triggerLocalPause() {
-        if (app.meshManager.isHost) {
-            val targetTime = SystemClock.elapsedRealtime() + Constants.CONTROL_LEAD_TIME_MS
-            val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
-            app.meshManager.broadcastPlaybackCommand("PAUSE", targetTime, pos)
-            coreService?.localPlayer?.executeSyncedCommand("PAUSE", targetTime, pos, isHost = true)
-            coreService?.stopLocalHeartbeatLoop()
+        if (!app.meshManager.isLocalActiveDj()) return
+        val localTarget = SystemClock.elapsedRealtime() + Constants.CONTROL_LEAD_TIME_MS
+        val wireTarget = if (app.meshManager.isHost) {
+            localTarget
+        } else {
+            app.meshManager.clockSync.toAnchorCaptureTime(localTarget)
         }
+        val pos = coreService?.localPlayer?.currentPositionMs()?.toLong() ?: 0L
+        app.meshManager.broadcastPlaybackCommand("PAUSE", wireTarget, pos)
+        coreService?.localPlayer?.executeSyncedCommand("PAUSE", wireTarget, pos, isHost = app.meshManager.isHost)
+        coreService?.stopLocalHeartbeatLoop()
     }
 
     fun triggerLocalSeek(posMs: Long) {
-        if (app.meshManager.isHost) {
-            val targetTime = SystemClock.elapsedRealtime() + Constants.SEEK_LEAD_TIME_MS
-            app.meshManager.broadcastPlaybackCommand("SEEK", targetTime, posMs)
-            coreService?.localPlayer?.executeSyncedCommand("SEEK", targetTime, posMs, isHost = true)
+        if (!app.meshManager.isLocalActiveDj()) return
+        val localTarget = SystemClock.elapsedRealtime() + Constants.SEEK_LEAD_TIME_MS
+        val wireTarget = if (app.meshManager.isHost) {
+            localTarget
+        } else {
+            app.meshManager.clockSync.toAnchorCaptureTime(localTarget)
         }
+        app.meshManager.broadcastPlaybackCommand("SEEK", wireTarget, posMs)
+        coreService?.localPlayer?.executeSyncedCommand("SEEK", wireTarget, posMs, isHost = app.meshManager.isHost)
+    }
+
+    fun yieldDjControlToHost() {
+        coreService?.stopLiveCaptureOnly()
+        coreService?.stopLocalPlaybackOnly()
+        hasSelectedAudio = false
+        activeTrackTitle = ""
+        activeSourceLabel = ""
+        app.meshManager.yieldDjControl()
+        val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+            .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+        coreService?.startMemberLiveListening(jitter)
+        refreshVisibleFragment()
     }
 
     fun endCurrentSession() {
@@ -398,6 +492,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         pendingPeersReset()
         hasSelectedAudio = false
         currentBufferPct = 0
+        djUseAssignedStreamOnNextCapture = false
+        lastHandledDjKey = ""
         app.meshManager.userOffsetMs = 0
         studioFragment.clearAudioVisuals()
         runCatching {
@@ -454,18 +550,23 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
             val peaks = WaveformExtractor.extractPeaks(this, uri)
             runOnUiThread {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    coreService?.stopLiveCaptureOnly()
+                }
+                coreService?.stopListeningBeforeDjBroadcast()
                 currentShareMode = ShareMode.LOCAL_FILE
                 hasSelectedAudio = true
-                activeDjLabel = if (app.meshManager.isHost) "You (Host)" else activeDjLabel
+                activeDjLabel = app.meshManager.currentDjDisplayLabel()
                 activeTrackTitle = title
-                activeSourceLabel = "Local Track"
+                activeSourceLabel = getString(R.string.local_track)
                 currentBufferPct = 100
                 coreService?.localPlayer?.prepareFromUri(uri)
                 studioFragment.updateStaticWaveform(peaks)
                 app.meshManager.broadcastLocalTrack(uri, meta)
                 if (fileSize > Constants.ADVISORY_TRACK_BYTES) {
-                    WaveyDialogs.showToast(this, "Large file (>25 MB): transfer may take longer")
+                    WaveyDialogs.showToast(this, "Large song (>25 MB): may take a few seconds to send")
                 }
+                switchTab(R.id.nav_studio)
                 refreshVisibleFragment()
             }
         }
@@ -504,12 +605,29 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onActiveDjUpdated(djId: String, streamId: Int) {
-        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Host" else djId
-        if (app.meshManager.isHost && djId != DjTokenManager.ANCHOR_ID) {
-            coreService?.stopLiveCaptureOnly()
-            val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
-                .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
-            coreService?.startMemberLiveListening(jitter)
+        val transitionKey = "$djId:$streamId"
+        val amNowDj = app.meshManager.isLocalActiveDj()
+        activeDjLabel = app.meshManager.currentDjDisplayLabel()
+
+        if (transitionKey != lastHandledDjKey) {
+            lastHandledDjKey = transitionKey
+            if (!amNowDj) {
+                coreService?.stopLiveCaptureOnly()
+                coreService?.stopLocalPlaybackOnly()
+                hasSelectedAudio = false
+                activeTrackTitle = ""
+                activeSourceLabel = ""
+                studioFragment.clearAudioVisuals()
+                val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+                    .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+                coreService?.startMemberLiveListening(jitter)
+            } else if (app.meshManager.isHost) {
+                coreService?.stopListeningBeforeDjBroadcast()
+                hasSelectedAudio = false
+                activeTrackTitle = ""
+                activeSourceLabel = ""
+                studioFragment.clearAudioVisuals()
+            }
         }
         refreshVisibleFragment()
     }
@@ -527,21 +645,37 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onDjDecisionReceived(approved: Boolean, reason: String) {
         if (approved && !app.meshManager.isHost) {
-            WaveyDialogs.showToast(this, "DJ Approved! Select Live Capture or Track")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
-            }
+            lastHandledDjKey = "${app.meshManager.djTokenManager.activeDjId}:${app.meshManager.djTokenManager.activeStreamId}"
+            activeDjLabel = app.meshManager.currentDjDisplayLabel()
+            coreService?.stopListeningBeforeDjBroadcast()
+            hasSelectedAudio = false
+            activeTrackTitle = ""
+            activeSourceLabel = ""
+            studioFragment.clearAudioVisuals()
+            refreshVisibleFragment()
+            WaveyDialogs.showDjSourceChooser(
+                context = this,
+                canCaptureAppSound = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                onPickAppSound = { startLiveAnyAppHost(useAssignedStream = true) },
+                onPickMusicFile = { launchAudioPicker() },
+                onCancel = { yieldDjControlToHost() }
+            )
         } else if (!approved) {
-            WaveyDialogs.showToast(this, "DJ Request $reason")
+            WaveyDialogs.showToast(this, "Turn request: $reason")
         }
     }
 
     override fun onTrackMetadataReceived(meta: TrackMetadata) {
+        coreService?.stopLiveCaptureOnly()
+        coreService?.stopLocalPlaybackOnly()
+        if (com.syncwave.app.audio.NativeAudioBridge.isLoaded) {
+            runCatching { com.syncwave.app.audio.NativeAudioBridge.nativeStopPlayback() }
+        }
         currentShareMode = ShareMode.LOCAL_FILE
         hasSelectedAudio = true
+        activeDjLabel = app.meshManager.currentDjDisplayLabel()
         activeTrackTitle = meta.title
-        activeSourceLabel = "Local Track"
+        activeSourceLabel = getString(R.string.local_track)
         refreshVisibleFragment()
     }
 
@@ -555,7 +689,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long) {
-        coreService?.localPlayer?.executeSyncedCommand(command, targetTimeAnchorMs, positionMs, isHost = false)
+        coreService?.localPlayer?.executeSyncedCommand(
+            command,
+            targetTimeAnchorMs,
+            positionMs,
+            isHost = app.meshManager.isHost
+        )
         switchTab(R.id.nav_studio)
     }
 
@@ -564,9 +703,10 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onStreamStarted(streamId: Int, djId: String, jitterMs: Int, sourceApp: String) {
+        coreService?.stopLocalPlaybackOnly()
         currentShareMode = ShareMode.LIVE_ANY_APP
         hasSelectedAudio = true
-        activeDjLabel = if (djId == DjTokenManager.ANCHOR_ID) "Host" else djId
+        activeDjLabel = app.meshManager.currentDjDisplayLabel()
         activeSourceLabel = sourceApp
         activeTrackTitle = sourceApp
         coreService?.startMemberLiveListening(jitterMs)
