@@ -4,8 +4,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.syncwave.app.R
 import com.syncwave.app.databinding.ItemPeerCardBinding
@@ -14,8 +12,9 @@ import com.syncwave.app.model.PeerDevice
 
 class PeerListAdapter(
     private val onPeerClicked: ((PeerDevice) -> Unit)? = null
-) : ListAdapter<PeerDevice, PeerListAdapter.PeerVH>(DIFF_CALLBACK) {
+) : RecyclerView.Adapter<PeerListAdapter.PeerVH>() {
 
+    private var items: List<PeerDevice> = emptyList()
     private val pastelColors = intArrayOf(
         R.color.sw_pastel_mint,
         R.color.sw_pastel_lavender,
@@ -25,9 +24,18 @@ class PeerListAdapter(
         R.color.sw_pastel_teal
     )
 
-    override fun submitList(list: List<PeerDevice>?) {
-        super.submitList(list?.toList())
+    fun submitList(list: List<PeerDevice>?) {
+        val next = list?.toList().orEmpty()
+        val previous = items
+        items = next
+        dispatchSyncDiff(
+            oldList = previous,
+            newList = next,
+            sameItem = { a, b -> a.endpointId == b.endpointId }
+        )
     }
+
+    override fun getItemCount(): Int = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PeerVH {
         val binding = ItemPeerCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -35,7 +43,7 @@ class PeerListAdapter(
     }
 
     override fun onBindViewHolder(holder: PeerVH, position: Int) {
-        val peer = getItem(position)
+        val peer = items[position]
         val colorRes = pastelColors[position % pastelColors.size]
         holder.binding.peerCardRoot.setCardBackgroundColor(
             ContextCompat.getColor(holder.itemView.context, colorRes)
@@ -56,14 +64,4 @@ class PeerListAdapter(
     }
 
     class PeerVH(val binding: ItemPeerCardBinding) : RecyclerView.ViewHolder(binding.root)
-
-    companion object {
-        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<PeerDevice>() {
-            override fun areItemsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
-                oldItem.endpointId == newItem.endpointId
-
-            override fun areContentsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
-                oldItem == newItem
-        }
-    }
 }

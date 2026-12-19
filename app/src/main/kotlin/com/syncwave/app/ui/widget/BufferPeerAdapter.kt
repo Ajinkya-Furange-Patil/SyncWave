@@ -3,18 +3,27 @@ package com.syncwave.app.ui.widget
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.syncwave.app.R
 import com.syncwave.app.databinding.ItemBufferPeerBinding
 import com.syncwave.app.model.PeerDevice
 
-class BufferPeerAdapter : ListAdapter<PeerDevice, BufferPeerAdapter.BufferVH>(DIFF_CALLBACK) {
+class BufferPeerAdapter : RecyclerView.Adapter<BufferPeerAdapter.BufferVH>() {
 
-    override fun submitList(list: List<PeerDevice>?) {
-        super.submitList(list?.toList())
+    private var items: List<PeerDevice> = emptyList()
+
+    fun submitList(list: List<PeerDevice>?) {
+        val next = list?.toList().orEmpty()
+        val previous = items
+        items = next
+        dispatchSyncDiff(
+            oldList = previous,
+            newList = next,
+            sameItem = { a, b -> a.endpointId == b.endpointId }
+        )
     }
+
+    override fun getItemCount(): Int = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BufferVH {
         val binding = ItemBufferPeerBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -22,7 +31,7 @@ class BufferPeerAdapter : ListAdapter<PeerDevice, BufferPeerAdapter.BufferVH>(DI
     }
 
     override fun onBindViewHolder(holder: BufferVH, position: Int) {
-        val peer = getItem(position)
+        val peer = items[position]
         val ctx = holder.itemView.context
         if (peer.bufferedReady) {
             holder.binding.tvBufferPeerLabel.text = ctx.getString(R.string.peer_ready_fmt, peer.deviceName)
@@ -40,14 +49,4 @@ class BufferPeerAdapter : ListAdapter<PeerDevice, BufferPeerAdapter.BufferVH>(DI
     }
 
     class BufferVH(val binding: ItemBufferPeerBinding) : RecyclerView.ViewHolder(binding.root)
-
-    companion object {
-        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<PeerDevice>() {
-            override fun areItemsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
-                oldItem.endpointId == newItem.endpointId
-
-            override fun areContentsTheSame(oldItem: PeerDevice, newItem: PeerDevice): Boolean =
-                oldItem == newItem
-        }
-    }
 }

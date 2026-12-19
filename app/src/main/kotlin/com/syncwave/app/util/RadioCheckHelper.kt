@@ -32,19 +32,23 @@ object RadioCheckHelper {
 
     fun hasActiveWifiOrHotspotNetwork(context: Context): Boolean {
         val appCtx = context.applicationContext
-        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        if (cm != null) {
-            @Suppress("DEPRECATION")
-            val hasWifiTransport = runCatching {
-                cm.allNetworks.any { net ->
-                    cm.getNetworkCapabilities(net)
-                        ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-                }
-            }.getOrDefault(false)
-            if (hasWifiTransport) return true
-        }
         val wifiMgr = appCtx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         if (isWifiApEnabledSafe(wifiMgr)) return true
+
+        val wifiEnabled = wifiMgr?.isWifiEnabled == true
+        if (wifiEnabled) {
+            val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            if (cm != null) {
+                @Suppress("DEPRECATION")
+                val hasWifiTransport = runCatching {
+                    cm.allNetworks.any { net ->
+                        cm.getNetworkCapabilities(net)
+                            ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                    }
+                }.getOrDefault(false)
+                if (hasWifiTransport) return true
+            }
+        }
 
         val ifaces = runCatching { RoomQrCodec.getLocalInterfaceIps() }.getOrDefault(emptyList())
         return ifaces.any { info ->

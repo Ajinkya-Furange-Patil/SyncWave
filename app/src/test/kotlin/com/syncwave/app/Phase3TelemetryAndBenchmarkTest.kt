@@ -229,7 +229,10 @@ class Phase3TelemetryAndBenchmarkTest {
         assertTrue(md.contains("Pixel/9 # Forged 'code'"))
         assertTrue(md.contains("Wi-Fi"))
         assertTrue(md.contains("Live/PCM Stream (60ms)"))
-        assertEquals(10, md.lines().last().count { it == '|' })
+        val mdRow = md.lines().last()
+        assertFalse(mdRow.contains("Pixel|9"))
+        assertFalse(mdRow.contains("Live|PCM"))
+        assertEquals(10, mdRow.replace("|d|", "abs_d").count { it == '|' })
         assertFalse(md.lines().any { it.trimStart().startsWith("# Forged") })
     }
 }

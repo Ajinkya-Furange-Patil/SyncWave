@@ -205,16 +205,11 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun switchTab(menuItemId: Int, updateNav: Boolean = true) {
         activeTabId = menuItemId
-        updatingNavSelection = true
         if (updateNav && binding.bottomNav.selectedItemId != menuItemId) {
+            updatingNavSelection = true
             binding.bottomNav.selectedItemId = menuItemId
+            updatingNavSelection = false
         }
-        val menu = binding.bottomNav.menu
-        for (i in 0 until menu.size()) {
-            val mItem = menu.getItem(i)
-            mItem.isChecked = (mItem.itemId == menuItemId)
-        }
-        updatingNavSelection = false
         binding.bottomNav.clearFocus()
         val target: Fragment = when (menuItemId) {
             R.id.nav_team -> teamFragment

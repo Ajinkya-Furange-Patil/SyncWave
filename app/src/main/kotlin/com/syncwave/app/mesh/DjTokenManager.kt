@@ -23,8 +23,11 @@ data class PendingDjRequest(
 )
 
 class DjTokenManager(
-    private val mainHandler: Handler = Handler(Looper.getMainLooper())
+    private val injectedHandler: Handler? = null
 ) {
+    private val mainHandler: Handler? by lazy {
+        injectedHandler ?: runCatching { Handler(Looper.getMainLooper()) }.getOrNull()
+    }
     companion object {
         const val ANCHOR_ID = "ANCHOR"
     }
@@ -66,7 +69,7 @@ class DjTokenManager(
             }
         }
         timeoutRunnable = timeout
-        mainHandler.postDelayed(timeout, Constants.DJ_REQUEST_TIMEOUT_MS)
+        mainHandler?.postDelayed(timeout, Constants.DJ_REQUEST_TIMEOUT_MS)
     }
 
     fun decidePendingRequest(approved: Boolean, listener: Listener) {
@@ -120,7 +123,7 @@ class DjTokenManager(
     }
 
     private fun cancelPendingTimeout() {
-        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        timeoutRunnable?.let { mainHandler?.removeCallbacks(it) }
         timeoutRunnable = null
     }
 }

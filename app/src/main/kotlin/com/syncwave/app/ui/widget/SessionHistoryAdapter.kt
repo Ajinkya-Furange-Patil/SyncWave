@@ -3,8 +3,6 @@ package com.syncwave.app.ui.widget
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.syncwave.app.R
 import com.syncwave.app.data.SessionWithTracks
@@ -13,25 +11,34 @@ import com.syncwave.app.databinding.ItemSessionHistoryBinding
 class SessionHistoryAdapter(
     private val onSessionClicked: (SessionWithTracks) -> Unit = {},
     private val onDeleteClicked: (SessionWithTracks) -> Unit
-) : ListAdapter<SessionHistoryAdapter.HistoryUiRow, SessionHistoryAdapter.SessionVH>(DIFF_CALLBACK) {
+) : RecyclerView.Adapter<SessionHistoryAdapter.SessionVH>() {
 
     data class HistoryUiRow(
         val session: SessionWithTracks,
         val isActive: Boolean
     )
 
+    private var rows: List<HistoryUiRow> = emptyList()
     private var activeRoomCode: String = ""
 
     fun submitList(list: List<SessionWithTracks>, activeCode: String = activeRoomCode) {
         activeRoomCode = activeCode
-        val rows = list.map { item ->
+        val next = list.map { item ->
             HistoryUiRow(
                 session = item,
                 isActive = activeCode.isNotBlank() && item.teamId == activeCode
             )
         }
-        super.submitList(rows)
+        val previous = rows
+        rows = next
+        dispatchSyncDiff(
+            oldList = previous,
+            newList = next,
+            sameItem = { a, b -> a.session.sessionId == b.session.sessionId }
+        )
     }
+
+    override fun getItemCount(): Int = rows.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SessionVH {
         val binding = ItemSessionHistoryBinding.inflate(
@@ -43,7 +50,7 @@ class SessionHistoryAdapter(
     }
 
     override fun onBindViewHolder(holder: SessionVH, position: Int) {
-        val row = getItem(position)
+        val row = rows[position]
         val item = row.session
         val ctx = holder.binding.root.context
         val isActive = row.isActive
@@ -74,14 +81,4 @@ class SessionHistoryAdapter(
     }
 
     class SessionVH(val binding: ItemSessionHistoryBinding) : RecyclerView.ViewHolder(binding.root)
-
-    companion object {
-        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<HistoryUiRow>() {
-            override fun areItemsTheSame(oldItem: HistoryUiRow, newItem: HistoryUiRow): Boolean =
-                oldItem.session.sessionId == newItem.session.sessionId
-
-            override fun areContentsTheSame(oldItem: HistoryUiRow, newItem: HistoryUiRow): Boolean =
-                oldItem == newItem
-        }
-    }
 }
