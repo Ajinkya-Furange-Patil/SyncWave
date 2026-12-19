@@ -270,7 +270,7 @@ class TeamFragment : Fragment(), RefreshableTab {
                 b.tvMemberStatusBadge.setText(R.string.member_connecting_badge)
                 b.tvMemberStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.sw_coral_dark))
             }
-            val measuredRtt = peerList.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+            val measuredRtt = peerList.firstOrNull { it.isHostDevice && it.syncRttMs > 0L }?.syncRttMs
                 ?: mesh.clockSync.lastRttMs
             b.tvMemberSyncSpeed.text = when {
                 !connected -> "Searching Wi-Fi / Hotspot…"

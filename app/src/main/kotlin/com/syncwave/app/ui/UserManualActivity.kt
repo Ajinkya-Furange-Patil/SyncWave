@@ -55,85 +55,105 @@ class UserManualActivity : AppCompatActivity() {
     private fun renderManualSections() {
         val sections = listOf(
             ManualSection(
-                tag = "1 • CONNECTING PHONES",
-                heading = "Same Wi-Fi or Mobile Hotspot + QR Code",
-                subtitle = "Fastest way to connect — works anywhere even without mobile internet",
+                tag = "1 • CONNECT VIA WI-FI + QR",
+                heading = "Same Wi-Fi or Hotspot + QR Code",
+                subtitle = "Fastest way to connect — works anywhere even without internet",
                 headerColorRes = R.color.sw_pastel_sky,
                 steps = listOf(
                     ManualStep(
                         "Put Phones on the Same Wi-Fi or Hotspot",
-                        "Turn ON Mobile Hotspot on one phone and connect friend phones to it (great when outdoors), OR connect all phones to the same home/room Wi-Fi."
+                        "Connect all phones to the same Wi-Fi router, OR turn ON Mobile Hotspot on the Host phone and connect friends to it."
                     ),
                     ManualStep(
-                        "Create a Room on One Phone",
-                        "Tap 'Create Room' on Home. The Room tab opens with your 4-digit Room Code and a QR code for friends."
-                    ),
-                    ManualStep(
-                        "Scan QR or Type Code on Friend Phones",
-                        "On friend phones, tap 'Join Room' -> 'Scan Room QR Code' (or type the 4-digit code). Phones link up in a moment."
+                        "Create Room & Scan QR Code",
+                        "Host taps 'Create Room' on Home and opens the Room tab. Friends tap 'Join Room' -> 'Scan Room QR Code' to join right away."
                     )
                 ),
-                tipNote = "Tip: Some public/college Wi-Fi routers block phones from talking directly to each other. If scanning on public Wi-Fi doesn't connect, turn on your Phone Hotspot instead!"
+                tipNote = "Tip: Some public or college Wi-Fi routers block phones from talking directly. If scanning on public Wi-Fi doesn't connect, switch to your Phone Hotspot!"
             ),
             ManualSection(
-                tag = "2 • NO WIFI ROUTER?",
-                heading = "Quick Hotspot (1-Tap Offline Connection)",
-                subtitle = "Creates a private local connection straight between phones",
+                tag = "2 • NO ROUTER NEEDED",
+                heading = "Quick Hotspot (Offline Local Wi-Fi)",
+                subtitle = "Creates a private wireless link directly between phones",
                 headerColorRes = R.color.sw_pastel_mint,
                 steps = listOf(
                     ManualStep(
                         "Tap 'Quick Hotspot' in the Room Tab",
-                        "Keep Wi-Fi turned ON, create a room, and tap 'Quick Hotspot'. Your phone displays the hotspot details inside the QR code."
+                        "Keep Wi-Fi turned ON, create a room, and tap 'Quick Hotspot'. SyncWave updates the QR code automatically."
                     ),
                     ManualStep(
-                        "Friends Scan the QR Code",
-                        "Friends simply scan your screen QR (or join the Wi-Fi name and password shown) to enter the room."
+                        "Friends Scan QR or Enter Shown Password",
+                        "Friends scan the QR code (or connect to the Wi-Fi name shown on Host's card) to enter the room."
                     )
                 ),
-                tipNote = "Some phone brands prefer their built-in Mobile Hotspot toggle in Android Settings; either one works great with SyncWave."
+                tipNote = "Some phone brands prefer their built-in Mobile Hotspot toggle in Android Settings; both work smoothly."
             ),
             ManualSection(
-                tag = "3 • PLAYING MUSIC TOGETHER",
-                heading = "Play Phone Songs or Any App Sound",
-                subtitle = "Target delay stays under 20 ms for natural in-sync listening",
+                tag = "3 • NO CAMERA / QR NEEDED",
+                heading = "Join Using a 4-Digit Room Code",
+                subtitle = "Type the short 4-digit code on shared Wi-Fi or Hotspot",
+                headerColorRes = R.color.sw_pastel_lavender,
+                steps = listOf(
+                    ManualStep(
+                        "Keep Host Room Open",
+                        "Make sure all phones are on the same Wi-Fi or Hotspot and keep the Host's room open."
+                    ),
+                    ManualStep(
+                        "Type the 4-Digit Code",
+                        "On friend phones, open Join Room, enter the 4-digit Room Code shown on Host, and tap 'Join Room'."
+                    )
+                )
+            ),
+            ManualSection(
+                tag = "4 • PLAY SAVED SONGS",
+                heading = "Play a Song File (MP3 / WAV)",
+                subtitle = "Best precision — keeps beats aligned within 20 ms across all phones",
+                headerColorRes = R.color.sw_pastel_teal,
+                steps = listOf(
+                    ManualStep(
+                        "Pick Any Song from Your Phone",
+                        "Tap 'Play Song' on Home (or the next icon in Player) and pick an MP3 or WAV file."
+                    ),
+                    ManualStep(
+                        "Play, Pause & Seek Together",
+                        "Once friends finish loading the song, tap Play Together! Every phone stays tightly synchronized."
+                    )
+                )
+            ),
+            ManualSection(
+                tag = "5 • PLAY ANY APP LIVE",
+                heading = "YouTube, Spotify, Instagram & Web Browser",
+                subtitle = "Share live sound from any video or music app (Android 10+)",
                 headerColorRes = R.color.sw_pastel_peach,
                 steps = listOf(
                     ManualStep(
-                        "Play a Song File (MP3 / WAV — Best Sync)",
-                        "Tap 'Play Song' on Home or the next icon in Player. SyncWave prepares the song on every phone first, then starts Play/Pause/Seek together."
+                        "Tap 'Play Any App Sound' on Home",
+                        "Allow Android's audio sharing prompt, then open YouTube, Spotify, Reels, or any game and press play."
                     ),
                     ManualStep(
-                        "Play Any App Sound (YouTube, Spotify, Reels)",
-                        "Tap 'Play Any App Sound' (Android 10+) and confirm Android's audio prompt. Whatever app you play is shared live with the whole room."
-                    ),
-                    ManualStep(
-                        "Listen in a Web Browser (Optional)",
-                        "Inside Room Settings, Host can toggle 'Listen in Web Browser' so a laptop or smart TV can open the link and play along on the same Wi-Fi."
+                        "Optional Browser Listening",
+                        "Inside Room Settings, toggle 'Listen in Web Browser' so a laptop or smart TV on the same Wi-Fi can play along too."
                     )
                 ),
-                tipNote = "Echo Tip: When playing Live App Sound, wearing headphones on the playing phone stops sound from overlapping out loud with friend speakers."
+                tipNote = "Echo Tip: Wear headphones on the phone playing Live App Sound so sound doesn't double up in the same room."
             ),
             ManualSection(
-                tag = "4 • TAKING TURNS & SETTINGS",
-                heading = "Let Friends Play, Fix Bluetooth Delay & Privacy",
-                subtitle = "Simple turn-taking and sound smoothness controls",
+                tag = "6 • TAKING TURNS & SETTINGS",
+                heading = "Let Friends Play, Fix Bluetooth Delay & Screen Off",
+                subtitle = "Pass control between friends and tune comfort settings",
                 headerColorRes = R.color.sw_pastel_amber,
                 steps = listOf(
                     ManualStep(
-                        "Who Can Join & Room Lock",
-                        "Open 'Room Settings' on Host's Room tab anytime to switch between Ask Host (default), Anyone on Wi-Fi, or Passcode lock."
-                    ),
-                    ManualStep(
                         "Take Turn Playing",
-                        "Any connected friend can tap 'Take Turn Playing' in Room or Player. Once Host taps Allow, that friend can play app audio or pick a song from their phone — and give control back anytime."
+                        "Any friend in the room can tap 'Take Turn Playing' in Room or Player. Once Host taps Allow, that phone can play a song or app sound — and give control back anytime."
                     ),
                     ManualStep(
-                        "Bluetooth Timing & Sound Smoothness",
-                        "Wearing Bluetooth headphones that sound slightly delayed? Open 'Bluetooth & Timing Adjust' in Player, turn on Bluetooth Mode, and slide slightly until beats match. In Profile -> Audio Smoothness, pick 'Extra Smooth' if Wi-Fi is crowded."
+                        "Bluetooth Timing & Smoothness",
+                        "If Bluetooth earphones feel slightly off-beat, open 'Bluetooth & Timing Adjust' in Player. For crowded Wi-Fi, set Profile -> Audio Smoothness to 'Extra Smooth'."
                     ),
                     ManualStep(
                         "Keep Playing When Screen Turns Off",
-                        "In Profile -> Keep Playing in Background, allow unrestricted background activity so Android won't pause music while your phone is locked."
+                        "Open Profile -> Keep Playing in Background and allow SyncWave to stay active while locked."
                     )
                 )
             )
