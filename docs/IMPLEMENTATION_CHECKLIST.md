@@ -1,0 +1,323 @@
+# SyncWave v3.7.0 → v4.2.0 Implementation Checklist
+
+**Base Version:** v3.6.0  
+**Target Version:** v4.2.0  
+**Start Date:** 2026-12-21  
+**Status:** 🟡 In Progress
+
+---
+
+## Legend
+- ✅ Completed
+- 🟡 In Progress
+- ⏳ Not Started
+- ⚠️ Blocked
+- 🔍 Needs Review
+
+---
+
+## Phase 8: v3.7.0 — Foundation & Proof
+
+### 8.1 Root Gradle Wrapper Setup
+- [x] ✅ Verify `gradlew`, `gradlew.bat` exist
+- [x] ⏳ Verify `gradle/wrapper/gradle-wrapper.properties` exists
+- [ ] ⏳ Add `gradle/wrapper/gradle-wrapper.jar` (if missing)
+- [ ] ⏳ Test clean build from scratch
+- [ ] ⏳ Update build documentation
+
+### 8.2 Benchmarking Infrastructure
+- [ ] ⏳ Create comprehensive BENCHMARKS.md template
+- [ ] ⏳ Add mixed-OEM test matrix
+- [ ] ⏳ Implement benchmark data collection automation
+- [ ] ⏳ Add Audacity screenshot guide
+
+### 8.3 Demo Assets
+- [ ] ⏳ Record 20-30s demo video
+- [ ] ⏳ Create animated GIF
+- [ ] ⏳ Add to README.md
+
+### 8.4 Distribution Prep
+- [x] ✅ Verify dependenciesInfo disabled
+- [ ] ⏳ IzzyOnDroid metadata
+- [ ] ⏳ F-Droid metadata
+
+**Progress:** 20% (3/15 tasks)
+
+---
+
+## Phase 9: v3.8.0 — Reliability & Multi-Brand Survival
+
+### 9.1 Silent-Capture Detection Enhancement
+- [x] ✅ Enhanced AudioSourceMonitor with duration tracking
+- [ ] 🟡 Add UI banner for blocked capture
+- [ ] ⏳ List compatible apps in banner
+- [ ] ⏳ Add detection telemetry
+
+### 9.2 OEM Battery Survival Shield
+- [x] ✅ Created OemBatteryHelper.kt with OEM detection
+- [ ] ⏳ Implement WIFI_MODE_FULL_LOW_LATENCY acquisition
+- [ ] ⏳ Add partial WakeLock for active rooms
+- [ ] ⏳ Create pre-flight prompt UI
+- [ ] ⏳ Integrate with onboarding flow
+
+### 9.3 Walk-Out / Auto-Rejoin
+- [ ] ⏳ Wi-Fi connection state monitoring
+- [ ] ⏳ Automatic reconnection logic (3 retries)
+- [ ] ⏳ Fast clock re-sync (<2s)
+- [ ] ⏳ "Reconnecting..." UI state
+- [ ] ⏳ Stress test: walk to another room
+
+### 9.4 Connection Stability
+- [ ] ⏳ Exponential backoff for retries
+- [ ] ⏳ Network quality indicators
+- [ ] ⏳ Fallback cascade (5GHz → 2.4GHz → Hotspot)
+- [ ] ⏳ Packet loss statistics
+- [ ] ⏳ Jitter buffer auto-adjustment
+
+**Progress:** 15% (2/13 tasks)
+
+---
+
+## Phase 10: v3.9.0 — Audio Quality & Spatial Roles
+
+### 10.1 Opus Codec Integration
+- [x] ✅ Created OpusCodec.hpp header
+- [x] ✅ Created OpusCodec.cpp placeholder
+- [ ] ⏳ Integrate libopus library (~250-350 KB)
+  - [ ] Research: Prefab vs bundled vs source build
+  - [ ] Update CMakeLists.txt
+  - [ ] Test encoder/decoder on device
+- [ ] ⏳ Implement encoder wrapper
+- [ ] ⏳ Implement decoder wrapper with PLC
+- [ ] ⏳ Add codec selection UI
+- [ ] ⏳ Add bitrate selector (64/96/128/160 kbps)
+- [ ] ⏳ Keep ADPCM as default
+- [ ] ⏳ A/B comparison in Sync Lab
+
+### 10.2 Stereo Zone Roles
+- [ ] ⏳ Add device role enum (LEFT/RIGHT/MONO/BOOST)
+- [ ] ⏳ Channel extraction in audio pipeline
+- [ ] ⏳ Role assignment UI in peer list
+- [ ] ⏳ Visual indicators (L/R badges)
+- [ ] ⏳ Stereo separation filter
+- [ ] ⏳ "Test Stereo" button
+- [ ] ⏳ Save role preferences
+
+### 10.3 Pass the Mic Mode
+- [ ] ⏳ Reuse DJ_TOKEN for mic handoff
+- [ ] ⏳ Mic capture mode toggle
+- [ ] ⏳ Low-latency mic → UDP pipeline
+- [ ] ⏳ PTT (Push-to-Talk) UI
+- [ ] ⏳ Voice activity detection (VAD)
+- [ ] ⏳ Automatic gain control (AGC)
+- [ ] ⏳ "Pass the Mic" mode selector
+
+### 10.4 Audio Quality Telemetry
+- [ ] ⏳ Codec performance metrics
+- [ ] ⏳ SNR measurement
+- [ ] ⏳ Latency breakdown
+- [ ] ⏳ Quality graph in Sync Lab
+
+**Progress:** 7% (2/28 tasks)
+
+---
+
+## Phase 11: v4.0.0 — Acoustic Sync & Silent Disco
+
+### 11.1 Mic-Based Acoustic Auto-Calibration
+- [ ] ⏳ Design calibration chirp signal
+- [ ] ⏳ Implement chirp generator (cpp/CalibrationChirp.cpp)
+- [ ] ⏳ Cross-correlation peak detection
+- [ ] ⏳ Create AcousticCalibrationEngine.kt
+- [ ] ⏳ Calibration flow implementation
+- [ ] ⏳ Manual calibration trigger
+- [ ] ⏳ Auto-calibration on first join
+
+### 11.2 Per-Device Offset Profiles
+- [ ] ⏳ DeviceAudioProfile data class
+- [ ] ⏳ Offset database table
+- [ ] ⏳ Store by Build.MODEL + output type
+- [ ] ⏳ Device profile editor UI
+- [ ] ⏳ Import/export profiles
+
+### 11.3 Output Type Profiles
+- [ ] ⏳ Detect output type (Speaker/3.5mm/BT/TWS)
+- [ ] ⏳ Separate offsets per type
+- [ ] ⏳ ±5ms fine-tune slider
+- [ ] ⏳ Preset management UI
+- [ ] ⏳ "Copy from Device" sharing
+
+### 11.4 Silent-Disco Mode
+- [ ] ⏳ Dedicated "Silent Disco" preset
+- [ ] ⏳ Headphone sync optimization
+- [ ] ⏳ Headphone detection & auto-switch
+- [ ] ⏳ Privacy mode (no speaker output)
+- [ ] ⏳ Silent disco UI theme
+- [ ] ⏳ Onboarding flow
+
+### 11.5 Acoustic Sync Verification
+- [ ] ⏳ Dual-phone acoustic test
+- [ ] ⏳ Oscilloscope-style visualization
+- [ ] ⏳ Alignment verification tool
+- [ ] ⏳ True acoustic skew measurement (<5ms target)
+- [ ] ⏳ Sync quality score (A/B/C/D/F)
+
+**Progress:** 0% (0/32 tasks)
+
+---
+
+## Phase 12: v4.1.0 — Offline Virality
+
+### 12.1 APK Self-Hosting Server
+- [ ] ⏳ Extend HttpAudioSidecarServer with /get endpoint
+- [ ] ⏳ Serve embedded universal APK
+- [ ] ⏳ ABI-specific selection
+- [ ] ⏳ Download progress tracking
+- [ ] ⏳ SHA-256 integrity verification
+- [ ] ⏳ Test browser download flow
+
+### 12.2 Invite Friend QR Code
+- [ ] ⏳ "Invite Friend (No Internet)" QR
+- [ ] ⏳ Encode http://<host>:45457/get
+- [ ] ⏳ Download landing page HTML
+- [ ] ⏳ Installation instructions
+- [ ] ⏳ "Downloaded? Open SyncWave" button
+
+### 12.3 APK Embedding & Build
+- [ ] ⏳ Add universal APK to assets/
+- [ ] ⏳ APK extraction on first run
+- [ ] ⏳ Handle multi-ABI scenarios
+- [ ] ⏳ Fallback to GitHub URL
+- [ ] ⏳ Keep total size <5MB
+- [ ] ⏳ Update build process
+
+### 12.4 Viral Loop UX
+- [ ] ⏳ "Invite Friends" button in room
+- [ ] ⏳ Download progress for joining friends
+- [ ] ⏳ Celebration animation
+- [ ] ⏳ "Friends joined via invite" counter
+- [ ] ⏳ Privacy-safe referral tracking
+
+**Progress:** 0% (0/21 tasks)
+
+---
+
+## Phase 13: v4.2.0 — Category Leadership & Launch
+
+### 13.1 Real Mixed-OEM Benchmarks
+- [ ] ⏳ Test flagship device
+- [ ] ⏳ Test mid-range device
+- [ ] ⏳ Test budget device
+- [ ] ⏳ Test different Android versions
+- [ ] ⏳ Record all metrics (skew, latency, battery, etc.)
+- [ ] ⏳ Audacity waveform screenshots
+- [ ] ⏳ Document in BENCHMARKS.md
+- [ ] ⏳ Add benchmark badge
+
+### 13.2 Documentation Polish
+- [ ] ⏳ Update README with new features
+- [ ] ⏳ "How It Works" deep-dive
+- [ ] ⏳ Troubleshooting guide
+- [ ] ⏳ OEM-specific guides
+- [ ] ⏳ FAQ section
+- [ ] ⏳ Architecture diagram
+- [ ] ⏳ API/protocol versioning
+
+### 13.3 F-Droid & IzzyOnDroid
+- [ ] ⏳ Verify reproducible builds
+- [ ] ⏳ Submit to IzzyOnDroid
+- [ ] ⏳ Prepare F-Droid metadata
+- [ ] ⏳ Test F-Droid build locally
+- [ ] ⏳ Submit F-Droid MR
+
+### 13.4 Launch Preparation
+- [ ] ⏳ Release announcement
+- [ ] ⏳ Social media assets
+- [ ] ⏳ Blog post / technical article
+- [ ] ⏳ Reddit posts
+- [ ] ⏳ Hacker News submission
+- [ ] ⏳ Demo YouTube video
+- [ ] ⏳ Press kit
+
+### 13.5 Community Building
+- [ ] ⏳ GitHub Discussions setup
+- [ ] ⏳ Contribution guidelines
+- [ ] ⏳ Issue templates
+- [ ] ⏳ Project board
+- [ ] ⏳ Roadmap visualization
+- [ ] ⏳ "Good first issue" labels
+- [ ] ⏳ Contributor acknowledgments
+
+**Progress:** 0% (0/32 tasks)
+
+---
+
+## Overall Progress Summary
+
+| Phase | Version | Tasks Complete | Tasks Total | Progress | Status |
+|-------|---------|----------------|-------------|----------|--------|
+| 8 | v3.7.0 | 3 | 15 | 20% | 🟡 In Progress |
+| 9 | v3.8.0 | 2 | 13 | 15% | 🟡 In Progress |
+| 10 | v3.9.0 | 2 | 28 | 7% | 🟡 In Progress |
+| 11 | v4.0.0 | 0 | 32 | 0% | ⏳ Not Started |
+| 12 | v4.1.0 | 0 | 21 | 0% | ⏳ Not Started |
+| 13 | v4.2.0 | 0 | 32 | 0% | ⏳ Not Started |
+| **Total** | | **7** | **141** | **5%** | 🟡 **In Progress** |
+
+---
+
+## Critical Path Items (Must Complete First)
+
+1. **Opus Integration Research** (blocks Phase 10)
+   - Determine: Prefab, bundled prebuilt, or source build
+   - Estimate APK size impact
+   - Verify Android compatibility
+
+2. **Wi-Fi LOW_LATENCY Mode** (blocks Phase 9)
+   - Implement WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+   - Test on API 29+ devices
+
+3. **Acoustic Calibration Algorithm** (blocks Phase 11)
+   - Research chirp signal design
+   - Cross-correlation implementation
+   - Noise tolerance testing
+
+4. **APK Self-Hosting Server** (blocks Phase 12)
+   - Determine APK embedding strategy
+   - Test browser-based download
+   - Verify security (no REQUEST_INSTALL_PACKAGES)
+
+---
+
+## Immediate Next Steps (This Week)
+
+1. ✅ Create strategic roadmap ← DONE
+2. 🟡 Finish Phase 9.1: Capture detection UI banner
+3. 🟡 Implement Phase 9.2: Wi-Fi LOW_LATENCY + WakeLock
+4. ⏳ Research Opus integration options
+5. ⏳ Create benchmark template structure
+
+---
+
+## Risks & Mitigation
+
+| Risk | Impact | Mitigation | Owner |
+|------|--------|------------|-------|
+| Opus increases APK >5MB | HIGH | Use system Opus API if available, test size early | Dev |
+| Acoustic calibration unreliable | MEDIUM | Add noise detection, require quiet environment | Dev |
+| OEM killers too aggressive | HIGH | Clear user instructions, persistent warnings | UX |
+| F-Droid review delays | LOW | Submit IzzyOnDroid first (faster approval) | Release |
+
+---
+
+## Notes
+
+- **APK Size Budget:** Currently ~4.8 MB. Target <5.5 MB with Opus.
+- **Testing Devices Needed:** Xiaomi (MIUI), Samsung (OneUI), Pixel (AOSP), Budget device
+- **Community Feedback:** Monitor GitHub issues for feature requests
+- **Performance Target:** Maintain <6% CPU, <40 MB RAM
+
+---
+
+**Last Updated:** 2026-12-21  
+**Next Review:** 2026-12-28

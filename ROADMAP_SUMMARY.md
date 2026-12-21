@@ -1,0 +1,239 @@
+# SyncWave Strategic Implementation - Quick Summary
+
+**Current Status:** v3.6.0 → v4.2.0 (In Progress)  
+**Started:** 2026-12-21  
+**Overall Progress:** 5% (7/141 tasks)
+
+---
+
+## 🎯 Strategic Vision
+
+**Transform SyncWave from a working prototype into the category-leading offline synchronized audio app.**
+
+**Position:** "Offline Party Speaker & Silent Disco Mesh — Turn 2–8 Android phones into one echo-free speaker wall or synced headphone party. No Wi-Fi router, no internet, no accounts, no ads."
+
+---
+
+## 📊 Implementation Phases
+
+### ✅ Completed: v3.0.0 - v3.6.0
+- Core mesh networking & clock sync
+- Universal live audio capture
+- DJ_TOKEN handoff
+- ChaCha20-Poly1305 encryption
+- Sync Lab benchmarking tools
+
+### 🟡 Phase 8: v3.7.0 — Foundation & Proof (20% complete)
+**Goal:** Establish credibility and F-Droid readiness
+
+**Completed:**
+- ✅ Strategic roadmap created
+- ✅ Gradle wrapper verified
+- ✅ DependenciesInfo disabled
+
+**In Progress:**
+- 🟡 Comprehensive benchmarking template
+- 🟡 Demo video & GIF creation
+- 🟡 IzzyOnDroid submission prep
+
+### 🟡 Phase 9: v3.8.0 — Reliability (15% complete)
+**Goal:** Bulletproof multi-brand device compatibility
+
+**Completed:**
+- ✅ Enhanced silent-capture detection with duration tracking
+- ✅ OEM battery optimization helper (Xiaomi/Samsung/Vivo/etc.)
+
+**In Progress:**
+- 🟡 UI banner for blocked capture apps
+- 🟡 Wi-Fi LOW_LATENCY mode implementation
+- 🟡 Partial WakeLock for active rooms
+
+**Not Started:**
+- ⏳ Walk-out/rejoin auto-catch-up
+- ⏳ Connection stability enhancements
+
+### 🟡 Phase 10: v3.9.0 — Audio Quality (7% complete)
+**Goal:** Noticeably upgrade sound quality
+
+**Completed:**
+- ✅ OpusCodec.hpp/cpp foundation created
+
+**Not Started:**
+- ⏳ Opus library integration (~250-350 KB)
+- ⏳ Stereo zone roles (L/R/MONO/BOOST)
+- ⏳ Pass the Mic mode
+- ⏳ Audio quality telemetry
+
+### ⏳ Phase 11: v4.0.0 — Acoustic Sync (0% complete)
+**Goal:** Solve real acoustic physics (biggest moat)
+
+**Key Features:**
+- Mic-based acoustic auto-calibration
+- Per-device offset profiles
+- Output type profiles (Speaker/3.5mm/BT/TWS)
+- Dedicated Silent-Disco mode
+- <5ms true acoustic alignment
+
+### ⏳ Phase 12: v4.1.0 — Offline Virality (0% complete)
+**Goal:** Effortless offline installation
+
+**Key Features:**
+- APK self-hosting on :45457 server
+- "Invite Friend (No Internet)" QR code
+- <30s complete offline install flow
+- Viral loop celebration UX
+
+### ⏳ Phase 13: v4.2.0 — Category Leadership (0% complete)
+**Goal:** Public launch & community building
+
+**Key Deliverables:**
+- Real mixed-OEM benchmark matrix
+- IzzyOnDroid & F-Droid submission
+- Demo video & press kit
+- GitHub Discussions & community setup
+
+---
+
+## 🚀 5 Strategic Moves (Anti-Roadmap Compliant)
+
+### 1. Acoustic Sync (Phase 11) — Biggest Competitive Moat ✨
+Network clock sync alone isn't enough. Real hardware delays vary 20-250ms. We solve this with:
+- Mic-based chirp calibration
+- Per-device offset profiles
+- Output-type awareness
+- <5ms acoustic alignment target
+
+**Status:** ⏳ Design phase
+
+### 2. Offline APK Sharing (Phase 12) — Viral Growth 🔥
+Every offline app dies at "wait, I need internet to download it." We fix this:
+- Self-host APK on existing :45457 server
+- QR code → browser download → install
+- <30s friend onboarding, zero internet
+
+**Status:** ⏳ Planning
+
+### 3. Audio Quality & Spatial (Phase 10) — Premium Experience 🎵
+- Opus codec option (64-160 kbps vs current ~48 kbps ADPCM)
+- Stereo zone roles (turn 4 phones into proper stereo)
+- Pass the Mic mode (reuse DJ_TOKEN for voice)
+
+**Status:** 🟡 Opus foundation laid, integration pending
+
+### 4. Multi-Brand Reliability (Phase 9) — Zero Dropouts 💪
+Apps die when they stop working after 2 minutes:
+- Detect DRM/blocked capture → show helpful banner
+- OEM battery killer detection (Xiaomi/Samsung/Vivo)
+- One-tap deep-link to fix settings
+- Walk-out/rejoin auto-catch-up
+
+**Status:** 🟡 OEM detection done, integration pending
+
+### 5. Proof & Distribution (Phase 8 & 13) — Credibility 📈
+- Real 5-device mixed-OEM benchmarks
+- Audacity waveform proof screenshots
+- 20-30s live demo video in README
+- IzzyOnDroid → F-Droid pipeline
+- Target: 500+ GitHub stars, 1000+ downloads
+
+**Status:** 🟡 Foundation in progress
+
+---
+
+## 📋 What We Explicitly WON'T Build (Anti-Roadmap)
+
+- ❌ DLNA/UPnP (home AV systems — different sector)
+- ❌ Snapcast protocol (server-based, not peer mesh)
+- ❌ Tasker/MacroDroid automation
+- ❌ VPN interface selection
+- ❌ Post-quantum crypto experiments
+- ❌ Cloud servers, user accounts, ads, analytics
+- ❌ iOS version
+- ❌ Desktop client
+
+**Why:** Our sector is offline, zero-infrastructure, multi-phone group listening. Focus wins.
+
+---
+
+## 🎯 Success Metrics
+
+| Metric | Current (v3.6.0) | Target (v4.2.0) |
+|--------|------------------|-----------------|
+| GitHub Stars | ~50 | 500+ |
+| F-Droid Downloads | 0 | 1,000+ |
+| Clock Sync | ≤20ms | ≤5ms (acoustic) |
+| Audio Quality | ADPCM 48 KB/s | Opus 160 kbps |
+| APK Size | 4.8 MB | ≤5.5 MB |
+| Offline Install | N/A | <30s |
+| Reliability | ~85% | >95% |
+
+---
+
+## 📅 Timeline
+
+- **Week 1-2:** Phase 8 (Foundation & Proof) → v3.7.0
+- **Week 3-4:** Phase 9 (Reliability) → v3.8.0
+- **Week 5-6:** Phase 10 (Audio Quality) → v3.9.0
+- **Week 7-9:** Phase 11 (Acoustic Sync) → v4.0.0 🎯
+- **Week 10-11:** Phase 12 (Virality) → v4.1.0
+- **Week 12-14:** Phase 13 (Launch) → v4.2.0 🚀
+
+**Target Public Launch:** ~14 weeks from start
+
+---
+
+## 🔥 Critical Path (Must Do First)
+
+1. **Opus Integration Research** — Determine library strategy (blocks Phase 10)
+2. **Wi-Fi LOW_LATENCY** — Implement for reliability (blocks Phase 9)
+3. **Acoustic Calibration Algorithm** — Design chirp signal (blocks Phase 11)
+4. **Benchmark Template** — Structure for empirical proof (blocks Phase 13)
+
+---
+
+## 📂 New Files Created
+
+Strategic planning:
+- `docs/STRATEGIC_ROADMAP.md` — Full 6-phase detailed plan
+- `docs/IMPLEMENTATION_CHECKLIST.md` — 141-task tracking sheet
+- `ROADMAP_SUMMARY.md` — This file (quick overview)
+
+New code foundations:
+- `app/src/main/cpp/OpusCodec.hpp` — Opus codec header
+- `app/src/main/cpp/OpusCodec.cpp` — Opus codec implementation stub
+- `app/src/main/kotlin/.../util/OemBatteryHelper.kt` — OEM battery killer detection
+- Enhanced `AudioSourceMonitor.kt` — Better silent-capture detection
+
+---
+
+## 🤝 Contributing
+
+This roadmap is locked to the 5 strategic moves. Want to help?
+
+**High Impact:**
+- Test on Xiaomi/Samsung/Vivo devices
+- Contribute OEM battery optimization testing
+- Record demo videos
+- Write OEM-specific setup guides
+
+**Code Contributions:**
+- Opus codec integration
+- Acoustic calibration algorithm
+- UI/UX improvements for new features
+
+See `docs/IMPLEMENTATION_CHECKLIST.md` for specific tasks.
+
+---
+
+## 📞 Questions?
+
+- **Why these 5 moves?** They're the only features that matter for our sector (offline group listening). Everything else dilutes focus.
+- **Why no iOS?** Android-only keeps us lean. iOS has different constraints.
+- **When F-Droid?** IzzyOnDroid first (~v3.7.0), F-Droid after benchmark proof (~v4.2.0).
+- **Can I request features?** Only if they fit the 5 strategic moves. Check the anti-roadmap first.
+
+---
+
+**Next Review:** 2026-12-28  
+**Status Dashboard:** `docs/IMPLEMENTATION_CHECKLIST.md`  
+**Full Details:** `docs/STRATEGIC_ROADMAP.md`

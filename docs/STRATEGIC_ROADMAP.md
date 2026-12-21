@@ -1,0 +1,421 @@
+# SyncWave Strategic Roadmap — Category Leadership Implementation
+
+| Metadata | Value |
+|----------|-------|
+| **Document ID** | `SW-STRAT-001` |
+| **Version** | `1.0.0` |
+| **Base Version** | `v3.6.0` |
+| **Target Version** | `v4.2.0` |
+| **Status** | In Progress |
+| **Last Updated** | 2026-12-21 |
+
+---
+
+## Strategic Vision
+
+**Position:** Offline Party Speaker & Silent Disco Mesh — Turn 2–8 Android phones into one echo-free speaker wall or synced headphone party. No Wi-Fi router, no internet, no accounts, no ads.
+
+**Sector:** Offline, zero-router, multi-phone synchronized group listening — the open-source, zero-cloud alternative to AmpMe and commercial party-speaker meshes.
+
+---
+
+## Implementation Phases Overview
+
+```mermaid
+flowchart TD
+    V36[v3.6.0 Current] --> V37[v3.7.0 Foundation]
+    V37 --> V38[v3.8.0 Reliability]
+    V38 --> V39[v3.9.0 Audio Quality]
+    V39 --> V40[v4.0.0 Acoustic Sync]
+    V40 --> V41[v4.1.0 Virality]
+    V41 --> V42[v4.2.0 Category Leader]
+```
+
+---
+
+## Phase 8: v3.7.0 — Foundation & Proof (Weeks 1-2)
+
+**Goal:** Establish credibility through empirical proof and ensure clean buildability for F-Droid/IzzyOnDroid submission.
+
+### Tasks
+
+#### 8.1 Root Gradle Wrapper Setup
+- [x] Verify `gradlew`, `gradlew.bat` exist in repo root
+- [ ] Add `gradle/wrapper/gradle-wrapper.jar`
+- [ ] Add `gradle/wrapper/gradle-wrapper.properties`
+- [ ] Update `.gitignore` to include wrapper files
+- [ ] Test clean build: `./gradlew assembleRelease`
+- [ ] Document build instructions in `CONTRIBUTING.md`
+
+#### 8.2 Benchmarking Infrastructure
+- [ ] Create `docs/BENCHMARKS.md` comprehensive template
+- [ ] Implement automated benchmark data collection
+- [ ] Add mixed-OEM test matrix structure
+- [ ] Create benchmark CSV export enhancement
+- [ ] Add Audacity screenshot guide
+
+#### 8.3 Demo Assets
+- [ ] Record 20-30s live demo video (table-top setup)
+- [ ] Create animated GIF showing:
+  - Side-by-side phones playing synchronized beat
+  - QR code scanning to join
+  - DJ_TOKEN handoff visual
+- [ ] Add demo assets to `docs/demos/`
+- [ ] Update README.md with embedded demo
+
+#### 8.4 Distribution Preparation
+- [ ] Verify `dependenciesInfo { includeInApk = false }`
+- [ ] Create IzzyOnDroid submission metadata
+- [ ] Prepare F-Droid metadata structure
+- [ ] Generate Obtainium-compatible release tags
+- [ ] Create SHA-256 checksums for releases
+
+**Traces To:** Strategic Move #5 (Proof & Distribution)  
+**Exit Gate:** Clean build from scratch, demo video in README, IzzyOnDroid submission ready
+
+---
+
+## Phase 9: v3.8.0 — Reliability & Multi-Brand Survival (Weeks 3-4)
+
+**Goal:** Make SyncWave bulletproof across OEM-specific battery killers and real-world connectivity scenarios.
+
+### Tasks
+
+#### 9.1 Silent-Capture Detection Enhancement
+- [ ] Add zero-energy buffer detection in `UniversalCaptureEngine`
+- [ ] Implement 500ms sustained silence threshold
+- [ ] Create clear UI banner: "This app blocks live capture"
+- [ ] List compatible apps: YouTube, Browser, Local Files
+- [ ] Add detection telemetry to Sync Lab
+
+#### 9.2 OEM Background Survival Shield
+- [ ] Acquire `WifiManager.WIFI_MODE_FULL_LOW_LATENCY` (API 29+)
+- [ ] Implement partial `WakeLock` while room is live
+- [ ] Detect aggressive battery killers:
+  - Xiaomi/HyperOS
+  - Realme/ColorOS
+  - Vivo/FunTouch
+  - Samsung/OneUI
+- [ ] Create one-tap pre-flight prompt with deep-link to settings
+- [ ] Add OEM-specific battery optimization guides
+
+#### 9.3 Walk-Out / Auto-Rejoin Catch-Up
+- [ ] Implement Wi-Fi connection state monitoring
+- [ ] Add automatic reconnection logic (3 retry attempts)
+- [ ] Implement fast clock re-sync (< 2s catch-up)
+- [ ] Add "Reconnecting..." UI state
+- [ ] Test stress scenario: walk to another room and back
+- [ ] Add connection resilience metrics to Sync Lab
+
+#### 9.4 Connection Stability Enhancements
+- [ ] Implement exponential backoff for retries
+- [ ] Add network quality indicators in UI
+- [ ] Create fallback cascade (5GHz → 2.4GHz → Hotspot)
+- [ ] Add packet loss recovery statistics
+- [ ] Implement jitter buffer auto-adjustment
+
+**Traces To:** Strategic Move #4 (Reliability)  
+**Exit Gate:** 60-minute stress test passes on 3+ OEM brands, reconnection < 2s
+
+---
+
+## Phase 10: v3.9.0 — Audio Quality & Spatial Roles (Weeks 5-6)
+
+**Goal:** Noticeably upgrade audio quality and enable spatial speaker arrangements.
+
+### Tasks
+
+#### 10.1 Opus Codec Integration
+- [ ] Bundle libopus C library (~250-350 KB)
+- [ ] Create `cpp/OpusCodec.hpp` and `cpp/OpusCodec.cpp`
+- [ ] Implement encoder: 48kHz, 20ms frames, VBR mode
+- [ ] Implement decoder with PLC (Packet Loss Concealment)
+- [ ] Add codec selection UI: "Ultra-Low CPU" (ADPCM) vs "High Quality" (Opus)
+- [ ] Add bitrate selector: 64/96/128/160 kbps
+- [ ] Keep ADPCM as default for compatibility
+- [ ] Add A/B comparison in Sync Lab
+
+#### 10.2 Stereo Zone Roles
+- [ ] Add device role enum: `LEFT`, `RIGHT`, `MONO`, `BOOST`
+- [ ] Create channel extraction in audio pipeline
+- [ ] Implement role assignment UI in Host peer list
+- [ ] Add visual indicators (L/R badges on peer cards)
+- [ ] Implement stereo separation filter
+- [ ] Add "Test Stereo" button (plays L-R sweep)
+- [ ] Save role preferences per device
+
+#### 10.3 Pass the Mic Mode
+- [ ] Reuse DJ_TOKEN handoff mechanism
+- [ ] Add microphone capture mode toggle
+- [ ] Implement low-latency mic → UDP pipeline
+- [ ] Create PTT (Push-to-Talk) UI button
+- [ ] Add voice activity detection (VAD)
+- [ ] Implement automatic gain control (AGC)
+- [ ] Add "Pass the Mic" mode selector in Studio
+
+#### 10.4 Audio Quality Telemetry
+- [ ] Add codec performance metrics
+- [ ] Implement SNR measurement
+- [ ] Add latency breakdown analysis
+- [ ] Create audio quality graph in Sync Lab
+- [ ] Add perceived quality rating
+
+**Traces To:** Strategic Move #3 (Audio Quality)  
+**Exit Gate:** Opus quality noticeably better in blind A/B test, stereo roles working with 4+ phones
+
+---
+
+## Phase 11: v4.0.0 — Acoustic Sync & Silent Disco (Weeks 7-9)
+
+**Goal:** Solve real acoustic physics that competing apps ignore — achieve true time-aligned sound across diverse hardware.
+
+### Tasks
+
+#### 11.1 Mic-Based Acoustic Auto-Calibration
+- [ ] Design calibration chirp signal (1kHz + 4kHz dual-tone, 500ms)
+- [ ] Implement chirp generator in `cpp/CalibrationChirp.cpp`
+- [ ] Add cross-correlation peak detection
+- [ ] Create `AcousticCalibrationEngine.kt`
+- [ ] Implement calibration flow:
+  1. Host plays chirp on speaker
+  2. All peers record via mic
+  3. Calculate acoustic delay (air + hardware)
+  4. Store per-device offset
+- [ ] Add manual calibration trigger in Setup
+- [ ] Implement auto-calibration on first join
+
+#### 11.2 Per-Device Offset Profiles
+- [ ] Create `DeviceAudioProfile` data class
+- [ ] Store offsets by `Build.MODEL` + output type
+- [ ] Implement offset database table
+- [ ] Add crowd-sourced profile sync (optional)
+- [ ] Create device profile editor
+- [ ] Add import/export profile feature
+
+#### 11.3 Output Type Profiles & Fine-Tune
+- [ ] Detect output type:
+  - Phone Speaker
+  - Wired 3.5mm / USB-C DAC
+  - Bluetooth A2DP
+  - TWS Earbuds
+- [ ] Store separate offsets per output type
+- [ ] Add ±5ms fine-tune slider per profile
+- [ ] Create preset management UI
+- [ ] Add "Copy from Device" profile sharing
+
+#### 11.4 Silent-Disco Mode
+- [ ] Create dedicated "Silent Disco" preset
+- [ ] Optimize for headphone/earbud sync
+- [ ] Add headphone detection and auto-switch
+- [ ] Implement privacy mode (no speaker output)
+- [ ] Add group headphone session UI theme
+- [ ] Create silent disco onboarding flow
+
+#### 11.5 Acoustic Sync Verification
+- [ ] Implement dual-phone acoustic test
+- [ ] Add oscilloscope-style visualization
+- [ ] Create alignment verification tool
+- [ ] Measure true acoustic skew (< 5ms target)
+- [ ] Add sync quality score (A/B/C/D/F)
+
+**Traces To:** Strategic Move #1 (Acoustic Sync — Biggest Moat)  
+**Exit Gate:** Acoustic alignment < 5ms on mixed hardware, Silent Disco mode working with 8+ headphones
+
+---
+
+## Phase 12: v4.1.0 — Offline Virality (Weeks 10-11)
+
+**Goal:** Make installing SyncWave in a group effortless without internet connection.
+
+### Tasks
+
+#### 12.1 APK Self-Hosting Server
+- [ ] Extend `HttpAudioSidecarServer` with `/get` endpoint
+- [ ] Serve embedded universal APK file
+- [ ] Handle ABI-specific APK selection
+- [ ] Implement download progress tracking
+- [ ] Add APK integrity verification (SHA-256)
+- [ ] Test browser-based APK download flow
+
+#### 12.2 Invite Friend QR Code
+- [ ] Create "Invite Friend (No Internet)" QR code
+- [ ] Encode: `http://<host-ip>:45457/get`
+- [ ] Generate distinct QR from room join QR
+- [ ] Add download landing page HTML
+- [ ] Create installation instructions page
+- [ ] Add "Downloaded? Open SyncWave" button
+
+#### 12.3 APK Embedding & Build
+- [ ] Add universal APK to `assets/` folder
+- [ ] Implement APK extraction on first run
+- [ ] Handle multi-ABI APK scenarios
+- [ ] Add fallback to GitHub release URL
+- [ ] Keep APK size under 5MB total
+- [ ] Update build process to include APK
+
+#### 12.4 Viral Loop UX
+- [ ] Add prominent "Invite Friends" button in room
+- [ ] Show download progress for joining friends
+- [ ] Create celebration animation on successful install
+- [ ] Add "Friends who joined via invite" counter
+- [ ] Implement referral tracking (privacy-safe)
+
+**Traces To:** Strategic Move #2 (Offline APK Sharing)  
+**Exit Gate:** Complete offline install flow working in <30s, zero internet required
+
+---
+
+## Phase 13: v4.2.0 — Category Leadership & Launch (Weeks 12-14)
+
+**Goal:** Publish comprehensive benchmarks, launch on F-Droid/IzzyOnDroid, and establish SyncWave as the reference app.
+
+### Tasks
+
+#### 13.1 Real Mixed-OEM Benchmark Matrix
+- [ ] Test on 5+ device combinations:
+  - Flagship (Pixel/Samsung S-series)
+  - Mid-range (OnePlus Nord/Moto G)
+  - Budget (Redmi/Realme)
+  - Different Android versions (12-15)
+- [ ] Record for each combination:
+  - Mean/P95 clock skew
+  - Packet loss percentage
+  - DJ_TOKEN handoff latency
+  - Battery drain per hour
+  - CPU/RAM usage
+  - Acoustic alignment (mic test)
+- [ ] Create Audacity waveform screenshots
+- [ ] Document in `docs/BENCHMARKS.md`
+- [ ] Add benchmark badge to README
+
+#### 13.2 Documentation Polish
+- [ ] Update README with new features
+- [ ] Add "How It Works" technical deep-dive
+- [ ] Create troubleshooting guide
+- [ ] Write OEM-specific setup guides
+- [ ] Add FAQ section
+- [ ] Create architecture diagram
+- [ ] Document API/protocol versioning
+
+#### 13.3 F-Droid & IzzyOnDroid Submission
+- [ ] Verify reproducible builds
+- [ ] Submit to IzzyOnDroid first
+- [ ] Prepare F-Droid metadata
+- [ ] Create fastlane structure
+- [ ] Add anti-features declaration (if any)
+- [ ] Test F-Droid build locally
+- [ ] Submit F-Droid merge request
+
+#### 13.4 Launch Preparation
+- [ ] Create release announcement
+- [ ] Prepare social media assets
+- [ ] Write blog post / technical article
+- [ ] Submit to relevant subreddits (r/Android, r/opensource)
+- [ ] Post to Hacker News
+- [ ] Create demo YouTube video
+- [ ] Prepare press kit
+
+#### 13.5 Community Building
+- [ ] Set up GitHub Discussions
+- [ ] Create contribution guidelines
+- [ ] Add issue templates
+- [ ] Set up project board
+- [ ] Create roadmap visualization
+- [ ] Add "good first issue" labels
+- [ ] Write contributor acknowledgments
+
+**Traces To:** Strategic Move #5 (Proof & Distribution)  
+**Exit Gate:** Published on IzzyOnDroid, benchmark data public, 100+ GitHub stars
+
+---
+
+## Success Metrics
+
+| Metric | Current (v3.6.0) | Target (v4.2.0) |
+|--------|------------------|-----------------|
+| **GitHub Stars** | ~50 | 500+ |
+| **F-Droid Downloads** | 0 | 1,000+ |
+| **Clock Sync Accuracy** | ≤20ms | ≤5ms (acoustic) |
+| **Supported Devices** | Most Android 10+ | 95% Android 10+ |
+| **Audio Quality** | ADPCM (~48 KB/s) | Opus 160 kbps option |
+| **APK Size** | 4.8 MB | ≤5.5 MB (with Opus) |
+| **Offline Install Time** | N/A | <30s |
+| **Connection Reliability** | ~85% | >95% |
+
+---
+
+## Anti-Roadmap (Explicitly Out of Scope)
+
+The following features are **NOT** planned and will not be implemented:
+
+- ❌ DLNA/UPnP support
+- ❌ Snapcast protocol compatibility
+- ❌ Tasker/MacroDroid automation
+- ❌ VPN interface selection
+- ❌ Post-quantum cryptography experiments
+- ❌ Cloud sync or server infrastructure
+- ❌ User accounts or authentication
+- ❌ Ads, analytics, or tracking
+- ❌ iOS version
+- ❌ Desktop client
+
+---
+
+## Risk Mitigation
+
+| Risk | Probability | Impact | Mitigation |
+|------|-------------|--------|------------|
+| Opus increases APK > 5MB | Medium | High | Use system Opus if available, fallback to bundled |
+| Acoustic calibration unreliable in noisy environments | High | Medium | Add noise detection, require quiet space |
+| OEM battery killers too aggressive | High | High | Provide clear user instructions, detect and warn |
+| F-Droid review delays | Medium | Low | Submit to IzzyOnDroid first (faster) |
+| Complex UX confuses users | Medium | High | A/B test, provide guided tour, default to simple mode |
+
+---
+
+## Implementation Priorities
+
+**High Priority (Must Have for v4.0)**
+1. Acoustic auto-calibration
+2. Silent-disco mode
+3. OEM battery survival
+4. Opus codec
+
+**Medium Priority (Should Have for v4.1)**
+1. Offline APK sharing
+2. Stereo zone roles
+3. Walk-out rejoin
+4. Pass the Mic
+
+**Low Priority (Nice to Have for v4.2)**
+1. Advanced telemetry
+2. Crowd-sourced profiles
+3. Demo video in-app
+4. Multi-language support
+
+---
+
+## Next Actions
+
+**Immediate (This Week):**
+1. ✅ Create strategic roadmap document
+2. ⏳ Verify and commit Gradle wrapper
+3. ⏳ Start silent-capture detection enhancement
+4. ⏳ Begin Opus codec research and integration plan
+
+**This Month:**
+1. Complete Phase 8 (Foundation & Proof)
+2. Complete Phase 9 (Reliability)
+3. Start Phase 10 (Audio Quality)
+
+**This Quarter:**
+1. Release v4.0.0 with acoustic sync
+2. Release v4.1.0 with offline virality
+3. Submit to IzzyOnDroid
+4. Achieve 500+ GitHub stars
+
+---
+
+**Document Owner:** Development Team  
+**Review Cycle:** Weekly during active development  
+**Stakeholders:** Open-source community, F-Droid maintainers, end users
