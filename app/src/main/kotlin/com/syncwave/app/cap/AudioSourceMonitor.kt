@@ -16,7 +16,7 @@ class AudioSourceMonitor(
     interface SourceListener {
         fun onActiveMediaDetected(active: Boolean)
         fun onSilenceStandbyEntered()
-        fun onCaptureBlockedByOsPolicy()
+        fun onCaptureBlockedByOsPolicy(durationMs: Long)
     }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -34,6 +34,7 @@ class AudioSourceMonitor(
     private var consecutiveZeroActiveFrames = 0
     private var inSilenceStandby = false
     private var blockedReported = false
+    private var blockDetectionStartMs = 0L
 
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
@@ -80,14 +81,19 @@ class AudioSourceMonitor(
 
         // AMB-10 / TRD-CAP-04: Detect OS-enforced DRM / VoIP call silence (>= 2,000ms = 100 frames)
         if (isSystemMediaActive && maxSample == 0) {
+            if (consecutiveZeroActiveFrames == 0) {
+                blockDetectionStartMs = System.currentTimeMillis()
+            }
             consecutiveZeroActiveFrames++
             if (consecutiveZeroActiveFrames >= 100 && !blockedReported) {
                 blockedReported = true
-                listener.onCaptureBlockedByOsPolicy()
+                val blockDurationMs = System.currentTimeMillis() - blockDetectionStartMs
+                listener.onCaptureBlockedByOsPolicy(blockDurationMs)
             }
         } else if (maxSample > 0) {
             consecutiveZeroActiveFrames = 0
             blockedReported = false
+            blockDetectionStartMs = 0L
         }
 
         if (maxSample <= Constants.SILENCE_THRESHOLD_PCM && !isSystemMediaActive) {
@@ -115,6 +121,7 @@ class AudioSourceMonitor(
         consecutiveZeroActiveFrames = 0
         inSilenceStandby = false
         blockedReported = false
+        blockDetectionStartMs = 0L
     }
 
     enum class FrameDecision {
