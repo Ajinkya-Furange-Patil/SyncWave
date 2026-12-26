@@ -51,32 +51,32 @@ class SavedLogsActivity : AppCompatActivity() {
                     .putExtra(EXTRA_OPEN_TEAM_ID, row.teamId)
                     .putExtra(EXTRA_OPEN_ROLE, row.role)
                     .putExtra(EXTRA_DELETED_ACTIVE, deletedActiveRoom)
-                    if (callingActivity != null) {
-                        setResult(RESULT_OK, result)
-                    } else {
-                        startActivity(
-                            Intent(this, MainShellActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                .putExtra(EXTRA_OPEN_TEAM_ID, row.teamId)
-                                .putExtra(EXTRA_OPEN_ROLE, row.role)
-                                .putExtra(EXTRA_DELETED_ACTIVE, deletedActiveRoom)
-                        )
-                    }
-                    finish()
-                },
-                onDeleteClicked = { row ->
-                    val activeCode = app.meshManager.currentTeamCode
-                    val isActiveRow = (row.sessionId > 0L && row.sessionId == app.meshManager.currentSessionId) ||
-                        (row.teamId.isNotBlank() && row.teamId == activeCode)
-                    if (isActiveRow) {
-                        stopActiveRoomImmediately(app)
-                    }
-                    dbExecutor.execute {
-                        app.sessionDao.deleteSession(row.sessionId)
-                        loadRows()
-                    }
+                if (callingActivity != null) {
+                    setResult(RESULT_OK, result)
+                } else {
+                    startActivity(
+                        Intent(this, MainShellActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .putExtra(EXTRA_OPEN_TEAM_ID, row.teamId)
+                            .putExtra(EXTRA_OPEN_ROLE, row.role)
+                            .putExtra(EXTRA_DELETED_ACTIVE, deletedActiveRoom)
+                    )
                 }
-            )
+                finish()
+            },
+            onDeleteClicked = { row ->
+                val activeCode = app.meshManager.currentTeamCode
+                val isActiveRow = (row.sessionId > 0L && row.sessionId == app.meshManager.currentSessionId) ||
+                    (row.teamId.isNotBlank() && row.teamId == activeCode)
+                if (isActiveRow) {
+                    stopActiveRoomImmediately(app)
+                }
+                dbExecutor.execute {
+                    app.sessionDao.deleteSession(row.sessionId)
+                    loadRows()
+                }
+            }
+        )
 
         binding.rvSavedLogsFull.layoutManager = LinearLayoutManager(this)
         binding.rvSavedLogsFull.adapter = adapter
