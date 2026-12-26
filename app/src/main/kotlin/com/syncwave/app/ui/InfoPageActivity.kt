@@ -79,9 +79,10 @@ class InfoPageActivity : AppCompatActivity() {
         root.addView(
             buildSectionCard(
                 title = "2. Permissions We Request & Why",
-                body = "• Network & Wi-Fi Sockets (INTERNET, CHANGE_WIFI_MULTICAST_STATE, CHANGE_NETWORK_STATE): Required by Android OS at the kernel level to open local TCP/UDP sockets, discover peers via mDNS (NsdManager), and bind local 'no-internet' Hotspot connections. SyncWave never contacts external internet servers.\n" +
-                    "• Nearby Wi-Fi / Legacy Location: Used only when you start Instant Hotspot (LocalOnlyHotspot). SyncWave never reads or tracks your GPS coordinates.\n" +
+                body = "• Network & Wi-Fi Sockets (INTERNET, CHANGE_WIFI_MULTICAST_STATE, CHANGE_NETWORK_STATE): Required by Android OS at the kernel level to open local TCP/UDP sockets, discover peers via mDNS (NsdManager), serve offline friend invites (:45457/get), and bind local 'no-internet' Hotspot connections. SyncWave never contacts external internet servers.\n" +
+                    "• Nearby Wi-Fi / Legacy Location: Used only when you start Quick Hotspot (LocalOnlyHotspot). SyncWave never reads or tracks your GPS coordinates.\n" +
                     "• Camera: Used only when you tap 'Scan Room QR Code' to decode Host QR codes offline on-device. No images or video frames are saved or uploaded.\n" +
+                    "• Microphone (RECORD_AUDIO): Requested strictly on demand only if you open 'Pass the Mic' or 'Auto-Calibrate Sound' to measure speaker/earbud delay locally. Audio frames are never recorded to storage or uploaded.\n" +
                     "• Audio & Media Storage: Reads only the local music track or gallery avatar photo you explicitly pick.\n" +
                     "• Notifications & MediaProjection: Runs the foreground playback service and captures live system audio only during active sessions you start."
             )
@@ -92,8 +93,8 @@ class InfoPageActivity : AppCompatActivity() {
             buildSectionCard(
                 title = "3. On-Device History & Instant Deletion",
                 body = "• App cloud backups are disabled (android:allowBackup=\"false\").\n" +
-                    "• Profile preferences, session logs, and temporary cached tracks remain strictly in private app storage.\n" +
-                    "• You can permanently erase all saved room history anytime from Home -> Saved Logs -> Clear All."
+                    "• Profile preferences, room logs, calibration profiles, and temporary cached tracks remain strictly in private app storage.\n" +
+                    "• You can permanently erase all saved room history and immediately close any running room anytime from Home -> Recent Rooms -> Clear All."
             )
         )
     }

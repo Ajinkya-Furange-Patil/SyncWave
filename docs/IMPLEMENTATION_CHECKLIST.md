@@ -1,9 +1,9 @@
-# SyncWave v3.7.0 → v4.2.0 Implementation Checklist
+# SyncWave v3.7.0 → v4.2.1 Implementation Checklist
 
 **Base Version:** v3.6.0  
-**Target Version:** v4.2.0  
+**Current Release:** v4.2.1 (`Build 24`)  
 **Start Date:** 2026-12-21  
-**Status:** 🟡 In Progress
+**Status:** 🟢 Code Complete & Signed Releases Published (`v4.2.0` / `v4.2.1`; Physical Hardware Captures Pending)
 
 ---
 
@@ -212,15 +212,16 @@
 ### 13.3 F-Droid & IzzyOnDroid
 - [x] ✅ Reproducible build configuration (`dependenciesInfo = false`, offline `third_party/opus` prebuild)
 - [ ] ⏳ Submit to IzzyOnDroid & F-Droid data repo
-- [x] ✅ Updated `metadata/com.syncwave.app.yml` (`4.2.0` / `23`)
-- [x] ✅ Updated Fastlane listing & `changelogs/23.txt`
+- [x] ✅ Updated `metadata/com.syncwave.app.yml` (`4.2.1` / `24`)
+- [x] ✅ Updated Fastlane listing & `changelogs/23.txt` / `changelogs/24.txt`
 
-### 13.4 Launch & Community Building
-- [x] ✅ Release notes & launch copy (`docs/RELEASE_NOTES_v4.2.0.md`)
+### 13.4 Launch, Field Stabilization & Community Building
+- [x] ✅ Release notes & launch copy (`docs/RELEASE_NOTES_v4.2.0.md`, `docs/RELEASE_NOTES_v4.2.1.md`)
+- [x] ✅ `v4.2.1` Field Stabilization: Room user avatar/name badge, non-repeating Xiaomi OEM flow, DJ banner & QR preserve, single Pause/Stop + Host Pause-All approval, and unified `Recent Rooms` / Profile / `Clear All` teardown (`IssueFixesRegressionTest`)
 - [x] ✅ Updated `CONTRIBUTING.md`, `feature_request.md`, `config.yml` & acknowledgments
 - [ ] ⏳ Publish YouTube tabletop demo, Reddit/HN posts & GitHub Discussions announcement
 
-**Progress:** 67% (12/18 codebase/docs/packaging items complete; physical field captures & external submissions pending)
+**Progress:** 72% (13/18 codebase/docs/packaging items complete; physical field captures & external submissions pending)
 
 ---
 
@@ -233,65 +234,36 @@
 | 10 | v3.9.0 | 22 | 23 | 96% | 🟢 Code Complete (Physical A/B Check Pending) |
 | 11 | v4.0.0 | 27 | 28 | 97% | 🟢 Code Complete (Physical 2-Phone Test Pending) |
 | 12 | v4.1.0 | 23 | 24 | 96% | 🟢 Code Complete (Physical Sideload Pending) |
-| 13 | v4.2.0 | 12 | 18 | 67% | 🟢 Release Docs, Metadata & Signed Tag Ready |
-| **Total** | | **116** | **129** | **90%** | 🟢 **v4.2.0 Engineering & Packaging Complete** |
+| 13 | v4.2.0 / v4.2.1 | 13 | 18 | 72% | 🟢 Release Docs, Metadata & Signed `v4.2.1` Published |
+| **Total** | | **117** | **130** | **90%** | 🟢 **Engineering & Signed APK Releases Complete** |
 
 ---
 
-## Critical Path Items (Must Complete First)
+## Completed Engineering Architecture Foundations
 
-1. **Opus Integration Research** (blocks Phase 10)
-   - Determine: Prefab, bundled prebuilt, or source build
-   - Estimate APK size impact
-   - Verify Android compatibility
-
-2. **Wi-Fi LOW_LATENCY Mode** (blocks Phase 9)
-   - Implement WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-   - Test on API 29+ devices
-
-3. **Acoustic Calibration Algorithm** (blocks Phase 11)
-   - Research chirp signal design
-   - Cross-correlation implementation
-   - Noise tolerance testing
-
-4. **APK Self-Hosting Server** (blocks Phase 12)
-   - Determine APK embedding strategy
-   - Test browser-based download
-   - Verify security (no REQUEST_INSTALL_PACKAGES)
+1. **Bundled `libopus v1.5.2` (Phase 10.1):** Statically compiled via CMake + offline F-Droid prebuild (`arm64-v8a` APK verified at `4,153,529` bytes, `16 KB` ELF aligned).
+2. **Wi-Fi Low-Latency & OEM Shield (Phase 9):** `WIFI_MODE_FULL_LOW_LATENCY`, `PARTIAL_WAKE_LOCK`, non-repeating OEM guidance banner, and 3-attempt exponential walk-out auto-rejoin.
+3. **LFM Chirp Acoustic Calibration (Phase 11):** `CalibrationChirp` `1–4 kHz` matched-filter peak detector, SQLite `v2` per-output profiles, and Silent-Disco speaker mute guard.
+4. **Offline APK Self-Hosting (Phase 12):** `:45457/get` server with `206` Range resume, ABI matching, SHA-256 verification, Coral Invite QR, and `syncwave://join` deep link.
 
 ---
 
-## Immediate Next Steps (This Week)
+## Remaining Physical Hardware & Store Submission Steps
 
-1. ✅ Create strategic roadmap ← DONE
-2. ✅ Finish Phase 9.1: Capture detection telemetry & Studio banner ← DONE
-3. ✅ Finish Phase 9.2: OEM battery banner integration (`HomeFragment` + `ProfileFragment` + `MainShellActivity`) ← DONE
-4. ✅ Finish Phase 9.3: Wi-Fi monitor & 3-attempt exponential-backoff walk-out auto-rejoin ← DONE
-5. ✅ Finish Phase 9.4: `AdaptiveJitterController` packet-loss recovery & dynamic jitter ← DONE
-6. 🟡 Research & implement Phase 10.1: Opus 1.4 codec integration
-7. ⏳ Run 2-phone walk-out & mixed-OEM benchmark runs (`docs/BENCHMARKS.md`)
-
----
-
-## Risks & Mitigation
-
-| Risk | Impact | Mitigation | Owner |
-|------|--------|------------|-------|
-| Opus increases APK >5MB | HIGH | Use system Opus API if available, test size early | Dev |
-| Acoustic calibration unreliable | MEDIUM | Add noise detection, require quiet environment | Dev |
-| OEM killers too aggressive | HIGH | Clear user instructions, persistent warnings | UX |
-| F-Droid review delays | LOW | Submit IzzyOnDroid first (faster approval) | Release |
+1. ⏳ Capture 2-phone walk-out rejoin & mixed-OEM Sync Speed Check CSVs (`docs/BENCHMARKS.md`)
+2. ⏳ Perform blind 2-phone A/B listening check (`Opus 128 kbps` vs `ADPCM`)
+3. ⏳ Verify physical dual-phone `< 5 ms` acoustic chirp alignment & Audacity waveform screenshots (`docs/demos/README.md`)
+4. ⏳ Time physical 2-phone Chrome APK sideload (`< 30 s`) and submit `v4.2.1` to IzzyOnDroid / F-Droid Data
 
 ---
 
 ## Notes
 
-- **APK Size Budget:** Currently ~4.8 MB. Target <5.5 MB with Opus.
-- **Testing Devices Needed:** Xiaomi (MIUI), Samsung (OneUI), Pixel (AOSP), Budget device
-- **Community Feedback:** Monitor GitHub issues for feature requests
-- **Performance Target:** Maintain <6% CPU, <40 MB RAM
+- **Verified APK Size (`v4.2.1`):** `4,153,529` bytes (`~4.0 MB`) for `arm64-v8a` (well within the `5.0 MB` budget even with `libopus v1.5.2` bundled).
+- **Target Hardware Matrix:** Xiaomi (HyperOS/MIUI), Samsung (OneUI), Pixel (AOSP), OnePlus/Redmi/Realme budget devices.
+- **Automated Verification:** `SyncWaveCoreTests` (`ctest`) + `70` JVM/Robolectric unit tests (`gradle testDebugUnitTest lintDebug`).
 
 ---
 
 **Last Updated:** 2026-12-26  
-**Next Review:** 2027-01-02
+**Status:** Signed `v4.2.0` & `v4.2.1` released; awaiting multi-phone hardware field captures

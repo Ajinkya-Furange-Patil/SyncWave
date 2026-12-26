@@ -1,8 +1,8 @@
 # SyncWave Strategic Implementation - Quick Summary
 
-**Current Status:** v3.6.0 → v4.2.0 (In Progress)  
-**Started:** 2026-12-21  
-**Overall Progress:** 5% (7/141 tasks)
+**Current Release:** `v4.2.1` (`versionCode = 24`, Signed APKs Published on GitHub Releases)  
+**Engineering Phases Completed:** Phases 8–13 + `v4.2.1` Field Stabilization  
+**Checklist Progress:** `90%` (`116/129` code/docs/CI tasks complete; `13` physical hardware captures & external portal submissions remaining)
 
 ---
 
@@ -84,17 +84,18 @@
 **Pending Physical Hardware Verification:**
 - ⏳ Live 2-phone Chrome APK sideload & `<30s` stopwatch verification
 
-### 🟢 Phase 13: v4.2.0 — Category Leadership & Release (Packaging & Docs Complete — Field Hardware Benchmarks & External Submissions Pending)
-**Goal:** Public launch, reproducible F-Droid packaging & verified signed `v4.2.0` APKs
+### 🟢 Phase 13 & v4.2.1 — Release, UX Fixes & Packaging Complete (Hardware Benchmarks & Store Submissions Pending)
+**Goal:** Public launch, reproducible F-Droid packaging, verified signed `v4.2.0` & `v4.2.1` APKs, and real-device UX hardening
 
 **Completed:**
-- ✅ Upgraded `README.md` (architecture diagram, badges, "How It Works"), [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md) (OEM guides + FAQ), [`docs/WIRE_PROTOCOL.md`](./docs/WIRE_PROTOCOL.md) Section 7 versioning matrix, and [`docs/RELEASE_NOTES_v4.2.0.md`](./docs/RELEASE_NOTES_v4.2.0.md)
-- ✅ Bumped `versionCode = 23` / `versionName = "4.2.0"` across `app/build.gradle.kts`, `metadata/com.syncwave.app.yml` (offline `opus v1.5.2` prebuild), and `fastlane/metadata/android/en-US/`
-- ✅ Added `.github/ISSUE_TEMPLATE/feature_request.md`, `config.yml`, updated `CONTRIBUTING.md`, and verified `Phase13ReleaseReadinessTest`
+- ✅ Upgraded `README.md`, [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md), [`docs/WIRE_PROTOCOL.md`](./docs/WIRE_PROTOCOL.md), [`docs/RELEASE_NOTES_v4.2.0.md`](./docs/RELEASE_NOTES_v4.2.0.md), and [`docs/RELEASE_NOTES_v4.2.1.md`](./docs/RELEASE_NOTES_v4.2.1.md)
+- ✅ Shipped `v4.2.1` (`Build 24`): Host/peer avatars & names in Room tab, non-repeating OEM battery prompt, non-sticky DJ banner + QR restoration, single dynamic Play/Pause & Stop + Host Pause-All approval (`TYPE_PAUSE_ALL_REQUEST`), and atomic `Recent Rooms` / Profile / `Clear All` teardown
+- ✅ Bumped `metadata/com.syncwave.app.yml` (`4.2.1` / `24`, offline `opus v1.5.2` prebuild) and `fastlane/metadata/android/en-US/changelogs/24.txt`
+- ✅ Added `.github/ISSUE_TEMPLATE/feature_request.md`, `config.yml`, updated `CONTRIBUTING.md`, and verified `Phase13ReleaseReadinessTest` & `IssueFixesRegressionTest` (`70` JVM/Robolectric tests + C++ `SyncWaveCoreTests`)
 
 **Pending Hardware / External Actions:**
 - ⏳ Mixed-OEM physical device Sync Speed Check captures + Audacity waveform screenshots
-- ⏳ External IzzyOnDroid / F-Droid Data MR & community posts (Reddit / HN / YouTube)
+- ⏳ External IzzyOnDroid / F-Droid Data MR (`v4.2.1`) & community posts (Reddit / HN / YouTube)
 
 ---
 
@@ -159,54 +160,53 @@ Apps die when they stop working after 2 minutes:
 
 ---
 
-## 🎯 Success Metrics
+## 🎯 Verified Engineering Metrics (`v4.2.1`)
 
-| Metric | Current (v3.6.0) | Target (v4.2.0) |
-|--------|------------------|-----------------|
-| GitHub Stars | ~50 | 500+ |
-| F-Droid Downloads | 0 | 1,000+ |
-| Clock Sync | ≤20ms | ≤5ms (acoustic) |
-| Audio Quality | ADPCM 48 KB/s | Opus 160 kbps |
-| APK Size | 4.8 MB | ≤5.5 MB |
-| Offline Install | N/A | <30s |
-| Reliability | ~85% | >95% |
-
----
-
-## 📅 Timeline
-
-- **Week 1-2:** Phase 8 (Foundation & Proof) → v3.7.0
-- **Week 3-4:** Phase 9 (Reliability) → v3.8.0
-- **Week 5-6:** Phase 10 (Audio Quality) → v3.9.0
-- **Week 7-9:** Phase 11 (Acoustic Sync) → v4.0.0 🎯
-- **Week 10-11:** Phase 12 (Virality) → v4.1.0
-- **Week 12-14:** Phase 13 (Launch) → v4.2.0 🚀
-
-**Target Public Launch:** ~14 weeks from start
+| Metric | Baseline (v3.6.0) | Current (`v4.2.1`) | Target |
+|--------|-------------------|--------------------|--------|
+| GitHub Stars | ~50 | Launch-ready repo | 500+ |
+| F-Droid Downloads | 0 | `com.syncwave.app.yml` (`4.2.1`) staged | 1,000+ |
+| Clock Sync | ≤20ms LAN | LAN `≤20ms` + Chirp calibration built | ≤5ms (acoustic) |
+| Audio Quality | ADPCM 48 KB/s | ADPCM default + `libopus 1.5.2` (`64–160 kbps`) | Opus 160 kbps |
+| arm64 Release APK | ~4.8 MB | **`4,153,529` bytes (`~4.0 MB`)** | ≤5.0 MB budget |
+| Offline Install | N/A | Built (`:45457/get` + `syncwave://join`) | <30s stopwatch |
+| Reliability | ~85% | OEM shield + 3-retry auto-rejoin + `5→2.4 GHz` | >95% |
 
 ---
 
-## 🔥 Critical Path (Must Do First)
+## 📅 Milestones
 
-1. **Opus Integration Research** — Determine library strategy (blocks Phase 10)
-2. **Wi-Fi LOW_LATENCY** — Implement for reliability (blocks Phase 9)
-3. **Acoustic Calibration Algorithm** — Design chirp signal (blocks Phase 11)
-4. **Benchmark Template** — Structure for empirical proof (blocks Phase 13)
+- **Phases 0–7 (`v3.0.0`–`v3.6.0`):** Local IP mesh, `ChaCha20-Poly1305` AEAD, Sync Speed Check, KISS UX ✅
+- **Phase 8 (`v3.7.0`):** Foundation, Gradle 8.9 wrapper & F-Droid metadata ✅
+- **Phase 9 (`v3.8.0`):** OEM Battery Survival Shield, Walk-Out Rejoin & Adaptive Jitter ✅
+- **Phase 10 (`v3.9.0`):** Bundled `libopus v1.5.2`, Stereo Zone Roles & Pass the Mic ✅
+- **Phase 11 (`v4.0.0`):** LFM Acoustic Chirp Calibration & Silent-Disco Mode ✅
+- **Phase 12 (`v4.1.0`):** `:45457/get` Offline Friend APK Sharing & Invite QR ✅
+- **Phase 13 (`v4.2.0` → `v4.2.1`):** Launch Docs, Signed Releases & Real-Device UX Fixes ✅ 🚀
 
 ---
 
-## 📂 New Files Created
+## 🔥 Remaining Hardware & Release Verification Items
 
-Strategic planning:
-- `docs/STRATEGIC_ROADMAP.md` — Full 6-phase detailed plan
-- `docs/IMPLEMENTATION_CHECKLIST.md` — 141-task tracking sheet
-- `ROADMAP_SUMMARY.md` — This file (quick overview)
+1. **Physical Mixed-OEM Benchmark Run:** Record 5-device matrix + Audacity screenshots into `docs/BENCHMARKS.md`.
+2. **Tabletop Demo Capture:** Record 20–30s multi-phone demo GIF per `docs/demos/README.md`.
+3. **2-Phone Field Checks:** Verify physical walk-out rejoin, Opus vs ADPCM A/B listening, `< 5 ms` chirp calibration, and `< 30 s` Chrome APK sideload.
+4. **External Distribution:** Submit `v4.2.1` (`Build 24`) to IzzyOnDroid / F-Droid Data.
 
-New code foundations:
-- `app/src/main/cpp/OpusCodec.hpp` — Opus codec header
-- `app/src/main/cpp/OpusCodec.cpp` — Opus codec implementation stub
-- `app/src/main/kotlin/.../util/OemBatteryHelper.kt` — OEM battery killer detection
-- Enhanced `AudioSourceMonitor.kt` — Better silent-capture detection
+---
+
+## 📂 Key Documentation & Implemented Modules
+
+Planning & release tracking:
+- `docs/STRATEGIC_ROADMAP.md` — Full multi-phase strategic plan
+- `docs/IMPLEMENTATION_CHECKLIST.md` — 129-task engineering & hardware verification tracker
+- `docs/RELEASE_NOTES_v4.2.1.md` & `docs/RELEASE_NOTES_v4.2.0.md` — Published release notes
+
+Key native & Kotlin subsystems implemented:
+- `app/src/main/cpp/OpusCodec.hpp` & `OpusCodec.cpp` — Full `libopus v1.5.2` VBR encoder + RFC 6716 PLC decoder
+- `app/src/main/cpp/CalibrationChirp.hpp` & `CalibrationChirp.cpp` — `1–4 kHz` LFM chirp synthesis & matched filter
+- `app/src/main/kotlin/.../mesh/ApkShareManager.kt` & `HttpAudioSidecarServer.kt` — Offline `:45457/get` APK distribution
+- `app/src/main/kotlin/.../util/OemBatteryHelper.kt` & `cap/AudioSourceMonitor.kt` — OEM background survival & blocked-capture detection
 
 ---
 

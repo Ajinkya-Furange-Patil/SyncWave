@@ -109,7 +109,7 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
 
 ---
 
-## 7. API & Protocol Versioning Compatibility (`v4.2.0`)
+## 7. API & Protocol Versioning Compatibility (`v4.2.1`)
 
 | Layer | Current Version | Wire / Storage Identifier | Compatibility & Upgrade Guarantees |
 |---|---|---|---|

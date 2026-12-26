@@ -25,7 +25,7 @@ Unlike one-to-many raw audio cast tools, SyncWave solves **sample-aligned multi-
 
 ---
 
-## Capabilities (`v4.2.0`)
+## Capabilities (`v4.2.1`)
 
 | Area | Details |
 |---|---|
@@ -37,7 +37,8 @@ Unlike one-to-many raw audio cast tools, SyncWave solves **sample-aligned multi-
 | **Security & Admission** | Ephemeral **ECDH P-256** + **HMAC-SHA256** + **HKDF-SHA256**, **RFC 8439 ChaCha20-Poly1305** on TCP `45455` (`FRAME_ENC`) and C++ UDP `45454` (`1,010 B` ADPCM / VBR Opus + 64-frame replay window), plus **Ask Host / Open / Key Locked** room modes ([`SECURITY.md`](./SECURITY.md)) |
 | **Telemetry & Sync Speed Check** | Live C++ `JitterClockResampler` / `UdpStreamSocket` counters (`nativeGetSyncTelemetry()`), `AcousticGrade` (`A–F`), `15s`/`60s` empirical recorder, Markdown & `FileProvider` CSV export ([`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md)) |
 | **Browser Sidecar & System Shortcuts** | Opt-in HTML5/WAV browser stream at `http://<host-ip>:45457/` (disabled unless toggled ON), Android **Quick Settings Tile**, and **Home Screen Widget** |
-| **Reproducibility & Footprint** | `< 5.0 MB` `arm64-v8a` R8 release APK (`16 KB` ELF aligned), `dependenciesInfo = false`, zero proprietary Google Play Services SDKs ([`metadata/com.syncwave.app.yml`](./metadata/com.syncwave.app.yml)) |
+| **Room UI, Controls & History Sync** | Personalized avatar/name badge in Room & peer grid, non-sticky DJ & Pause-All approval banners (`Pause Only Me` with auto-catch-up vs `Pause Everyone`), clean Play/Pause + Stop controls, unified **Recent Rooms** (`Home -> Recent Rooms` / `Profile -> Rooms`), and atomic active-session teardown (`v4.2.1`) |
+| **Reproducibility & Footprint** | `4,153,529` B (`~4.0 MB`) `arm64-v8a` R8 release APK (`16 KB` ELF aligned), `dependenciesInfo = false`, zero proprietary Google Play Services SDKs ([`metadata/com.syncwave.app.yml`](./metadata/com.syncwave.app.yml)) |
 
 ---
 
@@ -72,9 +73,9 @@ flowchart LR
 ## Quick Start (2 Phones in 30 Seconds)
 
 1. **Install APK** from [GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases) (`app-arm64-v8a-release.apk` or `app-universal-release.apk`), **OR** if a friend already has SyncWave, tap **Invite Friend (No App Needed)** inside the Host Room card and scan the offline `:45457/get` QR!
-2. **Host (`Phone A`):** Connect to shared Wi-Fi, turn on Mobile Hotspot, or tap **Create Room** -> **Instant Hotspot**.
-3. **Member (`Phone B`):** Tap **Join Room** -> **Scan Room QR Code** (or enter the 4-digit Room ID). Pick a local `.mp3`/`.wav`, tap **Share Live App Sound**, or hold **Pass the Mic** in Studio.
-4. **Calibrate / Inspect:** Run **Profile -> Acoustic Auto-Calibration** for Bluetooth/mixed phones and check live RTT/skew/grade in **Profile -> Sync Speed Check**.
+2. **Host (`Phone A`):** Connect to shared Wi-Fi, turn on Mobile Hotspot, or tap **Create Room** -> **Quick Hotspot**.
+3. **Member (`Phone B`):** Tap **Join Room** -> **Scan Room QR Code** (or enter the 4-digit Room Code). Pick a local `.mp3`/`.wav` (**Play Song**), tap **Play Any App Sound**, or hold **Pass the Mic** in Player.
+4. **Calibrate / Inspect:** Run **Profile -> Sound Profiles & Calibration** for Bluetooth/mixed phones and check live RTT/skew/grade in **Profile -> Sync Speed Check**.
 
 ---
 
@@ -91,7 +92,7 @@ Android's Linux kernel (`AID_INET`) blocks **every** `TCP` or `UDP` socket (`EAC
 - [Security Policy & Threat Model](./SECURITY.md)
 - [Empirical Sync Lab Benchmarks](./docs/BENCHMARKS.md)
 - [Documentation Hub (`SRS` / `PRD` / `TRD` / Traceability Matrix)](./docs/README.md)
-- [Release Notes (`v4.2.0`) & Launch Kit](./docs/RELEASE_NOTES_v4.2.0.md)
+- [Release Notes (`v4.2.1` & `v4.2.0`)](./docs/RELEASE_NOTES_v4.2.1.md) • [Full Checklist & Roadmap](./docs/STRATEGIC_ROADMAP.md)
 - [Third-Party Open-Source Licenses](./THIRD_PARTY_LICENSES.md)
 - [Contributing, Good First Issues & Acknowledgements](./CONTRIBUTING.md)
 

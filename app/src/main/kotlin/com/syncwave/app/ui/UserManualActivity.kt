@@ -112,11 +112,11 @@ class UserManualActivity : AppCompatActivity() {
                 steps = listOf(
                     ManualStep(
                         "Pick Any Song from Your Phone",
-                        "Tap 'Play Song' on Home (or the next icon in Player) and pick an MP3 or WAV file."
+                        "Tap 'Play Song' on Home (or tap 'Pick a Song' in Player) and choose an MP3 or WAV file."
                     ),
                     ManualStep(
-                        "Play, Pause & Seek Together",
-                        "Once friends finish loading the song, tap Play Together! Every phone stays tightly synchronized."
+                        "Play, Pause & Stop Together",
+                        "Once friends finish loading the song, tap Play Together! Your Room tab shows everyone's chosen profile avatar and sync status."
                     )
                 )
             ),
@@ -135,12 +135,12 @@ class UserManualActivity : AppCompatActivity() {
                         "Inside Room Settings, toggle 'Listen in Web Browser' so a laptop or smart TV on the same Wi-Fi can play along too."
                     )
                 ),
-                tipNote = "Echo Tip: Wear headphones on the phone playing Live App Sound so sound doesn't double up in the same room."
+                tipNote = "Echo Tip: Wear headphones on the phone playing Live App Sound (or turn on Silent Disco Mode in Profile) so sound doesn't double up in the same room."
             ),
             ManualSection(
-                tag = "6 • TAKING TURNS & SETTINGS",
-                heading = "Let Friends Play, Fix Bluetooth Delay & Screen Off",
-                subtitle = "Pass control between friends and tune comfort settings",
+                tag = "6 • TAKING TURNS, PAUSE & SETTINGS",
+                heading = "Let Friends Play, Pause Control & Recent Rooms",
+                subtitle = "Pass turns, pause only your phone or ask everyone, and manage saved rooms",
                 headerColorRes = R.color.sw_pastel_amber,
                 steps = listOf(
                     ManualStep(
@@ -148,12 +148,12 @@ class UserManualActivity : AppCompatActivity() {
                         "Any friend in the room can tap 'Take Turn Playing' in Room or Player. Once Host taps Allow, that phone can play a song or app sound — and give control back anytime."
                     ),
                     ManualStep(
-                        "Bluetooth Timing & Smoothness",
-                        "If Bluetooth earphones feel slightly off-beat, open 'Bluetooth & Timing Adjust' in Player. For crowded Wi-Fi, set Profile -> Audio Smoothness to 'Extra Smooth'."
+                        "Pause Only My Phone vs Pause Everyone",
+                        "When a friend taps Pause in Player, they can pause just their own phone (and catch right back up on Resume) or ask the Host to Pause Everyone."
                     ),
                     ManualStep(
-                        "Keep Playing When Screen Turns Off",
-                        "Open Profile -> Keep Playing in Background and allow SyncWave to stay active while locked."
+                        "Recent Rooms & Cleanup",
+                        "Tap 'Recent Rooms' on Home or 'Rooms' on Profile to reopen any saved room or tap 'Clear All' to erase history and end active rooms cleanly."
                     )
                 )
             ),
@@ -165,7 +165,7 @@ class UserManualActivity : AppCompatActivity() {
                 steps = listOf(
                     ManualStep(
                         "Xiaomi / Redmi / POCO (HyperOS / MIUI)",
-                        "Open App Info -> Battery saver -> select 'No restrictions' and enable 'Autostart'."
+                        "Open App Info -> Battery saver -> select 'No restrictions', enable 'Autostart', then tap 'Already Enabled' once on the Keep Playing prompt."
                     ),
                     ManualStep(
                         "Samsung (OneUI)",
@@ -177,6 +177,46 @@ class UserManualActivity : AppCompatActivity() {
                     )
                 ),
                 tipNote = "Fallback Tip: If shared 5 GHz router Wi-Fi drops or isolates friends, switch both phones to 2.4 GHz Wi-Fi or Host Mobile / Quick Hotspot."
+            ),
+            ManualSection(
+                tag = "8 • SOUND QUALITY, STEREO & PASS THE MIC",
+                heading = "Opus HD Sound, Left/Right Speakers & Voice Mic",
+                subtitle = "Turn multiple phones into stereo speakers or speak live to the room",
+                headerColorRes = R.color.sw_pastel_sky,
+                steps = listOf(
+                    ManualStep(
+                        "Choose Sound Quality & Smoothness",
+                        "Open Profile -> Sound Quality (Codec) to pick Standard (Low Battery) or High Quality Opus (64–160 kbps), or Profile -> Audio Smoothness for crowded Wi-Fi."
+                    ),
+                    ManualStep(
+                        "Left, Right or Mono Speakers",
+                        "Open Profile -> My Speaker Role (or tap a peer card in Room) to assign Full Stereo, Left [L], Right [R], or Mono [M] and tap 'Test Stereo'."
+                    ),
+                    ManualStep(
+                        "Pass the Mic (Push-to-Talk & Hands-Free)",
+                        "Once you hold the turn in Player, switch to Pass the Mic to talk live with noise/voice detection."
+                    )
+                )
+            ),
+            ManualSection(
+                tag = "9 • CALIBRATE SPEAKERS & INVITE OFFLINE",
+                heading = "Auto-Calibrate Sound, Silent Disco & Invite Friends",
+                subtitle = "Match Bluetooth timing and share the SyncWave app without internet",
+                headerColorRes = R.color.sw_pastel_lavender,
+                steps = listOf(
+                    ManualStep(
+                        "Auto-Calibrate Sound & Sync Speed Check",
+                        "Open Profile -> Sound Profiles & Calibration to run an automatic audio pulse check, tune ±5 ms offsets, or view live delay and grade in Profile -> Sync Speed Check."
+                    ),
+                    ManualStep(
+                        "Silent Disco Mode",
+                        "Turn ON Profile -> Silent Disco Mode (or the Silent Disco chip in Player) to mute phone speakers automatically until wired or Bluetooth headphones connect."
+                    ),
+                    ManualStep(
+                        "Invite Friend (No App Needed)",
+                        "In Host's Room tab, tap 'Invite Friend (No App Needed)'. Friends on the same Wi-Fi or Hotspot scan the Coral QR with their Camera browser to download and open SyncWave offline."
+                    )
+                )
             )
         )
 

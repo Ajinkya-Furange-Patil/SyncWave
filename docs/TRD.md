@@ -5,12 +5,12 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-TRD-001` |
-| **Version** | `3.1.0` |
-| **Effective Date** | `2026-12-17` |
-| **Status** | `Released & Verified` |
-| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-011`), [image.png](./image.png) |
-| **Companion Documents** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [README.md](./README.md) |
-| **Target Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), `minSdk=26` (`API 29+` Live Host), `targetSdk=34`, AGP `8.x` |
+| **Version** | `4.2.1` |
+| **Effective Date** | `2026-12-26` |
+| **Status** | `Released & Verified (v4.2.1 Build 24)` |
+| **Baseline Sources** | [SRS.md](./SRS.md), [PRD.md](./PRD.md) (`CR-2026-002`–`CR-2026-020`), [image.png](./image.png) |
+| **Companion Documents** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md), [WIRE_PROTOCOL.md](./WIRE_PROTOCOL.md), [README.md](./README.md) |
+| **Target Stack** | Native Android (`Kotlin / JVM 17` + `C++17 NDK 28.2.13676358` + `Oboe 1.9.3` + `libopus 1.5.2`), `minSdk=26` (`API 29+` Live Host), `targetSdk=34`, AGP `8.x` |
 
 ---
 
@@ -31,6 +31,8 @@
 | `3.0.0` | `2026-12-17` | `CR-2026-011` | **Unified Local IP Mesh & Root-Cause Socket Fix:** Restored kernel-required `INTERNET`, `CHANGE_WIFI_MULTICAST_STATE`, and `CHANGE_NETWORK_STATE` manifest permissions; removed `play-services-nearby` / `NearbyConnectionsTransport` and flaky `WifiDirectSocketTransport` main loop + `192.168.49.1` assumption; introduced `LanMeshTransport` (`NsdManager` `_syncwave._tcp.`, QR direct IP, UDP `45456` beacon, delayed Wi-Fi `/24` sweep) + `LocalNetworkHelper` (`LocalOnlyHotspot`, `WifiNetworkSpecifier`, `bindProcessToNetwork`); filtered cellular/CGNAT IPs in `RoomQrCodec`; fixed Host Hotspot readiness gate, late-joiner catch-up, and `SYNC_RESULT` sync-param retention. | SyncWave Systems Architecture |
 | `3.0.1` | `2026-12-17` | `CR-2026-012` | **Phase 1 Connection Diagnostics & Peer Kick:** Added `LanMeshTransport.getDiagnosticsSnapshot()`, `SyncWaveMeshManager.getDiagnosticsReport()` / `kickPeer()`, `PeerListAdapter` tap handler, and `WaveyDialogs.showDiagnostics()` in `TeamFragment` & `MemberJoinActivity`. | SyncWave Systems Architecture |
 | `3.1.0` | `2026-12-17` | `CR-2026-013` | **Phase 2 Authenticated Encryption & Admission Control:** Added C++17 & Kotlin `ChaCha20Poly1305`, `RoomCrypto` (ECDH P-256 + HMAC-SHA256 + HKDF-SHA256), `SW3\|` QR secret, `FRAME_ENC` encrypted TCP/chunked files, `v3` `1,010 B` encrypted UDP audio (`UdpStreamSocket.cpp`), replay window, Host `Ask Host`/`Open`/`Key Locked` admission UI, `LICENSE` (`Apache-2.0`), `SECURITY.md`, and `docs/WIRE_PROTOCOL.md`. | SyncWave Systems Architecture |
+| `4.2.0` | `2026-12-26` | `CR-2026-014..019` | **Full Category Feature Architecture:** Added Sync Speed Check telemetry (`nativeGetSyncTelemetry`) & closed-loop `PlaybackParams` drift math (`v3.2.0`), opt-in `:45457` HTTP sidecar + Tile/Widget (`v3.3.0`), F-Droid/Fastlane metadata (`v3.4.0`), `NDK 28.2.13676358` + `16 KB` ELF alignment (`Oboe 1.9.3`, `c++_shared`, `x86_64`) & QA fixes (`v3.5.0`), KISS plain-language UI + `TYPE_ROOM_ROSTER` (`v3.6.0`), OEM battery survival + walk-out auto-rejoin + `AdaptiveJitterController` (`v3.8.0`), static `libopus v1.5.2` (`0x33` AEAD + PLC) + Stereo Zone Roles + `MicCaptureEngine` Pass the Mic (`v3.9.0`), `CalibrationChirp` LFM acoustic sync + SQLite `v2` `device_audio_profiles` + Silent Disco (`v4.0.0`), `:45457/get` `ApkShareManager` offline invite portal + `syncwave://join` (`v4.1.0`), and reproducible launch docs (`v4.2.0`). | SyncWave Systems Architecture |
+| `4.2.1` | `2026-12-26` | `CR-2026-020` | **Field UX & Session Lifecycle Stabilization (`Build 24`):** Room user avatar chip & `"avatar_id"` roster sync, persistent `PREF_OEM_BATTERY_ACKNOWLEDGED`, immediate DJ banner clear (`onDjApprovalCleared`), QR cache reset on `onDestroyView()`, `TYPE_PAUSE_ALL_REQUEST`/`DECISION` Pause-All flow with Prev/Next removal, Activity-hosted launchers on `MainShellActivity`, atomic `SessionDao` child/parent cascade delete, and `IssueFixesRegressionTest`. | SyncWave Systems Architecture |
 
 ---
 
@@ -47,29 +49,30 @@ To achieve minimum compute (CPU/RAM), minimum storage (`<= 5.0 MB` arm64 APK), a
 ```
 +---------------------------------------------------------------------------------------+
 |                            PRESENTATION LAYER (Kotlin ui.*)                           |
-|  SplashActivity | ModeSelectionActivity | HostDashboardActivity                       |
-|  MemberJoinActivity | SyncedPlayerActivity | WaveformView | PeerListAdapter         |
+|  SplashActivity | AppTourActivity | SetupActivity | MainShellActivity                 |
+|  (HomeFragment | TeamFragment | StudioFragment | ProfileFragment)                     |
+|  MemberJoinActivity | QrScannerActivity | SavedLogsActivity | SyncBenchmarkActivity   |
 +-------------------------------------------+-------------------------------------------+
-                                            | StateFlow / Bound Service Binder
+                                            | LocalBinder / Listener
 +-------------------------------------------v-------------------------------------------+
 |               BACKGROUND SERVICE & CONTROL LAYER (Kotlin service/mesh/cap)            |
-|  SyncWaveCoreService (Foreground: mediaProjection | mediaPlayback, WifiLock, WakeLock)|
-|  AudioSourceMonitor (AudioPlaybackCallback + optional MediaSessionListenerService)    |
-|  UniversalCaptureEngine (MediaProjection + AudioPlaybackCaptureConfiguration API 29+) |
-|  SyncWaveMeshManager <-> MeshTransport (LanMeshTransport + LocalNetworkHelper)           |
-|  ClockSyncProtocol (5-sample Min-RTT Filter) | HeadsetStateReceiver (BroadcastRx)     |
+|  SyncWaveCoreService (mediaProjection | mediaPlayback | microphone, WifiLock, Wake) |
+|  AudioSourceMonitor (AudioPlaybackCallback + AudioManager.activePlaybackConfigs)      |
+|  UniversalCaptureEngine (API 29+) | MicCaptureEngine + VoiceDspProcessor (VAD/AGC)    |
+|  SyncWaveMeshManager <-> LanMeshTransport + HttpAudioSidecarServer + ApkShareManager   |
+|  ClockSyncProtocol | AdaptiveJitterController | AcousticCalibrationEngine | ChaCha20  |
 +-------------------------------------------+-------------------------------------------+
                                             | JNI Boundary (Zero-Copy DirectByteBuffer)
 +-------------------------------------------v-------------------------------------------+
 |                 NATIVE REAL-TIME AUDIO & SOCKET ENGINE (C++17 cpp/)                   |
-|  ImaAdpcmCodec (4:1 stereo 48kHz) | LockFreeRingBuffer (256 KB RAM)                   |
-|  JitterClockResampler (Drift <= 3ms ignore / WSOLA micro-nudge) | UdpStreamSocket     |
-|  OboePlaybackEngine (AAudio LOW_LATENCY API 27+ / OpenSL ES API 26)                   |
+|  ImaAdpcmCodec (0x31) | libopus v1.5.2 OpusCodec (0x33 + PLC) | CalibrationChirp      |
+|  LockFreeRingBuffer (256 KB RAM) | JitterClockResampler | ChaCha20Poly1305 AEAD      |
+|  UdpStreamSocket (45454 + Relay) | OboePlaybackEngine (AAudio / OpenSL ES + Spatial)  |
 +-------------------------------------------+-------------------------------------------+
                                             | SQLite / App-Private Cache
 +-------------------------------------------v-------------------------------------------+
 |                             DATA & HARDWARE LAYER (data.*)                            |
-|  TeamDbHelper (SQLiteOpenHelper v1: sessions, track_history) | SessionDao           |
+|  TeamDbHelper (SQLite v2: sessions, track_history, device_audio_profiles) | SessionDao|
 |  TrackCacheManager (Local Mode only: getCacheDir()/syncwave_tracks/)                  |
 +---------------------------------------------------------------------------------------+
 ```
@@ -80,18 +83,18 @@ Source tree under `app/src/main/`:
 | Path / Package | Module / Class | Responsibility | Traces To |
 | :--- | :--- | :--- | :--- |
 | `kotlin/com/syncwave/app/` | `SyncWaveApplication` | Notification channel setup & singleton service locator (no DI framework bloat) | `TRD-BG-01` |
-| `kotlin/.../ui/` | `SplashActivity`, `AppTourActivity`, `SetupActivity`, `MemberJoinActivity`, `QrScannerActivity`, `UserManualActivity`, `InfoPageActivity`, `MainShellActivity`, `HomeFragment`, `TeamFragment`, `StudioFragment`, `ProfileFragment` | Pre-session/guide/scanner screens + Single-Shell 4-tab container (`Home \| Room \| Studio \| Profile`, `TRD-ARCH-05`, `TRD-UI-01..11`) | `SRS-4.1`, `PRD-UX-01..11` |
-| `res/values/` & `res/drawable/` | `colors.xml`, `themes.xml`, `dimens.xml`, `ic_wavey_mascot.xml`, `ic_card_eyes.xml`, `ic_dj_crown.xml` | Wavey coral `#EB5A47` + cream `#FAF5EC` + 7 pastel cards (`< 15 KB` XML vectors, 0 raster mascot PNGs) | `TRD-THEME-01`, `TRD-NFR-06` |
+| `kotlin/.../ui/` | `SplashActivity`, `AppTourActivity`, `SetupActivity`, `MemberJoinActivity`, `QrScannerActivity`, `SavedLogsActivity`, `SyncBenchmarkActivity`, `UserManualActivity`, `InfoPageActivity`, `MainShellActivity`, `HomeFragment`, `TeamFragment`, `StudioFragment`, `ProfileFragment` | Pre-session/guide/scanner/benchmark screens + Single-Shell 4-tab container (`Home \| Room \| Player \| Profile`, `TRD-ARCH-05`, `TRD-UI-01..12`) | `SRS-4.1`, `PRD-UX-01..11` |
+| `res/values/` & `res/drawable/` | `colors.xml`, `themes.xml`, `dimens.xml`, `ic_wavey_mascot.xml`, `ic_avatar_wavey_*.xml`, `ic_dj_crown.xml`, `ic_stop.xml` | Wavey coral `#EB5A47` + cream `#FAF5EC` + 7 pastel cards (`<= 25 KB` XML vectors, 0 raster mascot PNGs) | `TRD-THEME-01`, `TRD-NFR-06` |
 | `kotlin/.../ui/widget/` | `WaveformView`, `PeerListAdapter`, `SessionHistoryAdapter` | Canvas waveform & RecyclerView adapters | `TRD-AUDIO-08`, `TRD-UI-02..05` |
-| `kotlin/.../service/` | `SyncWaveCoreService`, `MediaSessionTrackerService` | Dual-type Foreground Service (`mediaProjection\|mediaPlayback`), locks, optional app-title listener | `TRD-BG-01..04`, `TRD-CAP-02` |
-| `kotlin/.../cap/` | `UniversalCaptureEngine`, `AudioSourceMonitor` | `MediaProjection` + `AudioPlaybackCapture`, `AudioPlaybackCallback`, silence/DRM detector | `TRD-CAP-01..04` |
-| `kotlin/.../mesh/` | `MeshTransport`, `LanMeshTransport`, `LocalNetworkHelper`, `RoomQrCodec`, `SyncWaveMeshManager`, `DjTokenManager` | Unified local IP mesh (`NsdManager` `_syncwave._tcp.`, `TCP 45455`, `UDP 45456` beacon), `LocalOnlyHotspot` / `WifiNetworkSpecifier`, `bindProcessToNetwork`, QR codec (`SW2\|`), `DJ_TOKEN` state machine | `TRD-ARCH-03`, `TRD-MESH-*`, `TRD-DJ-*` |
-| `kotlin/.../sync/` | `ClockSyncProtocol`, `ClockSample`, `SyncState` | 5-sample Ping/Pong, min-RTT $\theta$, periodic recalibration | `TRD-SYNC-01..05` |
+| `kotlin/.../service/` | `SyncWaveCoreService`, `SyncWaveTileService`, `MediaSessionTrackerService` | Triple-type Foreground Service (`mediaProjection\|mediaPlayback\|microphone`), locks, Tile & Widget sync | `TRD-BG-01..04`, `TRD-UI-13` |
+| `kotlin/.../cap/` | `UniversalCaptureEngine`, `MicCaptureEngine`, `VoiceDspProcessor`, `AudioSourceMonitor` | `MediaProjection` + `AudioPlaybackCapture`, on-demand Pass-the-Mic VAD/AGC capture, silence/DRM detector | `TRD-CAP-01..04` |
+| `kotlin/.../mesh/` | `MeshTransport`, `LanMeshTransport`, `LocalNetworkHelper`, `RoomQrCodec`, `HttpAudioSidecarServer`, `ApkShareManager`, `SyncWaveMeshManager`, `DjTokenManager` | Unified local IP mesh (`NsdManager` `_syncwave._tcp.`, `TCP 45455`, `UDP 45456` beacon), `LocalOnlyHotspot` / `WifiNetworkSpecifier`, `:45457` WAV & `/get` offline APK portal, QR codec (`SW3\|` / `Invite`), `DJ_TOKEN` state machine | `TRD-ARCH-03`, `TRD-MESH-*`, `TRD-DJ-*` |
+| `kotlin/.../sync/` | `ClockSyncProtocol`, `AdaptiveJitterController`, `AcousticCalibrationEngine`, `SyncBenchmarkRecorder`, `ClockSample`, `SyncState` | 5-sample Ping/Pong, min-RTT $\theta$, adaptive jitter (`35–120 ms`), LFM chirp calibration, CSV/MD telemetry | `TRD-SYNC-01..05` |
 | `kotlin/.../audio/` | `NativeAudioBridge`, `LocalPlayerController`, `PlaybackScheduler`, `HeadsetStateReceiver`, `WaveformExtractor` | JNI bridge to C++ engine; `MediaPlayer` local-file scheduler; headset BroadcastReceiver | `TRD-AUDIO-01..10` |
 | `kotlin/.../data/` | `TeamDbHelper`, `SessionDao`, `TrackCacheManager` | SQLite CRUD & Local-Mode private cache cleanup | `TRD-DB-01..03`, `TRD-SEC-02` |
 | `kotlin/.../model/` | `PeerDevice`, `TrackMetadata`, `ControlPacket`, `SessionRecord`, `ShareMode` | Immutable models & `org.json` serializers | `TRD-PROT-*` |
 | `kotlin/.../util/` | `PermissionHelper`, `RadioCheckHelper`, `HashUtils`, `Constants` | API-level permissions, radio gates, SHA-256, tuning constants | `TRD-PERM-*` |
-| `cpp/` | `native_bridge.cpp`, `ImaAdpcmCodec.hpp/.cpp`, `LockFreeRingBuffer.hpp`, `JitterClockResampler.cpp`, `OboePlaybackEngine.cpp`, `UdpStreamSocket.cpp` | Zero-GC C++17 audio compression, UDP receive/send & zero-decode Anchor relay, adaptive clock resampler, `AAudio` output | `TRD-NFR-06..08`, `TRD-AUDIO-10`, `TRD-DJ-02` |
+| `cpp/` | `native_bridge.cpp`, `ImaAdpcmCodec.hpp/.cpp`, `OpusCodec.hpp/.cpp`, `CalibrationChirp.hpp/.cpp`, `ChaCha20Poly1305.hpp/.cpp`, `LockFreeRingBuffer.hpp`, `JitterClockResampler.cpp`, `OboePlaybackEngine.cpp`, `UdpStreamSocket.cpp` | Zero-GC C++17 audio compression (`ADPCM` + static `libopus 1.5.2`), RFC 8439 UDP AEAD, LFM chirp DSP, UDP receive/send & zero-decode Anchor relay, adaptive clock resampler, `AAudio` spatial zone mix | `TRD-NFR-06..08`, `TRD-AUDIO-10`, `TRD-DJ-02` |
 
 ### 1.4 Transport Abstraction Contract (`TRD-ARCH-03`)
 `SyncWaveMeshManager` interacts solely with `MeshTransport`:
@@ -124,11 +127,11 @@ To eliminate bottom-navigation screen flicker and duplicate `SyncWaveCoreService
 
 | Setting / Dependency | Specification | Footprint Reason |
 | :--- | :--- | :--- |
-| `compileSdk` / `targetSdk` | `34` | Android 14 FGS & `MediaProjection` compliance |
+| `compileSdk` / `targetSdk` | `34` | Android 14 FGS (`mediaProjection\|mediaPlayback\|microphone`) & `MediaProjection` compliance |
 | `minSdk` | `26` (`API 29+` runtime-gated for Live Universal Host) | Full Member/Local support on Android 8+; Live Capture Host on Android 10+ |
-| NDK / CMake | NDK `26.3.11579264`, CMake `3.22+`, `c++_shared` STL (`-Os`, `-ffunction-sections`) | Small stripped native library while matching `Oboe` Prefab runtime expectations |
-| `minifyEnabled` / `shrinkResources` | `true` (R8 full mode) + ABI splits (`arm64-v8a`, `armeabi-v7a`) | Keeps release `arm64-v8a` APK `<= 5.0 MB` (`~3.76 MiB` / `3,947,171 B` in `v2.6.0`) |
-| Core Libraries | `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `com.google.oboe:oboe:1.9.0`, `com.google.zxing:core:3.5.3` (`~60 KB` post-R8), `org.json` | Zero Compose/RxJava/Dagger/Room/ML Kit/GMS Nearby bloat |
+| NDK / CMake | NDK `28.2.13676358`, CMake `3.22.1`, `c++_shared` STL (`-Os`, `FLEXIBLE_PAGE_SIZES=ON`) | Small stripped `16 KB`-ELF aligned native library compatible with `Oboe` Prefab & `libopus v1.5.2` |
+| `minifyEnabled` / `shrinkResources` | `true` (R8 full mode) + ABI splits (`arm64-v8a`, `armeabi-v7a`, `x86_64`) + `isUniversalApk = true` | Keeps release `arm64-v8a` APK `<= 5.0 MB` (`4,153,529 B` / `~4.0 MB` in `v4.2.1`) |
+| Core Libraries | `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `androidx.fragment`, `com.google.oboe:oboe:1.9.3`, static `xiph/opus v1.5.2`, `com.google.zxing:core:3.5.3`, `org.json` | Zero Compose/RxJava/Dagger/Room/ML Kit/GMS Nearby bloat; `dependenciesInfo` disabled |
 
 ---
 
@@ -311,13 +314,15 @@ stateDiagram-v2
 
 ## 7. Wire Protocol: TCP Control & Binary UDP Audio (`TRD-PROT`)
 
+> **Authoritative `v3` Encrypted Spec:** See [`docs/WIRE_PROTOCOL.md`](./WIRE_PROTOCOL.md) for the exact `v3` wire structures (`FRAME_ENC = 3` ChaCha20-Poly1305 TCP frames, ECDH `P-256` + `HKDF-SHA256` key derivation, `SW3|` QR secrets, `1,010 B` AEAD ADPCM `0x31`, variable-length AEAD `libopus` `0x33`, `PAUSE_ALL_REQUEST` / `DECISION`, and HTTP `:45457/get`). Below summarizes the logical control messages inside encrypted `INNER_JSON` frames:
+
 ### 7.1 JSON Control Channel & Envelope (`TRD-PROT-01`..`07`, TCP Port `45455`)
-Every control message uses newline-delimited UTF-8 JSON conforming to the **`TRD-PROT-01`** common envelope (`protocol_version = 2` backward-compatible superset of v1 schema):
+Post-handshake messages wrap UTF-8 JSON inside `FRAME_ENC = 3` (`ChaCha20-Poly1305`) using `Constants.PROTOCOL_VERSION = 3` (`protocol_version = 3` backward-compatible with v1/v2 control decoders):
 
 ```json
 {
   "type": "<MESSAGE_TYPE>",
-  "protocol_version": 2,
+  "protocol_version": 3,
   "seq": 104,
   "sender_ts_ms": 98421055,
   "payload": {}
@@ -415,7 +420,7 @@ To achieve minimum CPU/network overhead (`0` JSON parsing per audio frame), live
 ## 10. Database Schema & Data Access Contract (`TRD-DB`)
 
 ### 10.1 SQLite Schema DDL (`TRD-DB-01`)
-`TeamDbHelper extends SQLiteOpenHelper` (`DATABASE_NAME = "syncwave.db"`, `DATABASE_VERSION = 1`), preserving exact table/column names from `SRS.md §7.2` with enforced `GLOB` & `ON DELETE CASCADE`:
+`TeamDbHelper extends SQLiteOpenHelper` (`DATABASE_NAME = "syncwave.db"`, `DATABASE_VERSION = 2`), preserving `SRS.md §7.2` tables with `GLOB`, `ON DELETE CASCADE`, and adding `device_audio_profiles` (`v2`, `v4.0.0`):
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -437,14 +442,24 @@ CREATE TABLE track_history (
     FOREIGN KEY (session_id) REFERENCES sessions(session_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS device_audio_profiles (
+    profile_key   TEXT PRIMARY KEY,
+    device_model  TEXT NOT NULL,
+    output_type   TEXT NOT NULL,
+    offset_ms     INTEGER NOT NULL DEFAULT 0,
+    fine_tune_ms  INTEGER NOT NULL DEFAULT 0,
+    confidence    REAL NOT NULL DEFAULT 0,
+    updated_at_ms INTEGER NOT NULL
+);
+
 CREATE INDEX idx_sessions_timestamp ON sessions(timestamp DESC);
 CREATE INDEX idx_track_history_session ON track_history(session_id);
 ```
 *(In Live Universal Mode, detected media changes log `track_name = "Live: " + sourceAppLabel` with `file_size = 0` and session duration seconds upon stream stop.)*
 
 ### 10.2 DAO Read/Write, Crash Safety & Bounded Retention (`TRD-DB-02`, `TRD-DB-03`)
-- `TRD-DB-02`: `SessionDao` executes `insertSession()`, `updatePeakPeerCount()` (invoked **immediately** upon each `onPeerVerified()` so counts survive `SIGKILL` crashes), `insertTrackHistory()`, and `getAllSessionsNewestFirst()` asynchronously on the Storage Executor. `TeamDbHelper.onUpgrade()` implements versioned `ALTER TABLE` / migration branches.
-- `TRD-DB-03`: `deleteSession(sessionId)` and `clearAllHistory()` delete `sessions` rows inside transactions (`ON DELETE CASCADE` clears `track_history`). `insertSession()` auto-prunes rows beyond `MAX_HISTORY_ROWS = 200` oldest-first so SQLite stays `< 1 MB` (`STK-01`).
+- `TRD-DB-02`: `SessionDao` executes `openOrTouchSession()`, `updatePeakPeerCount()` (invoked **immediately** upon each `onPeerVerified()` so counts survive `SIGKILL` crashes), `insertTrackHistory()`, `device_audio_profiles` CRUD / JSON export-import, and `getAllSessionsNewestFirst()` asynchronously on the Storage Executor. `TeamDbHelper.onUpgrade(1 -> 2)` applies non-destructive table creation preserving saved rooms.
+- `TRD-DB-03`: `deleteSession(sessionId)` and `clearAllHistory()` delete child `track_history` rows and `sessions` rows atomically inside SQLite transactions (while `SavedLogsActivity` / `HomeFragment` immediately end any active session & cancel foreground notifications). `openOrTouchSession()` deduplicates open room rows and auto-prunes beyond `MAX_HISTORY_ROWS = 200` oldest-first so SQLite stays `< 1 MB` (`STK-01`).
 
 ---
 
@@ -470,18 +485,18 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 | ID | Activity / Fragment | State & Gating Behavior |
 | :--- | :--- | :--- |
 | `TRD-UI-01` | `SplashActivity` (`01`) | Full `#EB5A47` coral canvas; Wavey vector mascot; runs `PermissionHelper`; shows `"Grant Permissions"` pill when missing; routes first-time users through `AppTourActivity` (`PREF_TOUR_COMPLETED`) before `02` Welcome / Home |
-| `TRD-UI-02` | `MainShellActivity` / `HomeFragment` (`05`) | `#FAF5EC` canvas; `"Hello <Name>"` + circular Wavey/Gallery avatar, live readiness bar computed from `PermissionHelper` + `RadioCheckHelper`, 2×2 eye-styled pastel cards (`Host Room`, `Join Room`, `Pick Track`, `Saved Logs` binding `SessionDao` and clearing active room if deleted), coral `"Share Any App Live"` card, shared 4-tab bottom nav (`Home \| Room \| Studio \| Profile`, `SyncWave.NavIndicator` `64dp × 34dp`, `minHeight="76dp"` per `TRD-ARCH-05`) |
-| `TRD-UI-03` | `TeamFragment` (`06`) | `"No Active Room"` or `"Room: ROOM-XXXX"`, Host `cardHostRoomQr` (`RoomQrCodec` `512px` bitmap `"Scan to Join ROOM-XXXX"`), `"Search peers..."`, `"Require DJ Approval"` toggle (default `ON`), incoming `"<Peer> requests DJ [Accept] [Decline]"` banner, 2×3 pastel eye `PeerListAdapter` (`Speaker`/`Headset` + `DJ` crown) or honest empty/waiting hint |
-| `TRD-UI-04` | `MemberJoinActivity` (`03`) + `QrScannerActivity` | `#FAF5EC` canvas; Wavey vector; 4-digit numeric `EditText` (`ROOM-XXXX`), `"Join Room"` CTA + `"Scan Room QR Code"` launching offline Camera2 + ZXing `QrScannerActivity`; adaptive Wi-Fi/Location gating (`allowWithoutP2pLocation` when LAN IPv4/Hotspot active) & `20 s` discovery retry |
-| `TRD-UI-05` | `StudioFragment` (`08`) | Top `#EB5A47` delay bar (`"No Active Room"` / real `"N Devices Synced • Xms Delay"`), real `"Active DJ • Source"` synced with `LiveCaptureUiListener`, signal-driven `WaveformView` (flat idle baseline when silent; live RMS or extracted peaks during playback), custom Wavey SeekBar + `[-10, +10 ms]` slider + `"±200ms BT"` chip, `"Request DJ"` (Member) / `"Reclaim DJ"` (Anchor) |
-| `TRD-UI-06` | `SplashActivity` / `SetupActivity` (`02`, `04`) | Screen `02` `AnimatedCoralWaveView` gliding left-to-right infinitely (`"Hi I'm Wavey! What's your Room ID?"` + quick ID pill + `"Next"` / `"Skip"`); Screen `04` `"Pick your setup"` 2×3 pastel grid + `"Start Syncing"` CTA |
-| `TRD-UI-07` | `TeamFragment` Buffer Section (`07`) | Revealed inside Room tab when Local Track is buffered; sky-blue track progress card (`"<Track> • X% Buffered"`), `"Connected Peers"` readiness rows (`Ready ✓`) with custom `progressbar_wavey`, gates `"READY TO SYNC PLAYBACK"` until all peers report `BUFFERED_READY` |
-| `TRD-UI-08` | `ProfileFragment` (`09`) | Circular customizable avatar (`ProfileAvatarHelper`: 6 Wavey themes or square-cropped Gallery photo), clean `"<Name>"` header (no role word) + live room status (`Active in ROOM-XXXX`), 3 real stat pills (`Sessions`, `Peers`, `Sync ms` or `--`), grouped cards **`PREFERENCES & AUDIO`** (`"Edit profile"`, `"Mesh settings"`, `"Device settings"`, `"Notifications"`) and **`HELP, GUIDE & LEGAL`** (`"User Manual"`, `"Privacy Policy"`, `"Contact Us"`) + MAD project version footer |
-| `TRD-UI-09` | `AppTourActivity` | Cream pastel canvas; `Tour X of 4` pill + `Skip Tour`; horizontal swipe + `Back`/`Next Step`/`Start SyncWave`; 4 pastel cards + numbered checklist rows explaining Overview, 3 Connect Methods, Audio Sources, and DJ/Studio; persists `PREF_TOUR_COMPLETED` |
-| `TRD-UI-10` | `UserManualActivity` | Scrollable collapsible Wavey cards (`+`/`−` toggle) + top `Replay Interactive App Tour` banner; numbered steps for QR Join, Hotspot/Wi-Fi LAN (`UDP 45456` / `TCP 45455`), Offline Wi-Fi Direct, Live Any-App Capture, Local Track Sync, DJ Handoff, Sync Slider, and Battery Optimization |
-| `TRD-UI-11` | `InfoPageActivity` (`PRIVACY` / `CONTACT`) | Single Activity (`EXTRA_PAGE_TYPE`): Privacy Policy (`100%` offline zero-tracking statement, permission purposes, `allowBackup="false"`, log deletion) or Contact Us (Developer `Mst. Ajinkya Nitesh Furange`, `Computer Engineering Department`, `Vidyavardhini's Bhausaheb Vartak Polytechnic`, MAD Mini/Micro Project attribution, tap-to-dial/copy `+91 8108171769`, tap-to-email/copy `furange.ajinkya@gmail.com`) |
-| `TRD-UI-12` | `SyncBenchmarkActivity` | Cream pastel live telemetry dashboard (`NativeAudioBridge.getSyncTelemetry()`, `LocalPlayerController` drift/start-delta, `Debug.getPss()`), `15s`/`60s` empirical sampler (`SyncBenchmarkRecorder`), Clipboard Markdown export & `FileProvider` CSV sharing (`Profile -> Sync Lab & Benchmarks`, `Studio -> Sync Lab & Telemetry`) |
-| `TRD-UI-13` | `SyncWaveTileService` & `SyncWaveWidgetProvider` | Quick Settings `TileService` (`API 34+` `PendingIntent` safe) + Home Screen `AppWidgetProvider` (`Open`/`Stop` intents) synchronized with active Room & peer count, plus opt-in unencrypted HTTP `:45457` HTML5 WAV streamer (`HttpAudioSidecarServer`) in `TeamFragment` |
+| `TRD-UI-02` | `MainShellActivity` / `HomeFragment` (`05`) | `#FAF5EC` canvas; `"Hello <Name>"` + circular Wavey/Gallery avatar, live readiness bar computed from `PermissionHelper` + `RadioCheckHelper`, non-repeating OEM background notice (`PREF_OEM_BATTERY_ACKNOWLEDGED`), 2×2 eye-styled pastel cards (`Create Room`, `Join Room`, `Play Song`, `Recent Rooms` launching `SavedLogsActivity` via Activity-hosted `roomHistoryLauncher` and ending active room cleanly on delete/clear), coral `"Play Any App Sound"` card, shared 4-tab bottom nav (`Home \| Room \| Player \| Profile`, `TRD-ARCH-05`) |
+| `TRD-UI-03` | `TeamFragment` (`06`) | User identity header (`ivRoomUserAvatar`, `tvRoomUserName`), `"No Active Room"` / `"Room: ROOM-XXXX"` + **End Room**, Host `cardHostRoomQr` (`RoomQrCodec` `SW3\|` + `"New QR Code"` + `"Quick Hotspot"` + `"Invite Friend (No App Needed)"` `:45457/get`), `"Allow New Friends to Play"` switch, non-sticky DJ Turn & `"<Peer> wants to pause everyone"` banners, 2×3 pastel peer cards (`ivPeerAvatar` avatar + output icon + `DJ` badge + `[L]/[R]/[M]` zone pill) or Receiver room status card |
+| `TRD-UI-04` | `MemberJoinActivity` (`03`) + `QrScannerActivity` | `#FAF5EC` canvas; Wavey vector; 4-digit numeric `EditText` (`ROOM-XXXX`), `"Join Room"` CTA + `"Scan Room QR Code"` launching offline Camera2 + ZXing `QrScannerActivity`; adaptive Wi-Fi/Location gating & `syncwave://join` auto-join handling |
+| `TRD-UI-05` | `StudioFragment` (`08`) | Top `#EB5A47` delay bar (`"No Active Room"` / `"N Phones in Sync • Xms Delay"`), `"Control: <Name> • <Source>"`, auto-scaled `WaveformView`, dynamic Play/Pause & Stop controls (`fabPlayPause`, `btnStopPlayback` — no Prev/Next; listener Pause offers one-sided local pause w/ catch-up or `TYPE_PAUSE_ALL_REQUEST` Host prompt), BT/Timing slider + Silent Disco chip + Pass-the-Mic PTT/VAD, `"Check Sync Speed ›"` |
+| `TRD-UI-06` | `SplashActivity` / `SetupActivity` (`02`, `04`) | Screen `02` `AnimatedCoralWaveView` (`"Hi I'm Wavey! What's your Room ID?"`); Screen `04` `"Pick your setup"` 2×3 pastel grid + `"Start Syncing"` CTA |
+| `TRD-UI-07` | `TeamFragment` Buffer Section (`07`) | Revealed inside Room tab when Local Track is buffered; sky-blue track progress card (`"<Track> • X% Buffered"`), peer readiness rows (`Ready ✓`) with custom `progressbar_wavey`, gates `"READY TO SYNC PLAYBACK"` until all peers report `BUFFERED_READY` |
+| `TRD-UI-08` | `ProfileFragment` (`09`) | Circular customizable avatar (via `MainShellActivity.launchProfilePhotoPicker` or 6 Wavey avatars), clean `"<Name>"` header + live room status, 3 real stat pills (**Rooms** tapping through to `SavedLogsActivity`, **Peers**, **Sync ms**), grouped cards **`SOUND & DEVICE`** (`Your Info`, `Audio Smoothness`, `Sound Quality (Codec)`, `My Speaker Role`, `Silent Disco Mode`, `Sound Profiles & Calibration`, `Sync Speed Check`, `Keep Playing in Background`, `Notifications`) and **`HELP & INFO`** (`How to Use`, `Privacy Policy`, `Contact & Project Info`) + `SyncWave v4.2.1` footer |
+| `TRD-UI-09` | `AppTourActivity` | Cream pastel canvas; `Tour X of 4` pill + `Skip Tour`; horizontal swipe + `Back`/`Next Step`/`Start SyncWave`; 4 pastel cards explaining Overview, Connect Methods, Audio Sources, and DJ Turns; persists `PREF_TOUR_COMPLETED` |
+| `TRD-UI-10` | `UserManualActivity` | Scrollable collapsible Wavey cards (`+`/`−` toggle) + top `Replay Interactive App Tour` banner; 9 sections covering QR Join, Quick Hotspot, 4-Digit Code, Saved Songs, Any-App Live + Browser Listening, DJ Turns / Local Pause vs Pause All / BT Timing / Background, Brand Battery Guides, Sound Quality + Stereo Roles + Pass the Mic, and Acoustic Calibration / Silent Disco / Offline Friend Invites |
+| `TRD-UI-11` | `InfoPageActivity` (`PRIVACY` / `CONTACT`) | Privacy Policy (100% offline zero-server statement, socket/camera/storage/on-demand `RECORD_AUDIO` permission purposes, `allowBackup="false"`, `Recent Rooms -> Clear All` deletion) or Contact Us (Developer `Mst. Ajinkya Nitesh Furange`, `Computer Engineering Department`, `Vidyavardhini's Bhausaheb Vartak Polytechnic`, tap-to-dial/copy `+91 8108171769`, tap-to-email/copy `furange.ajinkya@gmail.com`) |
+| `TRD-UI-12` | `SyncBenchmarkActivity` | Cream pastel live telemetry dashboard (`NativeAudioBridge.getSyncTelemetry()`, Opus/ADPCM bitrate & SNR, `AcousticGrade` A–F, `Debug.getPss()`), `15s`/`60s` empirical sampler (`SyncBenchmarkRecorder`), Clipboard Markdown export & `FileProvider` CSV sharing (`Profile -> Sync Speed Check`, `Player -> Check Sync Speed`) |
+| `TRD-UI-13` | `SyncWaveTileService`, `SyncWaveWidgetProvider` & `:45457` HTTP Server | Quick Settings `TileService` (`API 34+` `PendingIntent` safe) + Home Screen `AppWidgetProvider` (`Open`/`Stop`), plus `HttpAudioSidecarServer` serving both opt-in HTML5 `/stream.wav` audio AND `:45457/get` offline friend APK portal (`ApkShareManager`, `206 Range`, `/get/sha256`, `/get/status.json`) |
 
 ### 11.3 Security & Isolation (`TRD-SEC-01..03`)
 - **`TRD-SEC-01` (Room & Token Auth):** Discovery scoped to `SyncWave-XXXX` / `sw_team=XXXX`; `HANDSHAKE` verifies SHA-256 token before opening UDP stream or accepting control frames.
@@ -520,7 +535,10 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 
 ## 13. Verification & Test Suite (`TC-*`)
 
-### 13.1 Native C++ & JVM Unit Tests
+### 13.1 Native C++ & Automated Robolectric Unit Tests (`70` JVM Tests + C++ `SyncWaveCoreTests`)
+- **C++ Host Suite (`app/src/main/cpp/tests/test_adpcm_ringbuffer.cpp`):** Covers `TC-ADPCM-01`, `TRD-SYNC-05`, RFC 8439 §2.8.2 ChaCha20-Poly1305 AEAD, `libopus v1.5.2` VBR encode/decode/PLC (`0x33`), `CalibrationChirp` matched-filter LFM detection, and Stereo Zone mixdown.
+- **JVM / Robolectric Suites (`app/src/test/kotlin/com/syncwave/app/` — `70` tests across `14` files):** `ClockSyncProtocolTest` (`3`), `ControlPacketTest` (`1`), `PermissionAndTokenTest` (`3`), `SecurityCryptoTest` (`4`), `TeamDbAndCacheTest` (`4`), `Phase3TelemetryAndBenchmarkTest` (`6`), `Phase4SidecarAndSystemUiTest` (`3`), `Phase9ReliabilityTest` (`5`), `Phase10AudioQualityTest` (`5`), `Phase11AcousticAndSilentDiscoTest` (`5`), `Phase12OfflineViralityTest` (`4`), `Phase13ReleaseReadinessTest` (`2`), `IssueFixesRegressionTest` (`5`), and `MainShellNavigationTest` (`20`).
+
 | Test ID | Scope | Procedure & Pass Criteria | Traces To |
 | :--- | :--- | :--- | :--- |
 | `TC-SYNC-01` | `ClockSyncProtocol` & `AMB-04` | Feed synthetic `(T1..T4)` bursts with `+32.4M ms` & `-5M ms` boot offsets + 1 `350 ms` spike; assert min-RTT sample chosen, `0 ms` $\theta$ error, and $T_{\text{virtual}} == T_{\text{host}}$. | `TRD-SYNC-01..03`, `AMB-04` |
@@ -534,7 +552,7 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 ### 13.2 Physical Multi-Device & Profiling Tests
 | Test ID | Scope | Procedure & Pass Criteria | Traces To |
 | :--- | :--- | :--- | :--- |
-| `TC-FUNC-01` | API-level permissions | Fresh install on API `28/30` and `33/34`; grant onboarding permissions; assert `ModeSelectionActivity` opens without asking for optional `NotificationListener` or `MediaProjection` prematurely. | `PRD-FR-01.1..02`, `TRD-PERM-01..02` |
+| `TC-FUNC-01` | API-level permissions | Fresh install on API `28/30` and `33/34`; grant onboarding permissions; assert Home opens without requesting optional `MediaProjection`, `CAMERA`, or `RECORD_AUDIO` prematurely. | `PRD-FR-01.1..02`, `TRD-PERM-01..02` |
 | `TC-FUNC-02` | Radio off gate | Disable Wi-Fi or legacy Location; tap Host/Join; assert startup blocked with settings dialog. | `PRD-FR-01.3`, `TRD-PERM-03` |
 | `TC-FUNC-03` | Host room & `MAX_PEERS` | Create team; verify `TEAM-XXXX` in `<= 2 s`, DB row logged, and 9th concurrent Member rejected with `ROOM_FULL`. | `PRD-FR-02.1..03`, `TRD-MESH-03` |
 | `TC-FUNC-04` | Local track pre-buffer gate | Select `4 MB` `.mp3`; assert `"READY TO SYNC PLAYBACK"` unlocks only after `BUFFERED_READY`. | `PRD-FR-04.1..04` |
@@ -563,6 +581,6 @@ All screens **MUST** implement the visual design from [image.png](./image.png) u
 | `TC-AUDIO-03` | `Oboe` `44.1 kHz` HAL resampling | Test Member playback on a device whose native HAL rate is `44,100 Hz` receiving `48,000 Hz` ADPCM packets for `10 min`; assert zero pitch drift and `<= 25 ms` sync. | `TRD-AUDIO-10` |
 | `TC-DB-03` | Persistence after force-stop | Complete Local & Live sessions, force-stop app, relaunch `ModeSelectionActivity`; assert both sessions appear in history. | `PRD-FR-08.2`, `TRD-DB-02` |
 | `TC-DJ-01` | `DJ_TOKEN` Tap-to-Approve & Reclaim | With default `REQUIRE_APPROVAL = true`, Member B taps `"Request DJ"`. Assert B cannot stream until Anchor A taps `"Accept"`; test `"Decline"` + `10 s` timeout, then test `"Reclaim DJ"` immediately revoking B's stream. | `PRD-FR-11.2`, `PRD-FR-11.4`, `TRD-DJ-01`, `TRD-PROT-07` |
-| `TC-DJ-02` | `< 150 ms` handoff & C++ UDP relay | Anchor A grants `DJ_TOKEN` to Member B; B plays YouTube. Assert zero Wi-Fi Direct reconnect, Anchor `UdpStreamSocket.cpp` relays `992 B` frames to Member C + local `Oboe` with `< 0.5%` relay CPU delta, and handoff finishes `<= 150 ms`. | `PRD-FR-11.1`, `PRD-FR-11.3`, `TRD-DJ-02`, `AMB-12` |
+| `TC-DJ-02` | `< 150 ms` handoff & C++ UDP relay | Anchor A grants `DJ_TOKEN` to Member B; B plays YouTube. Assert zero Wi-Fi/Hotspot reconnect, Anchor `UdpStreamSocket.cpp` relays `1,010 B` ADPCM / `0x33` Opus encrypted frames to Member C + local `Oboe` with `< 0.5%` relay CPU delta, and handoff finishes `<= 150 ms`. | `PRD-FR-11.1`, `PRD-FR-11.3`, `TRD-DJ-02`, `AMB-12` |
 | `TC-DJ-03` | Anchor-clock continuity across DJ swap | While Member B broadcasts via `DJ_TOKEN`, measure acoustic skew between Anchor A & Member C speakers. Assert `<= 25 ms` (`<= 20 ms` target) with zero clock re-sync burst required. | `PRD-FR-11.1`, `TRD-DJ-03` |
 | `TC-DJ-04` | Anchor exit clean stop (`PARKED-01`) | While Member B is actively broadcasting (`DJ_TOKEN`), terminate/exit session on Anchor A. Assert all devices stop playback cleanly within `2 s` and return to `ModeSelectionActivity`. | `PRD-FR-11.5`, `TRD-DJ-05` |

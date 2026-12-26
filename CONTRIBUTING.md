@@ -15,8 +15,8 @@ Thank you for helping improve SyncWave! Every contribution should prioritize **s
   - `util/`: `Constants`, `HashUtils`, `OemBatteryHelper`, `PermissionHelper`, `RadioCheckHelper`
   - `widget/`: `SyncWaveWidgetProvider`
 - `app/src/main/cpp/`: `CalibrationChirp.cpp`, `ChaCha20Poly1305.cpp`, `ImaAdpcmCodec.cpp`, `OpusCodec.cpp`, `JitterClockResampler.cpp`, `LockFreeRingBuffer.hpp`, `OboePlaybackEngine.cpp`, `UdpStreamSocket.cpp`, `native_bridge.cpp`, and host C++ tests (`tests/test_adpcm_ringbuffer.cpp`)
-- `app/src/test/kotlin/com/syncwave/app/`: JUnit & Robolectric test suites (`Phase3`–`Phase13`)
-- `docs/`: `SRS`, `PRD`, `TRD`, `TRACEABILITY_MATRIX`, `WIRE_PROTOCOL`, `BENCHMARKS`, `TROUBLESHOOTING`, `RELEASE_NOTES_v4.2.0`
+- `app/src/test/kotlin/com/syncwave/app/`: `70` JUnit & Robolectric unit tests across `14` test suites (`ClockSyncProtocolTest`, `ControlPacketTest`, `PermissionAndTokenTest`, `SecurityCryptoTest`, `TeamDbAndCacheTest`, `Phase3`–`Phase13`, `IssueFixesRegressionTest`, `MainShellNavigationTest`)
+- `docs/`: `SRS`, `PRD`, `TRD`, `TRACEABILITY_MATRIX`, `WIRE_PROTOCOL`, `BENCHMARKS`, `TROUBLESHOOTING`, `RELEASE_NOTES_v4.2.1`, `RELEASE_NOTES_v4.2.0`
 
 ## 2. Running Checks Locally & via CI
 Because release APK budgets and native builds are strict, verify **both** C++ and JVM/Robolectric layers:

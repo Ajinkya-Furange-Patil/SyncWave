@@ -1,13 +1,13 @@
 # SyncWave Strategic Roadmap — Category Leadership Implementation
 
-| Metadata           | Value          |
-| ------------------ | -------------- |
-| **Document ID**    | `SW-STRAT-001` |
-| **Version**        | `1.0.0`        |
-| **Base Version**   | `v3.6.0`       |
-| **Target Version** | `v4.2.0`       |
-| **Status**         | In Progress    |
-| **Last Updated**   | 2026-12-21     |
+| Metadata           | Value                                          |
+| ------------------ | ---------------------------------------------- |
+| **Document ID**    | `SW-STRAT-001`                                 |
+| **Version**        | `1.1.0`                                        |
+| **Base Version**   | `v3.6.0`                                       |
+| **Current / Release** | `v4.2.1` (`Build 24`)                       |
+| **Status**         | Code & Signed Release Complete (Hardware Field Runs Pending) |
+| **Last Updated**   | 2026-12-26                                     |
 
 ---
 
@@ -23,12 +23,13 @@
 
 ```mermaid
 flowchart TD
-    V36[v3.6.0 Current] --> V37[v3.7.0 Foundation]
+    V36[v3.6.0 Base UX] --> V37[v3.7.0 Foundation]
     V37 --> V38[v3.8.0 Reliability]
     V38 --> V39[v3.9.0 Audio Quality]
     V39 --> V40[v4.0.0 Acoustic Sync]
     V40 --> V41[v4.1.0 Virality]
     V41 --> V42[v4.2.0 Category Leader]
+    V42 --> V421[v4.2.1 Field UX & Lifecycle Fixes]
 ```
 
 ---
@@ -45,7 +46,7 @@ flowchart TD
 - [ ] Add `gradle/wrapper/gradle-wrapper.jar` _(omitted intentionally per F-Droid reproducibility policy; see `CONTRIBUTING.md`)_
 - [x] Add `gradle/wrapper/gradle-wrapper.properties` _(aligned to Gradle 8.9)_
 - [x] Update `.gitignore` to exclude temporary build outputs while keeping wrapper scripts
-- [x] Verify clean build: `gradle assembleRelease` / `gradle assembleDebug` (CI & signed `v3.6.0` verified)
+- [x] Verify clean build: `gradle assembleRelease` / `gradle assembleDebug` (CI & signed `v4.2.0` / `v4.2.1` verified)
 - [x] Document build instructions in `CONTRIBUTING.md`
 
 #### 8.2 Benchmarking Infrastructure
@@ -71,7 +72,7 @@ flowchart TD
 - [x] Verify `dependenciesInfo { includeInApk = false }`
 - [x] Create IzzyOnDroid / F-Droid submission metadata (`metadata/com.syncwave.app.yml`)
 - [x] Prepare F-Droid `fastlane/metadata/android/en-US/` structure
-- [x] Generate Obtainium-compatible release tags (`v3.0.0`–`v3.6.0`)
+- [x] Generate Obtainium-compatible release tags (`v3.0.0`–`v4.2.1`)
 - [x] Create SHA-256 checksums for releases (`SHA256SUMS.txt` automated in GitHub Actions)
 
 **Traces To:** Strategic Move #5 (Proof & Distribution)  
@@ -306,7 +307,8 @@ flowchart TD
 - [x] Configure reproducible offline build flags (`dependenciesInfo = false`, offline `third_party/opus` prebuild)
 - [ ] Submit IzzyOnDroid / F-Droid repository merge request *(external portal submission post-release tag)*
 - [x] Update F-Droid metadata to `v4.2.0` (`metadata/com.syncwave.app.yml`)
-- [x] Update fastlane structure (`fastlane/metadata/android/en-US/full_description.txt`, `changelogs/23.txt`)
+- [x] Update `fastlane/metadata/android/en-US/` (`full_description.txt`, `changelogs/23.txt`, `changelogs/24.txt`)
+- [x] Release `v4.2.1` field stabilization (`Build 24`: Room user avatar/name badge, non-repeating Xiaomi OEM battery flow, sticky DJ banner + QR tab restore fix, single Pause/Stop + Host-approved Pause Everyone, and unified `Recent Rooms` / Profile / `Clear All` room teardown)
 - [x] Document Anti-Features status (`Apache-2.0`, zero proprietary anti-features)
 
 #### 13.4 Launch Preparation
@@ -325,22 +327,22 @@ flowchart TD
 - [x] Write contributor & upstream acknowledgments (`CONTRIBUTING.md` & `THIRD_PARTY_LICENSES.md`)
 
 **Traces To:** Strategic Move #5 (Proof & Distribution)  
-**Exit Gate:** Signed `v4.2.0` release published on GitHub Releases (`< 5 MB` `arm64-v8a` + universal APK); hardware benchmarks & external store/social submissions tracked for live device run
+**Exit Gate:** Signed `v4.2.0` & `v4.2.1` (`Build 24`) releases published on GitHub Releases (`4,153,529 B` `arm64-v8a` + universal APK); hardware benchmarks & external store/social submissions tracked for live device run
 
 ---
 
 ## Success Metrics
 
-| Metric                     | Current (v3.6.0) | Target (v4.2.0)      |
-| -------------------------- | ---------------- | -------------------- |
-| **GitHub Stars**           | ~50              | 500+                 |
-| **F-Droid Downloads**      | 0                | 1,000+               |
-| **Clock Sync Accuracy**    | ≤20ms            | ≤5ms (acoustic)      |
-| **Supported Devices**      | Most Android 10+ | 95% Android 10+      |
-| **Audio Quality**          | ADPCM (~48 KB/s) | Opus 160 kbps option |
-| **APK Size**               | 4.8 MB           | ≤5.5 MB (with Opus)  |
-| **Offline Install Time**   | N/A              | <30s                 |
-| **Connection Reliability** | ~85%             | >95%                 |
+| Metric                     | Baseline (v3.6.0) | Current (v4.2.1 Built & Signed)             | Target / Gate        |
+| -------------------------- | ----------------- | ------------------------------------------- | -------------------- |
+| **GitHub Stars**           | ~50               | Open-source launch ready                    | 500+                 |
+| **F-Droid / IzzyOnDroid**  | 0 downloads       | `metadata/com.syncwave.app.yml` ready       | 1,000+ downloads     |
+| **Clock Sync Accuracy**    | `<= 20 ms` LAN    | LAN `<= 20 ms` + LFM Chirp Calibration built| `<= 5 ms` (acoustic) |
+| **Supported Devices**      | Android 8.0+ / 10+ Host | `minSdk 26` / `targetSdk 34` (16 KB ELF)| 95% Android 10+      |
+| **Audio Quality**          | ADPCM (`~48 KB/s`)| ADPCM default + `libopus 1.5.2` (`64–160 kbps`)| Opus 160 kbps option |
+| **arm64 Release APK Size** | `~4.8 MB`         | **`4,153,529` bytes (`~4.0 MB`)**           | `<= 5.0 MB` (`<= 5.5 MB` cap) |
+| **Offline Friend Install** | N/A               | `:45457/get` + Coral QR + `syncwave://join` | `< 30 s` field stopwatch |
+| **Connection Reliability** | `LanMeshTransport`| OEM battery shield + 3-retry auto-rejoin + `5->2.4 GHz` prompt | `> 95%`              |
 
 ---
 
@@ -400,25 +402,16 @@ The following features are **NOT** planned and will not be implemented:
 
 ## Next Actions
 
-**Immediate (This Week):**
+**Completed Engineering & Release Milestones:**
 
-1. ✅ Create strategic roadmap document
-2. ⏳ Verify and commit Gradle wrapper
-3. ⏳ Start silent-capture detection enhancement
-4. ⏳ Begin Opus codec research and integration plan
+1. ✅ Phases 8–13 implemented, verified on GitHub Actions (`SyncWaveCoreTests`, 70 JVM/Robolectric tests, Lint, 16 KB ELF alignment, and R8 ABI splits)
+2. ✅ Signed `v4.2.0` (`Build 23`) and `v4.2.1` (`Build 24` real-device UX & lifecycle fixes) published on GitHub Releases
 
-**This Month:**
+**Pending Physical Hardware & External Submissions:**
 
-1. Complete Phase 8 (Foundation & Proof)
-2. Complete Phase 9 (Reliability)
-3. Start Phase 10 (Audio Quality)
-
-**This Quarter:**
-
-1. Release v4.0.0 with acoustic sync
-2. Release v4.1.0 with offline virality
-3. Submit to IzzyOnDroid
-4. Achieve 500+ GitHub stars
+1. ⏳ Capture dual-phone tabletop demo video/GIF (`docs/demos/README.md`) & Audacity waveform proof
+2. ⏳ Record 5-device mixed-OEM empirical metrics in `docs/BENCHMARKS.md` (walk-out rejoin, Opus vs ADPCM, chirp alignment, `:45457/get` <30s sideload)
+3. ⏳ Submit `metadata/com.syncwave.app.yml` for tag `v4.2.1` to IzzyOnDroid / F-Droid Data and publish community launch threads
 
 ---
 

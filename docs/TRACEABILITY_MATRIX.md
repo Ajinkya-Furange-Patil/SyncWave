@@ -5,10 +5,10 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-RTM-001` |
-| **Version** | `3.1.0` |
-| **Effective Date** | `2026-12-17` |
-| **Status** | `Released & Verified` |
-| **Linked Specifications** | [SRS.md](./SRS.md), [PRD.md](./PRD.md), [TRD.md](./TRD.md), [README.md](./README.md) |
+| **Version** | `4.2.1` |
+| **Effective Date** | `2026-12-26` |
+| **Status** | `Released & Verified (v4.2.1 Build 24)` |
+| **Linked Specifications** | [SRS.md](./SRS.md), [PRD.md](./PRD.md), [TRD.md](./TRD.md), [WIRE_PROTOCOL.md](./WIRE_PROTOCOL.md), [README.md](./README.md) |
 
 ---
 
@@ -29,6 +29,8 @@
 | `3.0.0` | `2026-12-17` | `CR-2026-011` | Root-cause networking overhaul: restored kernel-required `INTERNET` + `CHANGE_WIFI_MULTICAST_STATE` + `CHANGE_NETWORK_STATE` manifest permissions; removed colliding `WifiP2pManager` + `NearbyConnectionsTransport` main path & `192.168.49.1` assumption; replaced with `LanMeshTransport` (`NsdManager` `_syncwave._tcp.` mDNS + QR Direct IP + UDP `45456` beacon + `LocalOnlyHotspot` / `WifiNetworkSpecifier` Instant Hotspot + `bindProcessToNetwork` Wi-Fi routing + cellular/CGNAT IP filter + late-joiner catch-up). | SyncWave Systems QA & Architecture |
 | `3.0.1` | `2026-12-17` | `CR-2026-012` | Phase 1 diagnostics & peer kick (`LanMeshTransport.getDiagnosticsSnapshot`, `SyncWaveMeshManager.getDiagnosticsReport` / `kickPeer`, `WaveyDialogs.showDiagnostics`, `PeerListAdapter` tap handler). | SyncWave Systems QA & Architecture |
 | `3.1.0` | `2026-12-17` | `CR-2026-013` | Phase 2 AEAD cryptography & admission (`ChaCha20Poly1305` C++/Kotlin, `RoomCrypto` ECDH/HMAC/HKDF, `SW3\|`, `UdpEncryptedAudioPacket`, `SecurityCryptoTest`, `LICENSE`, `SECURITY.md`, `WIRE_PROTOCOL.md`). | SyncWave Systems QA & Architecture |
+| `4.2.0` | `2026-12-26` | `CR-2026-014..019` | Full Phase 3–13 evolution mapped (`STK-13`–`STK-21`): Sync Speed Check & HTTP `:45457` sidecar + Tile/Widget (`v3.2`–`3.4`), `16 KB` ELF alignment + QA remediation (`v3.5`), KISS UX + `TYPE_ROOM_ROSTER` (`v3.6`), OEM Battery Survival + Walk-Out Rejoin + Adaptive Jitter (`v3.8`), static `libopus v1.5.2` + Stereo Zone Roles + Pass the Mic (`v3.9`), `1–4 kHz` LFM Acoustic Chirp Calibration + SQLite `v2` profiles + Silent Disco (`v4.0`), offline `:45457/get` APK sharing + Coral Invite QR (`v4.1`), and F-Droid reproducible metadata + signed `v4.2.0` launch (`v4.2.0`). | SyncWave Systems QA & Architecture |
+| `4.2.1` | `2026-12-26` | `CR-2026-020` | Field UX & lifecycle fixes (`STK-22`): Room self-identity chip + `"avatar_id"` peer roster, `PREF_OEM_BATTERY_ACKNOWLEDGED`, immediate DJ banner clear + QR restore, single Play/Pause + Stop + Pause-All Host approval (`TYPE_PAUSE_ALL_*`), Activity-hosted launchers, atomic `SessionDao` teardown, and `IssueFixesRegressionTest`. | SyncWave Systems QA & Architecture |
 
 ---
 
@@ -119,7 +121,12 @@
 | `STK-14` (`CR-2026-015`) | **Implemented:** Opt-In HTTP Browser Audio Sidecar (`:45457`), Quick Settings Tile & Home Screen Widget | `PRD-FR-09`, `PRD-UX-03` | `TRD-UI-13`, `TRD-SEC-03` | `HttpAudioSidecarServer`, `UniversalCaptureEngine`, `SyncWaveCoreService`, `TeamFragment`, `SyncWaveTileService`, `SyncWaveWidgetProvider` | `Phase4SidecarAndSystemUiTest` |
 | `STK-15` (`CR-2026-016`) | **Implemented:** Root README, License/Attribution, F-Droid `dependenciesInfo` Removal & Fastlane Storefront Metadata | `PRD-NFR-06` | `TRD §2` | `README.md`, `LICENSE`, `THIRD_PARTY_LICENSES.md`, `CONTRIBUTING.md`, `app/build.gradle.kts`, `fastlane/metadata/android/en-US/*` | `ci-verify` (`CMake` + `testDebugUnitTest` + `lintDebug`) |
 | `STK-16` (`CR-2026-017`) | **Implemented:** QA Audit Remediation (`DEF-01`–`DEF-18`: 16 KB ELF alignment via NDK r28c + Oboe `1.9.3`, pre-auth allowlist, monotonic `streamId`, cellular-only readiness fix, `BottomNav` & rotation state, `ListAdapter` `DiffUtil`, accessibility) | `PRD-NFR-06`, `PRD-NFR-08`, `PRD-UX-02` | `TRD-SEC-01`, `TRD-ARCH-05`, `TRD-PERM-03` | `app/build.gradle.kts`, `LanMeshTransport`, `SyncWaveMeshManager`, `DjTokenManager`, `RadioCheckHelper`, `LocalNetworkHelper`, `MainShellActivity`, `SplashActivity`, `AppTourActivity`, adapters & layouts | `SecurityCryptoTest`, `MainShellNavigationTest`, `Phase3TelemetryAndBenchmarkTest`, `ci-verify` ELF check |
-| `STK-17` (`CR-2026-018`) | **Implemented:** KISS Plain-Language UX, Receiver Connected Room Card + `TYPE_ROOM_ROSTER`, Full Member-DJ Capture/Song Relay + C++ SPSC Ring Flush, and Auto-Gain Wave Rendering | `PRD-FR-11.1..11.4`, `PRD-UX-02..11`, `PRD-NFR-07` | `TRD-DJ-01..04`, `TRD-AUDIO-08`, `TRD-UI-02..08` | `SyncWaveMeshManager`, `SyncWaveCoreService`, `LockFreeRingBuffer.hpp`, `JitterClockResampler.cpp`, `UdpStreamSocket.cpp`, `WaveformExtractor`, `WaveformView`, `TeamFragment`, `StudioFragment`, `MainShellActivity`, `strings.xml` | `MainShellNavigationTest` (Receiver Connected Room, DJ Token Handoff, Waveform Auto-Gain), `ci-verify` |
+| `STK-17` (`CR-2026-018`) | **Implemented:** KISS Plain-Language UX, Receiver Connected Room Card + `TYPE_ROOM_ROSTER`, Full Member-DJ Capture/Song Relay + C++ SPSC Ring Flush, and Auto-Gain Wave Rendering | `PRD-FR-11.1..11.4`, `PRD-UX-02..11`, `PRD-NFR-07` | `TRD-DJ-01..04`, `TRD-AUDIO-08`, `TRD-UI-02..08` | `SyncWaveMeshManager`, `SyncWaveCoreService`, `LockFreeRingBuffer.hpp`, `JitterClockResampler.cpp`, `UdpStreamSocket.cpp`, `WaveformExtractor`, `WaveformView`, `TeamFragment`, `StudioFragment`, `MainShellActivity`, `strings.xml` | `MainShellNavigationTest`, `ci-verify` |
+| `STK-18` (`CR-2026-019` Phase 9) | **Implemented:** OEM Battery Shield, Silent-Capture Alert, 3-Attempt Walk-Out Rejoin & `35–120 ms` Adaptive Jitter | `PRD-FR-09.6`, `PRD-FR-10.3` | `TRD-BG-04`, `TRD-CAP-04`, `TRD-SYNC-05` | `OemBatteryHelper`, `ReliabilityBannerManager`, `AudioSourceMonitor`, `AdaptiveJitterController`, `LanMeshTransport`, `RadioCheckHelper` | `Phase9ReliabilityTest`, `ci-verify` |
+| `STK-19` (`CR-2026-019` Phase 10) | **Implemented:** Bundled `libopus v1.5.2` (`0x33` AEAD + PLC), Stereo Zone Roles & On-Demand Pass-the-Mic (`RECORD_AUDIO`) | `PRD-FR-09.4`, `PRD-NFR-09` | `TRD-AUDIO-10`, `TRD-DJ-01..04` | `OpusCodec.hpp/.cpp`, `OboePlaybackEngine.cpp`, `MicCaptureEngine`, `VoiceDspProcessor`, `SpatialZoneRole`, `ProfileFragment`, `StudioFragment` | `Phase10AudioQualityTest`, `SyncWaveCoreTests` |
+| `STK-20` (`CR-2026-019` Phase 11) | **Implemented:** `1–4 kHz` LFM Acoustic Chirp Calibration, SQLite `v2` Per-Output Profiles & Silent-Disco Speaker Mute | `PRD-FR-06.4`, `PRD-FR-09.5` | `TRD-DB-01`, `TRD-AUDIO-06`, `TRD-AUDIO-09` | `CalibrationChirp.hpp/.cpp`, `AcousticCalibrationEngine`, `TeamDbHelper` (`v2`), `CalibrationScopeView`, `HeadsetStateReceiver`, `ProfileFragment` | `Phase11AcousticAndSilentDiscoTest`, `SyncWaveCoreTests` |
+| `STK-21` (`CR-2026-019` Phase 12) | **Implemented:** Offline `:45457/get` APK Portal (`206 Range` + ABI Match + SHA-256), Coral Invite QR & `syncwave://join` Deep Link | `PRD-FR-01.4`, `PRD-UX-03` | `TRD-UI-13`, `TRD-MESH-01` | `HttpAudioSidecarServer`, `ApkShareManager`, `RoomQrCodec`, `SplashActivity`, `MemberJoinActivity`, `WaveyDialogs`, `TeamFragment` | `Phase12OfflineViralityTest`, `ci-verify` |
+| `STK-22` (`CR-2026-020` `v4.2.1`) | **Implemented:** Room Avatar/Name Identity, Non-Repeating Xiaomi Battery Prompt, Immediate DJ Banner/QR Restore, Single Pause/Stop + Host Pause-All Approval, Unified `Recent Rooms` & Atomic Teardown | `PRD-UX-02..08`, `PRD-NFR-05` | `TRD-UI-02..11`, `TRD-DB-03` | `MainShellActivity`, `HomeFragment`, `ProfileFragment`, `TeamFragment`, `StudioFragment`, `SavedLogsActivity`, `SessionDao`, `OemBatteryHelper`, `LocalPlayerController`, `ControlPacket`, `SyncWaveMeshManager`, `SyncWaveCoreService` | `IssueFixesRegressionTest`, `Phase13ReleaseReadinessTest` |
 
 ---
 
@@ -143,7 +150,7 @@
 - **Units I & II:** Gradle 8.x, NDK CMake, `AndroidManifest.xml`, `SyncWaveApplication` (`TC-FUNC-01`, `TC-RES-01`).
 - **Unit III:** XML `ConstraintLayout`, `RecyclerView`, `SeekBar`, `EditText`, `WaveformView` (`TC-UI-01..03`).
 - **Unit IV:** Foreground `Service` (`SyncWaveCoreService`), `BroadcastReceiver` (`HeadsetStateReceiver`), SQLite (`TeamDbHelper` / `SessionDao`) (`TC-BG-01`, `TC-FUNC-06`, `TC-DB-01..03`).
-- **Unit V:** Wi-Fi Direct P2P / Nearby, `AudioPlaybackCapture` + `MediaPlayer` / `Oboe`, API-aware Runtime Permissions, R8 Signed Release APK (`TC-NET-01..02`, `TC-LIVE-01..02`, `TC-SYNC-02`).
+- **Unit V:** Unified Local IP Mesh (`LanMeshTransport` + `NsdManager` + `LocalOnlyHotspot`), `AudioPlaybackCapture` + `MediaPlayer` / `Oboe` + `libopus 1.5.2`, API-aware Runtime Permissions, `ChaCha20-Poly1305` AEAD, R8 Signed Release APK (`TC-NET-01..02`, `TC-LIVE-01..02`, `TC-SYNC-02`).
 
 ---
 
@@ -151,7 +158,6 @@
 
 | Future Enhancement | Impacted PRD | Impacted TRD | Impacted Modules | Migration / Versioning |
 | :--- | :--- | :--- | :--- | :--- |
-| **Opus Ultra-Low-Bitrate Mode (`64 kbps`)** | `PRD-FR-09.4`, `PRD-NFR-09` | `TRD-PROT-06` (`codec_id=3`), `TRD-AUDIO-10` | Add `OpusCodec.cpp` alongside `ImaAdpcmCodec.cpp` | Increment `ver_codec` nibble (`v3`); zero Kotlin UI breaks |
-| **Auto-Anchor Failover (`PARKED-01`)** | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-01..02` | `WifiDirectSocketTransport`, `ClockSyncProtocol`, `DjTokenManager` | Re-enable deterministic lowest-ID election, `createGroup()` promotion & clock re-sync |
-| **Multi-Track Local Playlist Queue** | `PRD-FR-04` | `TRD-PROT-03`, `TRD-AUDIO-02..03` | `TrackMetadata`, `LocalPlayerController` | Increment JSON `protocol_version -> 3` |
-| **Extended BT A2DP Auto-Calibration** | `PRD-FR-06.4` | `TRD-AUDIO-06`, `TRD-AUDIO-09` | `HeadsetStateReceiver` auto-selects preset offset on BT A2DP connect | Zero protocol or DB schema changes |
+| **Auto-Anchor Failover (`PARKED-01`)** | `PRD-FR-11.5`, `PRD §8` | `TRD-DJ-05`, `TRD-MESH-01..02` | `LanMeshTransport`, `ClockSyncProtocol`, `DjTokenManager` | Deterministic lowest-ID election, hotspot/group promotion & clock re-sync |
+| **Multi-Track Local Playlist Queue** | `PRD-FR-04` | `TRD-PROT-03`, `TRD-AUDIO-02..03` | `TrackMetadata`, `LocalPlayerController`, `StudioFragment` | Increment `Constants.PROTOCOL_VERSION` if queue manifest added |
+| **Multi-Language String Localization (`values-*/strings.xml`)** | `PRD-UX-09` | `TRD-UI-*`, `TRD-THEME-01` | `res/values-*/strings.xml`, `UserManualActivity` | Extract remaining string resources cleanly; zero wire/DB changes |

@@ -1,6 +1,6 @@
 # SyncWave Empirical Sync & Performance Benchmarks
 
-> SyncWave **never reports simulated or estimated device skew figures as hardware benchmarks**. Every metric row below must come from real physical device pairs measured using the built-in **Sync Lab & Benchmarks** (`Profile -> Sync Lab & Benchmarks` or `Studio -> Sync Lab & Telemetry`) on the shipped APK.
+> SyncWave **never reports simulated or estimated device skew figures as hardware benchmarks**. Every metric row below must come from real physical device pairs measured using the built-in **Sync Speed Check** (`Profile -> Sync Speed Check` or `Player -> Check Sync Speed ›`) on the shipped APK.
 
 ---
 
@@ -31,18 +31,18 @@
 ---
 
 ## 2. Automated Verification Gate (CI C++ & Robolectric Test Suites)
-- **`test_adpcm_ringbuffer.cpp` (`TC-ADPCM-01`, `TRD-SYNC-05`):** Verifies `< 1472 B` UDP MTU (`992 B` v2, `1010 B` v3 AEAD), 5% simulated packet drop recovery with `> 36 dB` SNR, odd-sized HAL `128`-frame callback accumulation over `1,000 ms` with `0 ms` truncation drift, `8 ms` micro-resampler drop convergence, `240`-frame PLC underrun fade accounting, and RFC 8439 §2.8.2 ChaCha20-Poly1305 test vectors + 1-bit tamper rejection.
-- **`Phase3TelemetryAndBenchmarkTest.kt`:** Verifies `LocalSyncDriftMath` deadband (`[-5, +5] ms`), `0.98x / 1.02x` nudge bounds (`6..18 ms`), `HARD_SEEK` bounds (`> 18 ms`), percentile/distribution math, differential packet loss calculation, Markdown/CSV serialization, and `SyncBenchmarkActivity` lifecycle & UI triggers under Robolectric 4.13.
+- **`test_adpcm_ringbuffer.cpp` (`TC-ADPCM-01`, `TRD-SYNC-05`):** Verifies `< 1472 B` UDP MTU (`992 B` v2, `1010 B` v3 AEAD), 5% simulated packet drop recovery with `> 36 dB` SNR, `libopus v1.5.2` VBR encode/decode/PLC (`0x33`), `CalibrationChirp` LFM matched-filter peak detection, odd-sized HAL `128`-frame callback accumulation over `1,000 ms` with `0 ms` truncation drift, `8 ms` micro-resampler drop convergence, `240`-frame PLC underrun fade accounting, and RFC 8439 §2.8.2 ChaCha20-Poly1305 test vectors + 1-bit tamper rejection.
+- **Automated JVM / Robolectric Suites (`70` unit tests across `14` test files under `app/src/test/`):** Verifies `LocalSyncDriftMath` deadband/nudge/seek bounds, percentile & differential packet loss math, Markdown/CSV serialization, AEAD handshake cryptography, offline `:45457/get` APK serving, Opus & Stereo Zone roles, Acoustic Chirp / Silent Disco state transitions, OEM battery preflight, Pause-All approval, and clean `Recent Rooms` lifecycle teardown under Robolectric 4.13.
 
 ---
 
 ## 3. Empirical Physical Device Measurements (60-Second Runs)
 
-> **Collection Protocol (executed on final release APK in Phase 6):**
-> 1. Install the same signed release APK on Device A (Host) and Device B (Member).
-> 2. Pair via **Wi-Fi Router (5 GHz)**, **Mobile Hotspot**, or **Instant Hotspot** using the QR code.
-> 3. Run **Live System Audio** for 60s and **Local Pre-Cached `.mp3` Track** for 60s in `Profile -> Sync Lab & Benchmarks`.
-> 4. Tap **Copy Markdown** and **Export CSV** cleanly, then paste the measured table rows below and attach CSV logs alongside release artifacts.
+> **Collection Protocol (executed on final release APK):**
+> 1. Install the same signed release APK (`v4.2.1`) on Device A (Host) and Device B (Member).
+> 2. Pair via **Wi-Fi Router (5 GHz)**, **Mobile Hotspot**, or **Quick Hotspot** using the QR code.
+> 3. Run **Play Any App Sound** for 60s and **Play Song (`.mp3` Track)** for 60s in `Profile -> Sync Speed Check`.
+> 4. Tap **Copy Report** and **Export CSV** cleanly, then paste the measured table rows below and attach CSV logs alongside release artifacts.
 
 | Device Pair | Transport | Audio Mode (Jitter) | Nodes | RTT p50 / p95 | Live Skew \|err\| p50 / p95 | Local Start Delta (Max \|d\|) | Packet Loss % | PSS RAM Avg / Peak |
 |---|---|---|---:|---|---|---|---|---|

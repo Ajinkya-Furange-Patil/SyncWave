@@ -1,8 +1,8 @@
-# Opus Codec Integration Plan
+# Opus Codec Integration Architecture (Implemented)
 
-**Status:** 🟡 Research Phase  
-**Target:** Phase 10 (v3.9.0)  
-**APK Size Budget:** +250-350 KB (keep total <5.5 MB)
+**Status:** ✅ Implemented & Shipped (`v3.9.0`–`v4.2.1`, statically linked **Xiph `libopus v1.5.2`**)  
+**Target:** Phase 10 (`v3.9.0+`)  
+**Measured Total `arm64-v8a` APK Footprint (`v4.2.1`):** `4,153,529` bytes (`~4.0 MB`, well under `5.0 MB` budget)
 
 ---
 
@@ -112,159 +112,42 @@ target_link_libraries(syncwave_core opus)
 
 ---
 
-## Recommended Approach: Hybrid
+## Selected Implementation Strategy (Source Static Build via `CMakeLists.txt`)
 
-**Phase 1: Prebuilt Integration (v3.9.0)**
-1. Use prebuilt libopus.so for arm64-v8a only (primary target)
-2. Test APK size impact (<5.5 MB total)
-3. Verify quality improvement in A/B test
-4. Keep ADPCM as default codec
-
-**Phase 2: Multi-ABI Support (v4.0.0)**
-1. Add armeabi-v7a prebuilt
-2. Fallback to ADPCM on x86_64 (emulators)
-3. Document codec availability per ABI
-
-**Phase 3: Optional Source Build (v4.1.0+)**
-1. If prebuilts cause issues, switch to FetchContent
-2. Add CMake caching to minimize rebuild time
+- Built statically from upstream **Xiph `libopus v1.5.2`** with `-Os`, `-ffunction-sections`, `-fdata-sections`, and `ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON` (`16 KB` ELF aligned across `arm64-v8a`, `armeabi-v7a`, and `x86_64`).
+- Uses offline F-Droid pre-staged source (`app/src/main/cpp/third_party/opus` in `metadata/com.syncwave.app.yml`) when present, with CMake `FetchContent` (`https://github.com/xiph/opus.git` `v1.5.2`) fallback for CI/local builds.
+- Preserves **IMA ADPCM (`0x31`)** as the ultra-low-CPU default and adds **High Quality Opus (`0x33`)** at `64 / 96 / 128 / 160 kbps` VBR with RFC 6716 Packet Loss Concealment (`OpusCodec::decodeLost`).
 
 ---
 
-## APK Size Budget Analysis
+## Implementation Status Checklist
 
-**Current Size:**
-- v3.6.0 arm64-v8a: ~4.8 MB
-- Budget remaining: ~700 KB
+### Build & Native C++ Integration
+- [x] Integrated **Xiph `libopus v1.5.2`** statically in `app/src/main/cpp/CMakeLists.txt` (multi-ABI + `BUILD_HOST_TESTS=ON`)
+- [x] Verified `arm64-v8a` release APK size = `4,153,529` bytes (`<= 5.0 MB` limit in CI)
+- [x] Implemented `OpusCodec.hpp` / `OpusCodec.cpp` (`OPUS_APPLICATION_AUDIO`, `VBR`, complexity `5`, RFC 6716 PLC)
+- [x] Wired encrypted AEAD UDP `0x33` packets (`UdpOpusPayloadHeader` + `ChaCha20-Poly1305` + `Poly1305` tag) in `UdpStreamSocket.cpp`
+- [x] Exposed `nativeSetCodecConfig` & codec telemetry (`NativeAudioBridge`)
 
-**Opus Library Size:**
-| ABI | libopus.so Size | Feasibility |
-|-----|----------------|-------------|
-| arm64-v8a | ~280 KB | ✅ Fits |
-| armeabi-v7a | ~250 KB | ✅ Fits |
-| x86_64 | ~320 KB | ⚠️ Tight |
+### Kotlin, UI & Automated Tests
+- [x] Added `AudioCodecOption` (`ADPCM` / `OPUS`) & `AudioQualitySelector` (`64 / 96 / 128 / 160 kbps`) in `ProfileFragment` & `WaveyDialogs`
+- [x] Displayed active codec/bitrate & SNR in **Sync Speed Check** (`SyncBenchmarkActivity`)
+- [x] Verified native C++ encode/decode + PLC & `Phase10AudioQualityTest` on GitHub Actions CI
 
-**Strategy:** Ship arm64-v8a + armeabi-v7a only, skip x86_64 (emulators can use ADPCM).
-
----
-
-## Implementation Checklist
-
-### Phase 1: Research & Preparation
-- [ ] Download Opus 1.4+ prebuilt or build from source
-- [ ] Test libopus.so size for arm64-v8a
-- [ ] Create test APK with bundled Opus
-- [ ] Verify < 5.5 MB total size
-
-### Phase 2: Code Integration
-- [x] Create OpusCodec.hpp/cpp stub
-- [ ] Add libopus.so to jniLibs/arm64-v8a/
-- [ ] Update CMakeLists.txt to link libopus
-- [ ] Implement encoder wrapper in OpusCodec.cpp
-- [ ] Implement decoder with PLC in OpusCodec.cpp
-- [ ] Add JNI bridge methods in native_bridge.cpp
-
-### Phase 3: Kotlin Integration
-- [ ] Create OpusAudioCodec.kt wrapper
-- [ ] Add codec selection in mesh protocol
-- [ ] Update UDP packet format for Opus
-- [ ] Add bitrate selector UI (64/96/128/160 kbps)
-
-### Phase 4: Testing & Validation
-- [ ] A/B quality comparison (ADPCM vs Opus 128 kbps)
-- [ ] Latency measurement (should be <150ms)
-- [ ] CPU usage profiling
-- [ ] Battery drain test
-- [ ] Packet loss recovery test
-
-### Phase 5: UI & UX
-- [ ] Add "Audio Quality" setting in Profile
-- [ ] Default: "Automatic" (ADPCM for compatibility)
-- [ ] Options: "Ultra-Low CPU" (ADPCM), "High Quality" (Opus)
-- [ ] Show codec in Sync Lab telemetry
+### Remaining Physical Hardware Validation
+- [ ] Run subjective blind A/B listening check across 2+ physical phones (`Opus 128 kbps` vs `ADPCM`)
+- [ ] Record 1-hour physical battery & CPU profiler trace comparing `ADPCM` vs `Opus 128 kbps` in `docs/BENCHMARKS.md`
 
 ---
 
-## Technical Specifications
-
-### Opus Configuration
-```cpp
-// Encoder Settings
-Sample Rate: 48000 Hz
-Channels: 2 (Stereo)
-Frame Size: 960 samples (20 ms)
-Application: OPUS_APPLICATION_AUDIO
-VBR: Enabled
-Complexity: 5 (mobile-optimized)
-Bitrate: 64000 / 96000 / 128000 / 160000 bps
-
-// Decoder Settings
-PLC: Enabled (automatic on packet loss)
-FEC: Disabled (too much overhead for real-time)
-```
-
-### UDP Packet Format
-```
-Opus Packet (variable size):
-[32 B] Header:
-  - uint32 stream_id
-  - uint32 frame_seq
-  - uint64 capture_ts_host_ms
-  - uint16 codec_type (0=ADPCM, 1=OPUS)
-  - uint16 opus_packet_size
-  - uint32 rms_meta
-  - [8 B] reserved
-[N B] Opus Data (60-400 bytes for 20ms @ 64-160 kbps)
-
-Maximum packet size: ~450 bytes (well under 1472 B MTU)
-```
-
----
-
-## Fallback Strategy
-
-**If Opus integration fails or exceeds budget:**
-1. Keep ADPCM as only option in v3.9.0
-2. Defer Opus to v4.0.0+ with more aggressive size optimizations
-3. Focus on other Phase 10 features (stereo roles, Pass the Mic)
-
-**If Opus is unreliable on some devices:**
-1. Auto-detect Opus support on startup
-2. Fall back to ADPCM if Opus encode/decode fails
-3. Show "Codec: ADPCM (device compatibility)" in UI
-
----
-
-## Performance Targets
-
-| Metric | ADPCM (Current) | Opus Target | Test Method |
-|--------|----------------|-------------|-------------|
-| Bitrate | ~48 KB/s | 128 KB/s (16 KB/s per 20ms) | Packet capture |
-| Latency | <150 ms | <150 ms | Two-phone RTT |
-| CPU Usage | ~3-4% | <6% | Android Profiler |
-| Battery | Baseline | <120% of ADPCM | 1-hour test |
-| SNR | ~36 dB | >50 dB | Audacity spectrum |
-
----
-
-## References
-
-- **Opus Codec:** https://opus-codec.org/
-- **RFC 6716:** https://tools.ietf.org/html/rfc6716
-- **Android NDK Audio Guide:** https://developer.android.com/ndk/guides/audio
-- **Opus Git:** https://gitlab.xiph.org/xiph/opus
-
----
-
-## Next Actions
-
-1. **This Week:** Research prebuilt libopus.so availability
-2. **Next Week:** Test integration with single-ABI build
-3. **Week 3:** Complete OpusCodec.cpp implementation
-4. **Week 4:** UI integration and A/B testing
+## Actual Wire Format (`verCodec = 0x33`, Shipped)
+See [`docs/WIRE_PROTOCOL.md §4.1`](./WIRE_PROTOCOL.md#41-udp-45454-encrypted-opus-mode-v3-vercodec--0x33-v390):
+- **`16 B` `UdpEncryptedHeader` (AAD):** `magic (0x5357)`, `verCodec (0x33)`, `flags`, `senderSlot`, `reserved0`, `reserved1`, `streamId`, `frameSeq`
+- **Encrypted Ciphertext:** `UdpOpusPayloadHeader (12 B: captureTsHostMs, peakRms, opusPayloadBytes)` + `opusData[<= 512 B]`
+- **`16 B` RFC 8439 Poly1305 Tag** (replaces legacy unencrypted draft proposal)
 
 ---
 
 **Document Owner:** Development Team  
-**Last Updated:** 2026-12-21  
-**Status:** Pending size test with prebuilt
+**Last Updated:** 2026-12-26  
+**Status:** ✅ Shipped in `v3.9.0`–`v4.2.1`; physical A/B & battery profiling pending

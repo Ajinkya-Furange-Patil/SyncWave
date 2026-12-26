@@ -5,17 +5,19 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Document ID** | `SW-PLAN-001` |
-| **Version** | `1.8.0` |
-| **Effective Date** | `2026-12-17` |
-| **Target Specification** | [PRD.md](./PRD.md) (`v3.1.0`), [TRD.md](./TRD.md) (`v3.1.0`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v3.1.0`), [image.png](./image.png) |
-| **Stack** | Native Android (`Kotlin 2.0 / JVM 17` + `C++17 NDK r26` + `Oboe/AAudio`), XML `ViewBinding`, SQLite, Unified Local IP Mesh (TCP/UDP + `NsdManager` mDNS + `LocalOnlyHotspot`) |
-| **Delivery Target** | Signed, R8-Minified Production `.apk` (`<= 5.0 MB` `arm64-v8a`) built & released via **GitHub Actions CI/CD** |
+| **Version** | `4.2.1` |
+| **Effective Date** | `2026-12-26` |
+| **Target Specification** | [PRD.md](./PRD.md) (`v4.2.1`), [TRD.md](./TRD.md) (`v4.2.1`), [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) (`v4.2.1`), [image.png](./image.png) |
+| **Stack** | Native Android (`Kotlin / JVM 17` + `C++17 NDK 28.2.13676358` + `Oboe 1.9.3` + static `libopus 1.5.2`), XML `ViewBinding`, SQLite (`v2`), Unified Local IP Mesh (`TCP/UDP` + `NsdManager` mDNS + `LocalOnlyHotspot` + `:45457/get` Offline Portal) |
+| **Delivery Target** | Signed, R8-Minified Production `.apk` (`4,153,529 B` `arm64-v8a <= 5.0 MB`) built & released via **GitHub Actions CI/CD (`v4.2.1`)** |
 
 ---
 
 ## 1. Execution Strategy & GitHub Branching Model
 
-All development proceeds incrementally through **9 gated phases (`Phase 0` → `Phase 8`)**, ensuring every layer is unit-tested and physically verified before adding higher-level complexity.
+All development proceeded cleanly from **`Phase 0` → `Phase 13`** + **`v4.2.1` Field Stabilization**, with every layer verified by C++ `SyncWaveCoreTests`, `70` JVM/Robolectric unit tests, Android Lint, and `16 KB` ELF alignment checks.
+
+> **Historical Note on Section 2 (`Phases 0–4`):** Section 2 documents the original bootstrap phases (`v1.0`–`v2.0`, including initial `NDK r26`, `Oboe 1.9.0`, `WifiDirectSocketTransport`, and omitted `INTERNET` experiments). All architectural upgrades and bug fixes (`INTERNET` + `CHANGE_WIFI_MULTICAST_STATE` kernel restoration, `LanMeshTransport`, `ChaCha20-Poly1305` `1,010 B` AEAD, `NDK 28.2.13676358`, `Oboe 1.9.3`, `c++_shared`, `libopus 1.5.2`, `CalibrationChirp`, `:45457/get`, and `v4.2.1` fixes) are documented chronologically in **Section 3** (`v3.0.1` → `v4.2.1`).
 
 ### 1.1 GitHub Repository & Branch Workflow
 - **`main`:** Protected production branch; accepts merges only from `develop` or release PRs passing CI (`ci-verify`). Tagged releases (`v3.0.0`) trigger automated signed `.apk` publishing (Universal + `arm64-v8a` + `armeabi-v7a`).
@@ -239,11 +241,15 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android Licenses & Install SDK, NDK, and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Install NDK & CMake
-        run: sdkmanager "ndk;26.3.11579264" "cmake;3.22.1"
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Decode Release Keystore
         env:
@@ -256,9 +262,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease
+        run: gradle assembleRelease
 
       - name: Verify APK Signature & Footprint Budget (<= 5 MB arm64)
         run: |
@@ -328,9 +332,10 @@ jobs:
 - **Phase 5 (`v3.4.0` — Implemented):** Root `README.md`, `THIRD_PARTY_LICENSES.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, `fastlane/metadata/android/en-US/`, and `dependenciesInfo { includeInApk = false }` F-Droid / IzzyOnDroid packaging.
 - **Phase 6 (`v3.5.0` — QA Hardening Implemented):** Remediated all 18 QA defects (`DEF-01`–`DEF-18`) — 16 KB ELF alignment (`NDK r28c` + `Oboe 1.9.3`), pre-auth allowlist, monotonic UDP `streamId`, cellular-only readiness guard, rotation & executor cleanup, synchronous `SESSION_ENDED` flush, `BottomNav` fix, streamlined onboarding, distinct Home card icons, `DiffUtil` adapters, and accessibility/i18n cleanup.
 - **Phase 7 (`v3.6.0` — UX & Handoff Implemented):** KISS plain-language copy & collapsible settings drawers across Room/Player/Profile/Tour/Manual, Receiver Connected Room card + Host `ROOM_ROSTER` broadcast + `MainShellActivity` state seeding, full multi-device DJ/song relay & C++ SPSC ring flush on stream switch, and `MediaCodec` PCM `WaveformExtractor` + auto-gain Bezier `WaveformView`.
-- **Phase 8 (`v3.7.0` — Foundation & Proof In Progress):** Gradle wrapper scripts/properties, F-Droid `dependenciesInfo` disabled, `docs/BENCHMARKS.md` capture table, and roadmap baselines (`STRATEGIC_ROADMAP.md`, `IMPLEMENTATION_CHECKLIST.md`, `OPUS_INTEGRATION_PLAN.md`).
-- **Phase 9 (`v3.8.0` — Reliability & Multi-Brand Survival Implemented):** OS blocked-capture detection + dismissible Player banner & Sync Speed Check telemetry (`9.1`), Xiaomi/Samsung/Vivo/Oppo/Huawei/OnePlus OEM battery warning banner in `HomeFragment` & `ProfileFragment` / Host preflight + `UserManualActivity` brand guides (`9.2`), `ConnectivityManager` Wi-Fi monitoring + 3-attempt exponential backoff (`1s → 3s → 7s`) walk-out auto-rejoin & fast clock resync + `"Reconnecting…"` UI state (`9.3`), and `AdaptiveJitterController` packet-loss/RTT window monitoring with dynamic jitter cushion (`35–120 ms`) + `5 GHz → 2.4 GHz → Hotspot` fallback guidance (`9.4`), verified via `Phase9ReliabilityTest`.
-- **Phase 10 (`v3.9.0` — Audio Quality, Spatial Roles & Pass-the-Mic Implemented):** Statically linked `libopus v1.5.2` VBR (`64/96/128/160 kbps`) encoder/decoder + RFC 6716 PLC over AEAD UDP `0x33` preserving default IMA ADPCM compatibility (`10.1`), C++ `OboePlaybackEngine` & `LocalPlayerController` Stereo Zone Roles (`BOOST`/`LEFT`/`RIGHT`/`MONO`) with `TYPE_ZONE_ROLE` & `"Test Stereo"` tone sweep (`10.2`), on-demand `RECORD_AUDIO` Pass-the-Mic (`MicCaptureEngine` + `VoiceDspProcessor` VAD/AGC + PTT/Hands-Free controls) reusing `DJ_TOKEN` (`10.3`), and 13-metric Sync Speed Check codec/SNR/latency telemetry (`10.4`), verified via C++ `SyncWaveCoreTests` + `Phase10AudioQualityTest`.
-- **Phase 11 (`v4.0.0` — Acoustic Sync & Silent Disco Implemented):** C++ LFM `1–4 kHz` chirp synthesis & coarse-to-fine matched-filter cross-correlation (`CalibrationChirp.hpp/.cpp`) with noise rejection (`confidence >= 4.5x`) and `AcousticCalibrationEngine` (`11.1`), non-destructive SQLite `TeamDbHelper` v2 `device_audio_profiles` table (`DeviceAudioProfile`) with JSON import/export & room sharing (`11.2`), detailed `SPEAKER` / `WIRED_HEADSET` / `BLUETOOTH_A2DP` / `TWS_EARBUDS` auto-detection (`HeadsetStateReceiver`) + `±5 ms` fine-tune slider (`11.3`), Silent-Disco privacy speaker mute (`0.0f` gain until headphones attach) & tight headphone optimization (`11.4`), and `CalibrationScopeView` oscilloscope + A–F acoustic sync grading (`11.5`), verified via C++ `SyncWaveCoreTests` + `Phase11AcousticAndSilentDiscoTest`.
-- **Phase 12 (`v4.1.0` — Offline Virality Implemented):** Zero-internet APK self-hosting via `ApkShareManager` & extended `HttpAudioSidecarServer` (`:45457/get`, `/get/apk` with HTTP `206` Range resume, `/get/sha256`, `/get/status.json`) preferring extracted ABI APKs or the Host's live `sourceDir` without exceeding the 5 MB release APK limit (`12.1` & `12.3`), Coral-accented `"Invite Friend (No App Needed)"` QR (`RoomQrCodec.generateInviteQrBitmap`), offline HTML install page + `syncwave://join` deep link in `SplashActivity` & `MemberJoinActivity` (`12.2`), and live Host download progress bar, spring join celebration, and privacy-safe `via_invite` referral counter (`12.4`), verified via `Phase12OfflineViralityTest`.
-- **Phase 13 (`v4.2.0` — Category Leadership & Final Signed Release):** Bumped `versionCode = 23` / `versionName = "4.2.0"`, polished root `README.md` (with Mermaid architecture diagram, Sync Lab benchmark badge, and full `v4.2.0` overview), added [`docs/TROUBLESHOOTING.md`](./TROUBLESHOOTING.md) (OEM guides + FAQ), documented API/protocol compatibility versioning in [`docs/WIRE_PROTOCOL.md`](./WIRE_PROTOCOL.md), updated F-Droid/IzzyOnDroid reproducible metadata (`metadata/com.syncwave.app.yml` with offline `libopus` staging) & Fastlane store metadata (`changelogs/23.txt`), added community templates (`feature_request.md`, `config.yml`, `RELEASE_NOTES_v4.2.0.md`), verified via `Phase13ReleaseReadinessTest` and signed APK release build (`v4.2.0`).
+- **Phase 8 (`v3.7.0` — Completed):** Gradle `8.9` wrapper scripts/properties, F-Droid `dependenciesInfo` disabled, `docs/BENCHMARKS.md` capture matrix, and roadmap baselines (`STRATEGIC_ROADMAP.md`, `IMPLEMENTATION_CHECKLIST.md`, `OPUS_INTEGRATION_PLAN.md`).
+- **Phase 9 (`v3.8.0` — Implemented):** OS blocked-capture detection + dismissible Player banner & Sync Speed Check telemetry (`9.1`), Xiaomi/Samsung/Vivo/Oppo/Huawei/OnePlus OEM battery warning banner in `HomeFragment` & `ProfileFragment` / Host preflight + `UserManualActivity` brand guides (`9.2`), `ConnectivityManager` Wi-Fi monitoring + 3-attempt exponential backoff (`1s → 3s → 7s`) walk-out auto-rejoin & fast clock resync + `"Reconnecting…"` UI state (`9.3`), and `AdaptiveJitterController` packet-loss/RTT window monitoring with dynamic jitter cushion (`35–120 ms`) + `5 GHz → 2.4 GHz → Hotspot` fallback guidance (`9.4`), verified via `Phase9ReliabilityTest`.
+- **Phase 10 (`v3.9.0` — Implemented):** Statically linked `libopus v1.5.2` VBR (`64/96/128/160 kbps`) encoder/decoder + RFC 6716 PLC over AEAD UDP `0x33` preserving default IMA ADPCM compatibility (`10.1`), C++ `OboePlaybackEngine` & `LocalPlayerController` Stereo Zone Roles (`BOOST`/`LEFT`/`RIGHT`/`MONO`) with `TYPE_ZONE_ROLE` & `"Test Stereo"` tone sweep (`10.2`), on-demand `RECORD_AUDIO` Pass-the-Mic (`MicCaptureEngine` + `VoiceDspProcessor` VAD/AGC + PTT/Hands-Free controls) reusing `DJ_TOKEN` (`10.3`), and 13-metric Sync Speed Check codec/SNR/latency telemetry (`10.4`), verified via C++ `SyncWaveCoreTests` + `Phase10AudioQualityTest`.
+- **Phase 11 (`v4.0.0` — Implemented):** C++ LFM `1–4 kHz` chirp synthesis & coarse-to-fine matched-filter cross-correlation (`CalibrationChirp.hpp/.cpp`) with noise rejection (`confidence >= 4.5x`) and `AcousticCalibrationEngine` (`11.1`), non-destructive SQLite `TeamDbHelper` v2 `device_audio_profiles` table (`DeviceAudioProfile`) with JSON import/export & room sharing (`11.2`), detailed `SPEAKER` / `WIRED_HEADSET` / `BLUETOOTH_A2DP` / `TWS_EARBUDS` auto-detection (`HeadsetStateReceiver`) + `±5 ms` fine-tune slider (`11.3`), Silent-Disco privacy speaker mute (`0.0f` gain until headphones attach) & tight headphone optimization (`11.4`), and `CalibrationScopeView` oscilloscope + A–F acoustic sync grading (`11.5`), verified via C++ `SyncWaveCoreTests` + `Phase11AcousticAndSilentDiscoTest`.
+- **Phase 12 (`v4.1.0` — Implemented):** Zero-internet APK self-hosting via `ApkShareManager` & extended `HttpAudioSidecarServer` (`:45457/get`, `/get/apk` with HTTP `206` Range resume, `/get/sha256`, `/get/status.json`) preferring extracted ABI APKs or the Host's live `sourceDir` without exceeding the 5 MB release APK limit (`12.1` & `12.3`), Coral-accented `"Invite Friend (No App Needed)"` QR (`RoomQrCodec.generateInviteQrBitmap`), offline HTML install page + `syncwave://join` deep link in `SplashActivity` & `MemberJoinActivity` (`12.2`), and live Host download progress bar, spring join celebration, and privacy-safe `via_invite` referral counter (`12.4`), verified via `Phase12OfflineViralityTest`.
+- **Phase 13 (`v4.2.0` — Signed Release Published):** Bumped `versionCode = 23` / `versionName = "4.2.0"`, polished root `README.md`, added [`docs/TROUBLESHOOTING.md`](./TROUBLESHOOTING.md), documented API/protocol versioning in [`docs/WIRE_PROTOCOL.md`](./WIRE_PROTOCOL.md), updated F-Droid/IzzyOnDroid metadata (`metadata/com.syncwave.app.yml`) & Fastlane listing (`changelogs/23.txt`), added community templates (`feature_request.md`, `config.yml`, `RELEASE_NOTES_v4.2.0.md`), and published signed `v4.2.0`.
+- **Field Stabilization (`v4.2.1` / `Build 24` — Current Signed Release):** Added self avatar/name chip & `"avatar_id"` roster sync across peers, non-repeating Xiaomi/OEM battery acknowledgment (`PREF_OEM_BATTERY_ACKNOWLEDGED`), immediate DJ approval banner clearing + preserved QR across tabs, removed Prev/Next in favor of dynamic Play/Pause + Stop (`TYPE_PAUSE_ALL_REQUEST` / `DECISION`), unified Activity-hosted launchers (`MainShellActivity`), and atomic `Recent Rooms` / Profile / `Clear All` teardown (`IssueFixesRegressionTest` + `Phase13ReleaseReadinessTest`; `arm64-v8a` APK = `4,153,529` B).
