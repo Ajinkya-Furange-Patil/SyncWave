@@ -90,7 +90,7 @@ class Phase12OfflineViralityTest {
     }
 
     @Test
-    fun `HttpAudioSidecarServer serves offline /get invite page, APK binary with SHA-256 & Range, and blocks /stream when invite-only`() {
+    fun `HttpAudioSidecarServer serves offline get invite page, APK binary with SHA-256 and Range, and blocks stream when invite-only`() {
         val ctx = RuntimeEnvironment.getApplication()
         val sampleApk = createDummyApkZip(
             File(ctx.cacheDir, "phase12_test_universal.apk"),
