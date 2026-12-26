@@ -116,9 +116,16 @@ class SyncWaveCoreService : Service() {
             }
         }
 
-        headsetReceiver = HeadsetStateReceiver(this) { outType, label ->
-            app.meshManager.sendOutputUpdate(outType, label)
-        }
+        headsetReceiver = HeadsetStateReceiver(
+            context = this,
+            onOutputChanged = { outType, label ->
+                app.meshManager.sendOutputUpdate(outType, label)
+            },
+            onDetailedOutputChanged = { detailed ->
+                app.meshManager.setDetailedOutputAndApplyProfile(detailed)
+                enforceSilentDiscoPrivacyGain()
+            }
+        )
         headsetReceiver.register()
 
         sourceMonitor = AudioSourceMonitor(this, object : AudioSourceMonitor.SourceListener {
@@ -195,7 +202,17 @@ class SyncWaveCoreService : Service() {
             jitterMs,
             app.meshManager.userOffsetMs
         )
+        enforceSilentDiscoPrivacyGain()
         NativeAudioBridge.nativeStartPlayback()
+    }
+
+    fun enforceSilentDiscoPrivacyGain() {
+        val muted = app.meshManager.isPrivacySpeakerMuted()
+        val gain = if (muted) 0.0f else 1.0f
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeSetGain(gain) }
+        }
+        localPlayer.setVolume(gain)
     }
 
     fun startMicBroadcastAsDj(
@@ -587,8 +604,9 @@ class SyncWaveCoreService : Service() {
                         localPlayer.setVolume(0.2f)
                     }
                     AudioManager.AUDIOFOCUS_GAIN -> {
-                        NativeAudioBridge.nativeSetGain(1.0f)
-                        localPlayer.setVolume(1.0f)
+                        val g = if (app.meshManager.isPrivacySpeakerMuted()) 0.0f else 1.0f
+                        NativeAudioBridge.nativeSetGain(g)
+                        localPlayer.setVolume(g)
                     }
                 }
             }

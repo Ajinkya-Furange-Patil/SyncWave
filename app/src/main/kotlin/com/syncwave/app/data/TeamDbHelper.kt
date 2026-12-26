@@ -42,23 +42,39 @@ class TeamDbHelper(context: Context) : SQLiteOpenHelper(
         )
         db.execSQL("CREATE INDEX idx_sessions_timestamp ON $TABLE_SESSIONS($COL_TIMESTAMP DESC)")
         db.execSQL("CREATE INDEX idx_track_history_session ON $TABLE_TRACK_HISTORY($COL_SESSION_ID)")
+        createDeviceProfilesTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Forward-compatible migration hook (TRD-DB-02)
-        if (oldVersion < newVersion) {
-            db.execSQL("DROP TABLE IF EXISTS $TABLE_TRACK_HISTORY")
-            db.execSQL("DROP TABLE IF EXISTS $TABLE_SESSIONS")
-            onCreate(db)
+        // Non-destructive migration hook preserving session & track history (Phase 11.2)
+        if (oldVersion < 2) {
+            createDeviceProfilesTable(db)
         }
+    }
+
+    private fun createDeviceProfilesTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_DEVICE_PROFILES (
+                $COL_PROFILE_KEY TEXT PRIMARY KEY,
+                $COL_DEVICE_MODEL TEXT NOT NULL,
+                $COL_OUTPUT_TYPE TEXT NOT NULL,
+                $COL_OFFSET_MS INTEGER NOT NULL DEFAULT 0,
+                $COL_FINE_TUNE_MS INTEGER NOT NULL DEFAULT 0,
+                $COL_CONFIDENCE REAL NOT NULL DEFAULT 0.0,
+                $COL_PROFILE_UPDATED TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """.trimIndent()
+        )
     }
 
     companion object {
         const val DATABASE_NAME = "syncwave.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
 
         const val TABLE_SESSIONS = "sessions"
         const val TABLE_TRACK_HISTORY = "track_history"
+        const val TABLE_DEVICE_PROFILES = "device_audio_profiles"
 
         const val COL_SESSION_ID = "session_id"
         const val COL_TEAM_ID = "team_id"
@@ -70,5 +86,13 @@ class TeamDbHelper(context: Context) : SQLiteOpenHelper(
         const val COL_TRACK_NAME = "track_name"
         const val COL_FILE_SIZE = "file_size"
         const val COL_DURATION_SEC = "duration_sec"
+
+        const val COL_PROFILE_KEY = "profile_key"
+        const val COL_DEVICE_MODEL = "device_model"
+        const val COL_OUTPUT_TYPE = "output_type"
+        const val COL_OFFSET_MS = "offset_ms"
+        const val COL_FINE_TUNE_MS = "fine_tune_ms"
+        const val COL_CONFIDENCE = "confidence"
+        const val COL_PROFILE_UPDATED = "updated_at"
     }
 }

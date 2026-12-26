@@ -35,6 +35,7 @@ target_compile_options(opus PRIVATE -Os -ffunction-sections -fdata-sections -fvi
 if(BUILD_HOST_TESTS)
     enable_testing()
     add_executable(test_syncwave_core
+        CalibrationChirp.cpp
         ChaCha20Poly1305.cpp
         ImaAdpcmCodec.cpp
         JitterClockResampler.cpp
@@ -50,6 +51,7 @@ else()
     find_library(log-lib log)
 
     add_library(syncwave_core SHARED
+        CalibrationChirp.cpp
         ChaCha20Poly1305.cpp
         ImaAdpcmCodec.cpp
         JitterClockResampler.cpp

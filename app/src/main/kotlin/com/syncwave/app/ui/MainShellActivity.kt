@@ -24,17 +24,22 @@ import androidx.fragment.app.Fragment
 import com.syncwave.app.R
 import com.syncwave.app.SyncWaveApplication
 import com.syncwave.app.audio.WaveformExtractor
+import com.syncwave.app.data.SessionDao
 import com.syncwave.app.databinding.ActivityMainShellBinding
 import com.syncwave.app.mesh.DjTokenManager
 import com.syncwave.app.mesh.PendingDjRequest
 import com.syncwave.app.mesh.PendingJoinRequest
 import com.syncwave.app.mesh.SyncWaveMeshManager
+import com.syncwave.app.model.DetailedOutputType
+import com.syncwave.app.model.DeviceAudioProfile
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
 import com.syncwave.app.model.SpatialZoneRole
 import com.syncwave.app.model.TrackMetadata
 import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.service.SyncWaveCoreService
+import com.syncwave.app.sync.AcousticCalibrationEngine
+import com.syncwave.app.sync.CalibrationOutcome
 import com.syncwave.app.sync.NetworkStabilitySnapshot
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
@@ -207,6 +212,32 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         }
     }
 
+    private var pendingCalibrationTargetAnchorMs: Long? = null
+    private var pendingCalibrationSelfPlay: Boolean = true
+    private var pendingCalibrationCallback: ((CalibrationOutcome) -> Unit)? = null
+    private val calibrationMicLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val cb = pendingCalibrationCallback
+        pendingCalibrationCallback = null
+        if (granted) {
+            runAcousticCalibrationCapture(
+                targetAnchorMs = pendingCalibrationTargetAnchorMs,
+                selfPlay = pendingCalibrationSelfPlay,
+                onOutcome = cb
+            )
+        } else {
+            val blocked = CalibrationOutcome(
+                success = false,
+                measuredOffsetMs = 0,
+                confidenceRatio = 0f,
+                waveformEnvelope = FloatArray(48),
+                message = "Microphone permission required to hear the calibration pulse"
+            )
+            cb?.invoke(blocked) ?: WaveyDialogs.showToast(this, blocked.message)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -234,6 +265,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "HOST_ROOM" -> startHostSession()
             "LIVE_HOST" -> startLiveAnyAppHost()
             "PICK_TRACK" -> launchAudioPicker()
+            "CALIBRATE" -> openCalibrationManager()
         }
         handleOpenSavedRoomIntent(intent)
     }
@@ -297,6 +329,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "HOST_ROOM" -> startHostSession()
             "LIVE_HOST" -> startLiveAnyAppHost()
             "PICK_TRACK" -> launchAudioPicker()
+            "CALIBRATE" -> openCalibrationManager()
         }
         handleOpenSavedRoomIntent(intent)
         refreshVisibleFragment()
@@ -872,6 +905,135 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         coreService?.localPlayer?.setSpatialZoneRole(role)
         WaveyDialogs.showToast(this, "Speaker role set: ${role.label}")
         refreshVisibleFragment()
+    }
+
+    override fun onSilentDiscoChanged(enabled: Boolean, privacySpeakerMuted: Boolean) {
+        coreService?.enforceSilentDiscoPrivacyGain()
+        refreshVisibleFragment()
+    }
+
+    override fun onCalibrationChirpRequested(targetAnchorMs: Long, isSelfPlay: Boolean) {
+        if (isSelfPlay) {
+            runAcousticCalibrationCapture(targetAnchorMs = targetAnchorMs, selfPlay = true) { out ->
+                WaveyDialogs.showToast(this, out.message)
+            }
+        } else if (app.meshManager.autoCalibrateOnJoin) {
+            runAcousticCalibrationCapture(targetAnchorMs = targetAnchorMs, selfPlay = false) { out ->
+                WaveyDialogs.showToast(this, out.message)
+            }
+        }
+    }
+
+    override fun onSharedDeviceProfileReceived(profile: DeviceAudioProfile) {
+        WaveyDialogs.showAction(
+            context = this,
+            title = "Copy Profile from ${profile.deviceModel}?",
+            message = "${profile.outputType.label}: ${profile.effectiveOffsetMs} ms offset",
+            positiveLabel = "Apply & Save",
+            negativeLabel = "Ignore"
+        ) {
+            app.meshManager.saveDeviceAudioProfile(
+                outputType = profile.outputType,
+                offsetMs = profile.offsetMs,
+                fineTuneMs = profile.fineTuneMs,
+                confidence = profile.confidence
+            )
+            WaveyDialogs.showToast(this, "Saved ${profile.effectiveOffsetMs} ms profile")
+        }
+    }
+
+    override fun onDeviceOutputProfileApplied(detailedOutput: DetailedOutputType, offsetMs: Int) {
+        coreService?.localPlayer?.setUserOffsetMs(offsetMs)
+        refreshVisibleFragment()
+    }
+
+    fun openCalibrationManager() {
+        bgExecutor.execute {
+            val profiles = app.sessionDao.getAllDeviceProfiles()
+            val out = app.meshManager.localDetailedOutput
+            val active = profiles.firstOrNull { it.deviceModel == android.os.Build.MODEL && it.outputType == out }
+            val initOffset = active?.offsetMs ?: app.meshManager.userOffsetMs
+            val initFine = active?.fineTuneMs ?: 0
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                WaveyDialogs.showAcousticCalibrationDialog(
+                    context = this,
+                    outputType = out,
+                    initialOffsetMs = initOffset,
+                    initialFineTuneMs = initFine,
+                    savedProfiles = profiles,
+                    onTriggerChirp = { onOutcome ->
+                        runAcousticCalibrationCapture(selfPlay = true, onOutcome = onOutcome)
+                    },
+                    onSaveProfile = { offMs, fineMs, conf ->
+                        app.meshManager.saveDeviceAudioProfile(out, offMs, fineMs, conf) {
+                            WaveyDialogs.showToast(this, "Saved ${it.effectiveOffsetMs} ms profile for ${out.label}")
+                        }
+                    },
+                    onExportJson = {
+                        val json = SessionDao.exportProfilesJson(profiles.ifEmpty {
+                            listOf(
+                                DeviceAudioProfile(
+                                    deviceModel = android.os.Build.MODEL,
+                                    outputType = out,
+                                    offsetMs = initOffset,
+                                    fineTuneMs = initFine
+                                )
+                            )
+                        })
+                        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText("SyncWave Profiles", json))
+                        WaveyDialogs.showToast(this, "Audio profiles copied to clipboard")
+                    },
+                    onImportJson = { raw ->
+                        val parsed = SessionDao.importProfilesJson(raw, targetModelOverride = android.os.Build.MODEL)
+                        if (parsed.isNotEmpty()) {
+                            bgExecutor.execute {
+                                parsed.forEach { app.sessionDao.upsertDeviceProfile(it) }
+                                app.meshManager.setDetailedOutputAndApplyProfile(out)
+                            }
+                        }
+                        parsed.size
+                    },
+                    onShareProfile = if (app.meshManager.currentTeamCode.isNotBlank()) {
+                        { p -> app.meshManager.broadcastDeviceProfileForSharing(p) }
+                    } else null
+                )
+            }
+        }
+    }
+
+    fun runAcousticCalibrationCapture(
+        targetAnchorMs: Long? = null,
+        selfPlay: Boolean = true,
+        onOutcome: ((CalibrationOutcome) -> Unit)? = null
+    ) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingCalibrationTargetAnchorMs = targetAnchorMs
+            pendingCalibrationSelfPlay = selfPlay
+            pendingCalibrationCallback = onOutcome
+            calibrationMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        bgExecutor.execute {
+            val outcome = AcousticCalibrationEngine.captureAndAnalyze(
+                playSelfChirp = selfPlay,
+                targetPlayAnchorElapsedMs = targetAnchorMs,
+                clockSync = app.meshManager.clockSync
+            )
+            if (outcome.success) {
+                app.meshManager.saveDeviceAudioProfile(
+                    outputType = app.meshManager.localDetailedOutput,
+                    offsetMs = outcome.measuredOffsetMs,
+                    fineTuneMs = 0,
+                    confidence = outcome.confidenceRatio
+                )
+            }
+            runOnUiThread {
+                onOutcome?.invoke(outcome)
+                refreshVisibleFragment()
+            }
+        }
     }
 
     @androidx.annotation.VisibleForTesting

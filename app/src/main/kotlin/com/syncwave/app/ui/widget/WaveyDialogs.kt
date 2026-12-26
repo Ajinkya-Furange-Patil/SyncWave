@@ -27,7 +27,11 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.syncwave.app.R
 import com.syncwave.app.model.AudioCodecOption
+import com.syncwave.app.model.DetailedOutputType
+import com.syncwave.app.model.DeviceAudioProfile
 import com.syncwave.app.model.SpatialZoneRole
+import com.syncwave.app.sync.AcousticGrade
+import com.syncwave.app.sync.CalibrationOutcome
 
 /**
  * Own-developed SyncWave smooth animated modal system replacing stock Android AlertDialogs.
@@ -472,6 +476,191 @@ object WaveyDialogs {
                 }
             }
             container.addView(kickBtn)
+        }
+
+        view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showAcousticCalibrationDialog(
+        context: Context,
+        outputType: DetailedOutputType,
+        initialOffsetMs: Int,
+        initialFineTuneMs: Int,
+        savedProfiles: List<DeviceAudioProfile>,
+        onTriggerChirp: (onOutcome: (CalibrationOutcome) -> Unit) -> Unit,
+        onSaveProfile: (offsetMs: Int, fineTuneMs: Int, confidence: Float) -> Unit,
+        onExportJson: () -> Unit,
+        onImportJson: (String) -> Int,
+        onShareProfile: ((DeviceAudioProfile) -> Unit)? = null
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = context.getString(R.string.device_profiles_title)
+        view.findViewById<TextView>(R.id.tvChoiceSub).text =
+            "${android.os.Build.MODEL} • ${outputType.label}"
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        var currentOffset = initialOffsetMs.coerceIn(-200, 200)
+        var currentFine = initialFineTuneMs.coerceIn(-5, 5)
+        var currentConfidence = savedProfiles.firstOrNull { it.outputType == outputType }?.confidence ?: 0f
+
+        val scope = CalibrationScopeView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (86f * dp).toInt()
+            ).apply { bottomMargin = (8f * dp).toInt() }
+        }
+        val statusLabel = TextView(context).apply {
+            val grade = AcousticGrade.fromAbsSkewMs(currentOffset.toLong())
+            text = "Offset: ${currentOffset}ms • Fine-Tune: ${if (currentFine >= 0) "+$currentFine" else "$currentFine"}ms • Grade ${grade.letter}"
+            setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+            textSize = 13.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, (6f * dp).toInt())
+        }
+        val fineHeader = TextView(context).apply {
+            text = "Fine-Tune (±5 ms): ${if (currentFine >= 0) "+$currentFine" else "$currentFine"} ms"
+            setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+            textSize = 12f
+        }
+        val fineSeek = android.widget.SeekBar(context).apply {
+            max = 10
+            progress = currentFine + 5
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                    currentFine = p - 5
+                    fineHeader.text = "Fine-Tune (±5 ms): ${if (currentFine >= 0) "+$currentFine" else "$currentFine"} ms"
+                    val grade = AcousticGrade.fromAbsSkewMs((currentOffset + currentFine).toLong())
+                    statusLabel.text = "Total Delay Adjust: ${currentOffset + currentFine}ms • Grade ${grade.letter}"
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) = Unit
+            })
+        }
+
+        val chirpBtn = MaterialButton(context).apply {
+            text = context.getString(R.string.acoustic_calibrate_btn)
+            isAllCaps = false
+            setBackgroundColor(ContextCompat.getColor(context, R.color.sw_coral_primary))
+            setTextColor(ContextCompat.getColor(context, R.color.sw_surface_white))
+            cornerRadius = (20f * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (8f * dp).toInt() }
+        }
+        chirpBtn.setOnClickListener {
+            chirpBtn.isEnabled = false
+            chirpBtn.text = "Listening for calibration pulse…"
+            onTriggerChirp { outcome ->
+                chirpBtn.isEnabled = true
+                chirpBtn.text = context.getString(R.string.acoustic_calibrate_btn)
+                scope.setEnvelope(outcome.waveformEnvelope)
+                if (outcome.success) {
+                    currentOffset = outcome.measuredOffsetMs
+                    currentConfidence = outcome.confidenceRatio
+                    val grade = AcousticGrade.fromAbsSkewMs((currentOffset + currentFine).toLong())
+                    statusLabel.text = "${outcome.message} • Grade ${grade.letter}"
+                } else {
+                    statusLabel.text = outcome.message
+                }
+            }
+        }
+
+        val saveBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Save Profile for ${outputType.label}"
+            isAllCaps = false
+            cornerRadius = (20f * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (6f * dp).toInt() }
+            setOnClickListener {
+                onSaveProfile(currentOffset, currentFine, currentConfidence)
+                dialog.dismiss()
+            }
+        }
+
+        val utilRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (6f * dp).toInt() }
+        }
+        val exportBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Export JSON"
+            isAllCaps = false
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (4f * dp).toInt()
+            }
+            setOnClickListener { onExportJson() }
+        }
+        val importBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Import Clipboard"
+            isAllCaps = false
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val raw = cb?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                val imported = onImportJson(raw)
+                showToast(
+                    context,
+                    if (imported > 0) "Imported $imported audio profile(s)" else "Copy SyncWave profile JSON first"
+                )
+            }
+        }
+        utilRow.addView(exportBtn)
+        utilRow.addView(importBtn)
+
+        container.addView(scope)
+        container.addView(statusLabel)
+        container.addView(fineHeader)
+        container.addView(fineSeek)
+        container.addView(chirpBtn)
+        container.addView(saveBtn)
+        container.addView(utilRow)
+
+        if (onShareProfile != null) {
+            val activeProfile = DeviceAudioProfile(
+                deviceModel = android.os.Build.MODEL,
+                outputType = outputType,
+                offsetMs = currentOffset,
+                fineTuneMs = currentFine,
+                confidence = currentConfidence
+            )
+            val shareBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = "Share Profile with Room Friends"
+                isAllCaps = false
+                textSize = 12f
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (6f * dp).toInt() }
+                setOnClickListener {
+                    onShareProfile(activeProfile)
+                    showToast(context, "Shared audio timing profile with room")
+                }
+            }
+            container.addView(shareBtn)
+        }
+
+        if (savedProfiles.isNotEmpty()) {
+            val listSummary = savedProfiles.joinToString("\n") { p ->
+                "• ${p.deviceModel} (${p.outputType.label}): ${p.effectiveOffsetMs} ms"
+            }
+            container.addView(TextView(context).apply {
+                text = "Saved Device Profiles:\n$listSummary"
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+                textSize = 11.5f
+                setPadding(0, (8f * dp).toInt(), 0, 0)
+            })
         }
 
         view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener { dialog.dismiss() }

@@ -84,6 +84,7 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
   `{"host_elapsed_ms":<anchorElapsed>,"position_ms":<playerPos>,"is_playing":true}`
 - **`ROOM_ROSTER` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`+):** Broadcast by Host to connected Receivers carrying `host_name`, `host_zone_role`, `active_dj_id`, `active_dj_name`, `active_stream_id`, `source_app`, and all connected room peers (`id`, `name`, `output_type`, `rtt_ms`, `is_dj`, `zone_role`).
 - **`ZONE_ROLE` (`FRAME_ENC` -> `INNER_JSON`, `v3.9.0`):** Sent by Host to assign a peer's spatial playback role (`BOOST`, `LEFT`, `RIGHT`, `MONO`), updating real-time C++ Oboe channel routing and `MediaPlayer` stereo volume balance.
+- **`CALIBRATION_CHIRP` / `CALIBRATION_PROFILE` (`FRAME_ENC` -> `INNER_JSON`, `v4.0.0`):** Broadcast by Host to synchronize an LFM acoustic chirp (`target_anchor_ms`) or exchange measured `DeviceAudioProfile` (`output_type`, `offset_ms`, `fine_tune_ms`) for Copy-from-Device calibration sharing.
 - **`DJ_REVOKE` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`):** Sent by the active Member DJ when tapping `"Give Turn Back"` (or canceling capture setup) to return control cleanly to the Host Anchor.
 - Members project `expectedPosMs = hostPosMs + (nowLocalMs - toPeerTargetElapsed(hostElapsedMs))` and run `LocalSyncDriftMath`:
   - `|drift| <= 5 ms`: deadband (`1.0x`)

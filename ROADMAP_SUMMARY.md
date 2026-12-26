@@ -60,15 +60,17 @@
 **Pending Physical Hardware Verification:**
 - ⏳ Subjective 2-phone A/B listening check (`Opus 128 kbps` vs `ADPCM`) & 4-phone spatial speaker setup
 
-### ⏳ Phase 11: v4.0.0 — Acoustic Sync (0% complete)
+### ### 🟢 Phase 11: v4.0.0 — Acoustic Sync (97% complete — Code Complete, Physical Chirp Field Test Pending)
 **Goal:** Solve real acoustic physics (biggest moat)
 
-**Key Features:**
-- Mic-based acoustic auto-calibration
-- Per-device offset profiles
-- Output type profiles (Speaker/3.5mm/BT/TWS)
-- Dedicated Silent-Disco mode
-- <5ms true acoustic alignment
+**Completed:**
+- ✅ C++ `1-4 kHz` LFM `CalibrationChirp` synthesis, coarse-to-fine matched filter & `AcousticCalibrationEngine` (`confidence >= 4.5x`)
+- ✅ Non-destructive SQLite `device_audio_profiles` v2 DB (`Build.MODEL` + `Speaker/Wired/BT A2DP/TWS`), JSON import/export & room sharing
+- ✅ Auto-switching output offsets, `±5 ms` fine-tune slider, `CalibrationScopeView` oscilloscope & Grade A–F telemetry
+- ✅ Silent-Disco privacy mode (mutes speakers automatically until headphones/earbuds connect)
+
+**Pending Physical Hardware Verification:**
+- ⏳ Dual-phone physical speaker-to-mic acoustic test (< 5 ms field confirmation)
 
 ### ⏳ Phase 12: v4.1.0 — Offline Virality (0% complete)
 **Goal:** Effortless offline installation

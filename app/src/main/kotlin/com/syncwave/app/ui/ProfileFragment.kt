@@ -26,6 +26,7 @@ class ProfileFragment : Fragment(), RefreshableTab {
     private val binding get() = _binding!!
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private var activeEditorSession: WaveyDialogs.ProfileEditorSession? = null
+    private var suppressSilentDiscoSwitch = false
 
     private val pickGalleryPhotoLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -141,6 +142,17 @@ class ProfileFragment : Fragment(), RefreshableTab {
             startActivity(Intent(requireContext(), SyncBenchmarkActivity::class.java))
         }
 
+        binding.switchSilentDisco.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSilentDiscoSwitch) return@setOnCheckedChangeListener
+            shell.app.meshManager.setSilentDiscoMode(isChecked)
+            shell.coreService?.enforceSilentDiscoPrivacyGain()
+            refreshUi()
+        }
+
+        binding.rowDeviceProfiles.setOnClickListener {
+            shell.openCalibrationManager()
+        }
+
         binding.rowDeviceSettings.setOnClickListener {
             val ctx = requireContext()
             val status = OemBatteryHelper.getBatteryOptimizationStatus(ctx)
@@ -231,6 +243,15 @@ class ProfileFragment : Fragment(), RefreshableTab {
             "Standard (Ultra-Low CPU)"
         }
         b.tvSpatialRoleSub.text = "Active role: ${mesh.localZoneRole.label}"
+        suppressSilentDiscoSwitch = true
+        b.switchSilentDisco.isChecked = mesh.silentDiscoEnabled
+        suppressSilentDiscoSwitch = false
+        b.tvSilentDiscoSub.text = when {
+            mesh.isPrivacySpeakerMuted() -> getString(R.string.silent_disco_muted_banner)
+            mesh.silentDiscoEnabled -> "Headphones detected • Silent Disco active"
+            else -> getString(R.string.silent_disco_sub)
+        }
+        b.tvDeviceProfilesSub.text = "${mesh.localDetailedOutput.label} • Offset ${mesh.userOffsetMs} ms"
 
         if (!dbExecutor.isShutdown) {
             dbExecutor.execute {

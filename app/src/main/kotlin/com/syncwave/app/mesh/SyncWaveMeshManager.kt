@@ -13,6 +13,8 @@ import com.syncwave.app.data.TrackCacheManager
 import com.syncwave.app.model.AudioCodecOption
 import com.syncwave.app.model.AudioOutputType
 import com.syncwave.app.model.ControlPacket
+import com.syncwave.app.model.DetailedOutputType
+import com.syncwave.app.model.DeviceAudioProfile
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
 import com.syncwave.app.model.SpatialZoneRole
@@ -82,6 +84,10 @@ class SyncWaveMeshManager(
         fun onReconnectedToRoom(roomCode: String, isLiveMode: Boolean, effectiveJitterMs: Int) {}
         fun onConnectionStabilityUpdated(snapshot: NetworkStabilitySnapshot) {}
         fun onZoneRoleUpdated(role: SpatialZoneRole) {}
+        fun onSilentDiscoChanged(enabled: Boolean, privacySpeakerMuted: Boolean) {}
+        fun onCalibrationChirpRequested(targetAnchorMs: Long, isSelfPlay: Boolean) {}
+        fun onSharedDeviceProfileReceived(profile: DeviceAudioProfile) {}
+        fun onDeviceOutputProfileApplied(detailedOutput: DetailedOutputType, offsetMs: Int) {}
     }
 
     private data class HostChallengeState(
@@ -182,6 +188,25 @@ class SyncWaveMeshManager(
     var nativeUdpSocketReady: Boolean = false
         private set
     var localOutputType: AudioOutputType = AudioOutputType.SPEAKER
+
+    @Volatile
+    var localDetailedOutput: DetailedOutputType = DetailedOutputType.SPEAKER
+        private set
+
+    @Volatile
+    var silentDiscoEnabled: Boolean = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(Constants.PREF_SILENT_DISCO, false)
+        private set
+
+    @Volatile
+    var autoCalibrateOnJoin: Boolean = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(Constants.PREF_AUTO_CALIBRATE_JOIN, false)
+        private set
+
+    @Volatile
+    var lastAcousticConfidence: Float = 0f
+    @Volatile
+    var lastAcousticMeasuredMs: Int = 0
 
     @Volatile
     var localZoneRole: SpatialZoneRole = SpatialZoneRole.fromNameOrDefault(
@@ -622,6 +647,117 @@ class SyncWaveMeshManager(
                 useOpus = activeCodecOption == AudioCodecOption.OPUS,
                 bitrateBps = activeOpusBitrateBps
             )
+        }
+    }
+
+    fun isPrivacySpeakerMuted(): Boolean {
+        return silentDiscoEnabled && localDetailedOutput == DetailedOutputType.SPEAKER
+    }
+
+    fun setSilentDiscoMode(enabled: Boolean) {
+        silentDiscoEnabled = enabled
+        context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(Constants.PREF_SILENT_DISCO, enabled)
+            .apply()
+        if (enabled && activeJitterMs > 35 && localDetailedOutput == DetailedOutputType.WIRED_HEADSET) {
+            activeJitterMs = 35
+            if (NativeAudioBridge.isLoaded) {
+                runCatching { NativeAudioBridge.nativeSetSyncParams(clockSync.thetaMs, 35, userOffsetMs) }
+            }
+        }
+        mainHandler.post { listener?.onSilentDiscoChanged(enabled, isPrivacySpeakerMuted()) }
+    }
+
+    fun setAutoCalibrateOnJoin(enabled: Boolean) {
+        autoCalibrateOnJoin = enabled
+        context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(Constants.PREF_AUTO_CALIBRATE_JOIN, enabled)
+            .apply()
+    }
+
+    fun setDetailedOutputAndApplyProfile(detailed: DetailedOutputType) {
+        localDetailedOutput = detailed
+        localOutputType = detailed.coarseType
+        dbExecutor.execute {
+            val saved = sessionDao.getDeviceProfile(Build.MODEL, detailed)
+            val resolvedOffset = saved?.effectiveOffsetMs ?: detailed.suggestedBaselineOffsetMs
+            userOffsetMs = resolvedOffset
+            if (NativeAudioBridge.isLoaded) {
+                runCatching {
+                    NativeAudioBridge.nativeSetSyncParams(clockSync.thetaMs, activeJitterMs, resolvedOffset)
+                }
+            }
+            mainHandler.post {
+                listener?.onDeviceOutputProfileApplied(detailed, resolvedOffset)
+                listener?.onSilentDiscoChanged(silentDiscoEnabled, isPrivacySpeakerMuted())
+            }
+        }
+    }
+
+    fun saveDeviceAudioProfile(
+        outputType: DetailedOutputType,
+        offsetMs: Int,
+        fineTuneMs: Int,
+        confidence: Float = lastAcousticConfidence,
+        onSaved: ((DeviceAudioProfile) -> Unit)? = null
+    ) {
+        val profile = DeviceAudioProfile(
+            deviceModel = Build.MODEL,
+            outputType = outputType,
+            offsetMs = offsetMs.coerceIn(-200, 200),
+            fineTuneMs = fineTuneMs.coerceIn(-5, 5),
+            confidence = confidence
+        )
+        lastAcousticMeasuredMs = profile.effectiveOffsetMs
+        lastAcousticConfidence = confidence
+        if (outputType == localDetailedOutput) {
+            userOffsetMs = profile.effectiveOffsetMs
+            if (NativeAudioBridge.isLoaded) {
+                runCatching {
+                    NativeAudioBridge.nativeSetSyncParams(clockSync.thetaMs, activeJitterMs, userOffsetMs)
+                }
+            }
+        }
+        dbExecutor.execute {
+            sessionDao.upsertDeviceProfile(profile)
+            mainHandler.post {
+                listener?.onDeviceOutputProfileApplied(outputType, profile.effectiveOffsetMs)
+                onSaved?.invoke(profile)
+            }
+        }
+    }
+
+    fun triggerCalibrationChirpForRoom() {
+        val targetAnchorMs = SystemClock.elapsedRealtime() + 500L
+        if (isHost && verifiedPeers.isNotEmpty()) {
+            val pkt = buildPacket(
+                ControlPacket.TYPE_CALIBRATION_CHIRP,
+                JSONObject().put("target_anchor_ms", targetAnchorMs)
+            )
+            transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+        }
+        mainHandler.post {
+            listener?.onCalibrationChirpRequested(targetAnchorMs, isSelfPlay = true)
+        }
+    }
+
+    fun broadcastDeviceProfileForSharing(profile: DeviceAudioProfile) {
+        if (currentTeamCode.isBlank()) return
+        val pkt = buildPacket(
+            ControlPacket.TYPE_CALIBRATION_PROFILE,
+            JSONObject().apply {
+                put("device_model", profile.deviceModel)
+                put("output_type", profile.outputType.name)
+                put("offset_ms", profile.offsetMs)
+                put("fine_tune_ms", profile.fineTuneMs)
+                put("confidence", profile.confidence.toDouble())
+            }
+        )
+        val targets = if (isHost) verifiedPeers.keys.toList() else listOfNotNull(anchorEndpointId.takeIf { verifiedPeers.containsKey(it) })
+        if (targets.isNotEmpty()) {
+            transport.broadcastControlPacket(targets, pkt.toUtf8Bytes())
         }
     }
 
@@ -1288,6 +1424,22 @@ class SyncWaveMeshManager(
                     setLocalZoneRole(role, persist = true)
                     notifyPeers()
                 }
+            }
+            ControlPacket.TYPE_CALIBRATION_CHIRP -> {
+                val targetAnchor = packet.payload.optLong("target_anchor_ms", SystemClock.elapsedRealtime() + 450L)
+                mainHandler.post {
+                    listener?.onCalibrationChirpRequested(targetAnchor, isSelfPlay = false)
+                }
+            }
+            ControlPacket.TYPE_CALIBRATION_PROFILE -> {
+                val profile = DeviceAudioProfile(
+                    deviceModel = packet.payload.optString("device_model", "Shared Phone"),
+                    outputType = DetailedOutputType.fromNameOrDefault(packet.payload.optString("output_type")),
+                    offsetMs = packet.payload.optInt("offset_ms", 0),
+                    fineTuneMs = packet.payload.optInt("fine_tune_ms", 0),
+                    confidence = packet.payload.optDouble("confidence", 0.0).toFloat()
+                )
+                mainHandler.post { listener?.onSharedDeviceProfileReceived(profile) }
             }
             ControlPacket.TYPE_SESSION_ENDED -> {
                 val reason = packet.payload.optString("reason", "HOST_CLOSED")

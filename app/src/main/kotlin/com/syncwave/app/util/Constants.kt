@@ -90,4 +90,9 @@ object Constants {
     const val PREF_SPATIAL_ROLE = "spatial_zone_role"
     const val DEFAULT_OPUS_BITRATE_BPS = 128_000
     val OPUS_BITRATE_OPTIONS = intArrayOf(64_000, 96_000, 128_000, 160_000)
+
+    // Phase 11: Acoustic Auto-Calibration, Device Profiles & Silent-Disco Mode
+    const val PREF_SILENT_DISCO = "silent_disco_mode"
+    const val PREF_AUTO_CALIBRATE_JOIN = "auto_calibrate_first_join"
+    const val CALIBRATION_MIN_CONFIDENCE = 4.5f
 }

@@ -1,7 +1,11 @@
 package com.syncwave.app.data
 
 import android.content.ContentValues
+import com.syncwave.app.model.DetailedOutputType
+import com.syncwave.app.model.DeviceAudioProfile
 import com.syncwave.app.util.Constants
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class TrackHistoryRow(
     val trackId: Long,
@@ -225,5 +229,130 @@ class SessionDao(private val dbHelper: TeamDbHelper) {
             )
             """.trimIndent()
         )
+    }
+
+    fun upsertDeviceProfile(profile: DeviceAudioProfile) {
+        val db = dbHelper.writableDatabase
+        val values = ContentValues().apply {
+            put(TeamDbHelper.COL_PROFILE_KEY, profile.profileKey)
+            put(TeamDbHelper.COL_DEVICE_MODEL, profile.deviceModel.trim())
+            put(TeamDbHelper.COL_OUTPUT_TYPE, profile.outputType.name)
+            put(TeamDbHelper.COL_OFFSET_MS, profile.offsetMs.coerceIn(-200, 200))
+            put(TeamDbHelper.COL_FINE_TUNE_MS, profile.fineTuneMs.coerceIn(-5, 5))
+            put(TeamDbHelper.COL_CONFIDENCE, profile.confidence)
+        }
+        db.insertWithOnConflict(
+            TeamDbHelper.TABLE_DEVICE_PROFILES,
+            null,
+            values,
+            android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun getDeviceProfile(deviceModel: String, outputType: DetailedOutputType): DeviceAudioProfile? {
+        val key = "${deviceModel.trim()}|${outputType.name}"
+        val db = dbHelper.readableDatabase
+        db.query(
+            TeamDbHelper.TABLE_DEVICE_PROFILES,
+            null,
+            "${TeamDbHelper.COL_PROFILE_KEY} = ?",
+            arrayOf(key),
+            null,
+            null,
+            null,
+            "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            return readProfileRow(cursor)
+        }
+    }
+
+    fun getAllDeviceProfiles(): List<DeviceAudioProfile> {
+        val db = dbHelper.readableDatabase
+        val list = mutableListOf<DeviceAudioProfile>()
+        db.query(
+            TeamDbHelper.TABLE_DEVICE_PROFILES,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "${TeamDbHelper.COL_DEVICE_MODEL} ASC, ${TeamDbHelper.COL_OUTPUT_TYPE} ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                list += readProfileRow(cursor)
+            }
+        }
+        return list
+    }
+
+    fun deleteDeviceProfile(deviceModel: String, outputType: DetailedOutputType): Int {
+        val key = "${deviceModel.trim()}|${outputType.name}"
+        return dbHelper.writableDatabase.delete(
+            TeamDbHelper.TABLE_DEVICE_PROFILES,
+            "${TeamDbHelper.COL_PROFILE_KEY} = ?",
+            arrayOf(key)
+        )
+    }
+
+    private fun readProfileRow(cursor: android.database.Cursor): DeviceAudioProfile {
+        val model = cursor.getString(cursor.getColumnIndexOrThrow(TeamDbHelper.COL_DEVICE_MODEL))
+        val outRaw = cursor.getString(cursor.getColumnIndexOrThrow(TeamDbHelper.COL_OUTPUT_TYPE))
+        val offset = cursor.getInt(cursor.getColumnIndexOrThrow(TeamDbHelper.COL_OFFSET_MS))
+        val fine = cursor.getInt(cursor.getColumnIndexOrThrow(TeamDbHelper.COL_FINE_TUNE_MS))
+        val conf = cursor.getFloat(cursor.getColumnIndexOrThrow(TeamDbHelper.COL_CONFIDENCE))
+        val updated = cursor.getString(cursor.getColumnIndexOrThrow(TeamDbHelper.COL_PROFILE_UPDATED))
+        return DeviceAudioProfile(
+            deviceModel = model,
+            outputType = DetailedOutputType.fromNameOrDefault(outRaw),
+            offsetMs = offset,
+            fineTuneMs = fine,
+            confidence = conf,
+            updatedAt = updated.orEmpty()
+        )
+    }
+
+    companion object {
+        fun exportProfilesJson(profiles: List<DeviceAudioProfile>): String {
+            val arr = JSONArray()
+            profiles.forEach { p ->
+                arr.put(
+                    JSONObject().apply {
+                        put("device_model", p.deviceModel)
+                        put("output_type", p.outputType.name)
+                        put("offset_ms", p.offsetMs)
+                        put("fine_tune_ms", p.fineTuneMs)
+                        put("confidence", p.confidence.toDouble())
+                    }
+                )
+            }
+            return arr.toString(2)
+        }
+
+        fun importProfilesJson(
+            rawJson: String,
+            targetModelOverride: String? = null
+        ): List<DeviceAudioProfile> {
+            val list = mutableListOf<DeviceAudioProfile>()
+            val arr = runCatching { JSONArray(rawJson.trim()) }.getOrNull() ?: return emptyList()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val model = (targetModelOverride?.takeIf { it.isNotBlank() }
+                    ?: obj.optString("device_model")).trim()
+                if (model.isBlank()) continue
+                val out = DetailedOutputType.fromNameOrDefault(obj.optString("output_type"))
+                val offset = obj.optInt("offset_ms", 0).coerceIn(-200, 200)
+                val fine = obj.optInt("fine_tune_ms", 0).coerceIn(-5, 5)
+                val conf = obj.optDouble("confidence", 0.0).toFloat()
+                list += DeviceAudioProfile(
+                    deviceModel = model,
+                    outputType = out,
+                    offsetMs = offset,
+                    fineTuneMs = fine,
+                    confidence = conf
+                )
+            }
+            return list
+        }
     }
 }

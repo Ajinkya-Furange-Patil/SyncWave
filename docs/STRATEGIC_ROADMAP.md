@@ -167,51 +167,41 @@ flowchart TD
 ### Tasks
 
 #### 11.1 Mic-Based Acoustic Auto-Calibration
-- [ ] Design calibration chirp signal (1kHz + 4kHz dual-tone, 500ms)
-- [ ] Implement chirp generator in `cpp/CalibrationChirp.cpp`
-- [ ] Add cross-correlation peak detection
-- [ ] Create `AcousticCalibrationEngine.kt`
-- [ ] Implement calibration flow:
-  1. Host plays chirp on speaker
-  2. All peers record via mic
-  3. Calculate acoustic delay (air + hardware)
-  4. Store per-device offset
-- [ ] Add manual calibration trigger in Setup
-- [ ] Implement auto-calibration on first join
+- [x] Design calibration chirp signal (1kHz → 4kHz Hann-tapered LFM pulse)
+- [x] Implement chirp generator in `cpp/CalibrationChirp.hpp` & `cpp/CalibrationChirp.cpp`
+- [x] Add coarse-to-fine cross-correlation peak detection (`detectChirpOffset`)
+- [x] Create `AcousticCalibrationEngine.kt` with background noise guard (`confidence >= 4.5x`)
+- [x] Implement calibration flow (`TYPE_CALIBRATION_CHIRP` + `runAcousticCalibrationCapture`)
+- [x] Add manual calibration trigger in Setup (`SetupActivity`) & Player Timing Drawer
+- [x] Support opt-in auto-calibration on first join (`PREF_AUTO_CALIBRATE_JOIN`)
 
 #### 11.2 Per-Device Offset Profiles
-- [ ] Create `DeviceAudioProfile` data class
-- [ ] Store offsets by `Build.MODEL` + output type
-- [ ] Implement offset database table
-- [ ] Add crowd-sourced profile sync (optional)
-- [ ] Create device profile editor
-- [ ] Add import/export profile feature
+- [x] Create `DeviceAudioProfile` & `DetailedOutputType` data classes
+- [x] Store offsets by `Build.MODEL` + detailed output type
+- [x] Implement non-destructive SQLite `device_audio_profiles` migration (`TeamDbHelper v2`)
+- [x] Add room profile sharing (`TYPE_CALIBRATION_PROFILE`)
+- [x] Create device profile editor dialog (`WaveyDialogs.showAcousticCalibrationDialog`)
+- [x] Add clipboard JSON import/export (`SessionDao.exportProfilesJson` / `importProfilesJson`)
 
 #### 11.3 Output Type Profiles & Fine-Tune
-- [ ] Detect output type:
-  - Phone Speaker
-  - Wired 3.5mm / USB-C DAC
-  - Bluetooth A2DP
-  - TWS Earbuds
-- [ ] Store separate offsets per output type
-- [ ] Add ±5ms fine-tune slider per profile
-- [ ] Create preset management UI
-- [ ] Add "Copy from Device" profile sharing
+- [x] Detect output type (`Phone Speaker`, `Wired 3.5mm / USB-C`, `Bluetooth A2DP`, `TWS Wireless Earbuds`)
+- [x] Automatically load & apply per-output offset on plug/BT transitions
+- [x] Add `±5 ms` fine-tune slider per profile
+- [x] Create profile preset management in Calibration modal & Profile
+- [x] Add "Share Profile with Room Friends" / "Copy from Device" flow
 
 #### 11.4 Silent-Disco Mode
-- [ ] Create dedicated "Silent Disco" preset
-- [ ] Optimize for headphone/earbud sync
-- [ ] Add headphone detection and auto-switch
-- [ ] Implement privacy mode (no speaker output)
-- [ ] Add group headphone session UI theme
-- [ ] Create silent disco onboarding flow
+- [x] Create dedicated "Silent Disco" toggle in Profile & Studio Timing Drawer
+- [x] Optimize wired headphone jitter cushion (`35 ms`) & BT/TWS offsets
+- [x] Automatic headphone detection & gain unmute
+- [x] Implement privacy mode (`0.0f` speaker mute until headphones/earbuds connect)
+- [x] Add calm lavender Silent Disco privacy banner styling
+- [x] Mention output detection & Silent Disco in Quick Setup (`SetupActivity`)
 
 #### 11.5 Acoustic Sync Verification
-- [ ] Implement dual-phone acoustic test
-- [ ] Add oscilloscope-style visualization
-- [ ] Create alignment verification tool
-- [ ] Measure true acoustic skew (< 5ms target)
-- [ ] Add sync quality score (A/B/C/D/F)
+- [ ] Run dual-phone physical acoustic chirp verification (< 5 ms check on real speakers)
+- [x] Add `CalibrationScopeView` oscilloscope matched-filter pulse display
+- [x] Create A–F Acoustic Sync Grade badge (`AcousticGrade` in Calibration & Sync Speed Check)
 
 **Traces To:** Strategic Move #1 (Acoustic Sync — Biggest Moat)  
 **Exit Gate:** Acoustic alignment < 5ms on mixed hardware, Silent Disco mode working with 8+ headphones

@@ -5,6 +5,34 @@ enum class AudioOutputType {
     HEADSET
 }
 
+enum class DetailedOutputType(
+    val coarseType: AudioOutputType,
+    val label: String,
+    val suggestedBaselineOffsetMs: Int
+) {
+    SPEAKER(AudioOutputType.SPEAKER, "Phone Speaker", 0),
+    WIRED_HEADSET(AudioOutputType.HEADSET, "Wired 3.5mm / USB-C", 0),
+    BLUETOOTH_A2DP(AudioOutputType.HEADSET, "Bluetooth A2DP", -60),
+    TWS_EARBUDS(AudioOutputType.HEADSET, "TWS Wireless Earbuds", -110);
+
+    companion object {
+        fun fromNameOrDefault(raw: String?): DetailedOutputType =
+            runCatching { valueOf(raw.orEmpty()) }.getOrDefault(SPEAKER)
+    }
+}
+
+data class DeviceAudioProfile(
+    val deviceModel: String,
+    val outputType: DetailedOutputType,
+    val offsetMs: Int = 0,
+    val fineTuneMs: Int = 0,
+    val confidence: Float = 0f,
+    val updatedAt: String = ""
+) {
+    val profileKey: String get() = "${deviceModel.trim()}|${outputType.name}"
+    val effectiveOffsetMs: Int get() = (offsetMs + fineTuneMs).coerceIn(-200, 200)
+}
+
 enum class ShareMode {
     LIVE_ANY_APP,
     LOCAL_FILE,

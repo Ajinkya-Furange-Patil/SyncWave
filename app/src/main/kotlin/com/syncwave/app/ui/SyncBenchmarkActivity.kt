@@ -190,8 +190,10 @@ class SyncBenchmarkActivity : AppCompatActivity() {
             "IMA ADPCM"
         }
         val estLatencyMs = (s.rttMs / 2L) + effectiveJitter
+        val grade = com.syncwave.app.sync.AcousticGrade.fromAbsSkewMs(kotlin.math.abs(s.liveErrMs))
+        val silentTag = if (mesh.silentDiscoEnabled) " • Silent Disco" else ""
         binding.tvBenchClockSummary.text =
-            "Sync Delay: $rttText • Smoothness Buffer: $bufferText • $signalText\nCodec: $codecLabel • Role: ${mesh.localZoneRole.label} • Est. Latency: ~${estLatencyMs} ms"
+            "Sync Delay: $rttText • Smoothness Buffer: $bufferText • $signalText\nCodec: $codecLabel • Role: ${mesh.localZoneRole.label} • Est. Latency: ~${estLatencyMs} ms • Grade ${grade.letter}$silentTag"
 
         binding.tvLiveErrValue.text = "${s.liveErrMs} ms"
         binding.tvRingFillValue.text = "Buffer: ${s.ringFillMs} ms"

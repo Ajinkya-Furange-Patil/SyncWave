@@ -1,3 +1,4 @@
+#include "CalibrationChirp.hpp"
 #include "ChaCha20Poly1305.hpp"
 #include "ImaAdpcmCodec.hpp"
 #include "JitterClockResampler.hpp"
@@ -181,6 +182,25 @@ int main() {
     int plcOpusSamples = opusDec->decodeLost(pcmOut.data(), OpusCodec::FRAME_SIZE);
     assert(plcOpusSamples == OpusCodec::FRAME_SIZE);
 
-    std::cout << "All C++ SyncWave Core, Crypto & Opus tests passed!\n";
+    // 7. Verify LFM CalibrationChirp cross-correlation detects shifted pulse at +50.0 ms within +-0.1 ms
+    std::vector<int16_t> chirpRef(CalibrationChirp::kChirpSamples);
+    CalibrationChirp::generateReferenceChirp(chirpRef.data(), chirpRef.size());
+    std::vector<int16_t> micCapture(48000, 0);
+    for (size_t i = 0; i < micCapture.size(); ++i) {
+        // Deterministic pseudo-noise background ~ +-350
+        micCapture[i] = static_cast<int16_t>(((i * 1103515245ULL + 12345ULL) % 701ULL) - 350);
+    }
+    const size_t injectLag = 9600; // 200.0 ms
+    for (size_t j = 0; j < chirpRef.size(); ++j) {
+        micCapture[injectLag + j] = static_cast<int16_t>(
+            micCapture[injectLag + j] + (chirpRef[j] / 2)
+        );
+    }
+    const auto chirpRes = CalibrationChirp::detectChirpOffset(micCapture.data(), micCapture.size(), 7200);
+    assert(std::abs(chirpRes.peakSampleIndex - static_cast<int32_t>(injectLag)) <= 2);
+    assert(chirpRes.confidenceRatio >= 5.0f);
+    assert(std::abs(chirpRes.measuredOffsetMs - 50.0f) < 0.25f);
+
+    std::cout << "All C++ SyncWave Core, Crypto, Opus & Chirp tests passed!\n";
     return 0;
 }

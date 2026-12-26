@@ -58,6 +58,8 @@ object NativeAudioBridge {
     external fun nativeGetLatestPeakRms(): Int
     external fun nativeSetAudioKey(keyBytes: ByteArray?, senderSlot: Int)
     external fun nativeGetSyncTelemetry(): LongArray?
+    external fun nativePlayCalibrationChirp(): Boolean
+    external fun nativeAnalyzeCalibrationRecording(recordedMono: ShortArray, expectedStartSample: Int): FloatArray?
 
     fun getSyncTelemetry(): NativeSyncTelemetry {
         if (!isLoaded) return NativeSyncTelemetry()

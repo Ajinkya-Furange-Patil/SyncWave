@@ -229,6 +229,16 @@
     <string name="mic_source_label">Pass the Mic</string>
     <string name="peer_speaker_role_btn">Speaker Role</string>
 
+    <!-- Phase 11: Acoustic Sync, Device Profiles & Silent-Disco Mode -->
+    <string name="silent_disco_title">Silent Disco Mode</string>
+    <string name="silent_disco_sub">Headphone party mode • Mutes phone speakers automatically</string>
+    <string name="silent_disco_chip">Silent Disco</string>
+    <string name="silent_disco_muted_banner">Silent Disco ON • Connect headphones to hear audio</string>
+    <string name="device_profiles_title">Sound Profiles &amp; Calibration</string>
+    <string name="device_profiles_sub">Auto-calibrate delay or tune Bluetooth &amp; Wired timing</string>
+    <string name="acoustic_calibrate_btn">Auto-Calibrate Sound</string>
+    <string name="auto_cal_join_toggle">Auto-calibrate first time joining a room</string>
+
     <!-- Live Sync Speed Check -->
     <string name="sync_lab_title">Sync Speed Check</string>
     <string name="sync_lab_sub">Real-time sync delay, packet stability &amp; speed test</string>

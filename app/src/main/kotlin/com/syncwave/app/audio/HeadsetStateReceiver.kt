@@ -13,14 +13,20 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.syncwave.app.model.AudioOutputType
+import com.syncwave.app.model.DetailedOutputType
 
 class HeadsetStateReceiver(
     private val context: Context,
-    private val onOutputChanged: (AudioOutputType, String) -> Unit
+    private val onOutputChanged: (AudioOutputType, String) -> Unit,
+    private val onDetailedOutputChanged: ((DetailedOutputType) -> Unit)? = null
 ) : BroadcastReceiver() {
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var registered = false
+
+    @Volatile
+    var currentDetailedOutput: DetailedOutputType = DetailedOutputType.SPEAKER
+        private set
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = evaluateAndNotify()
@@ -60,20 +66,40 @@ class HeadsetStateReceiver(
         val outputs = runCatching {
             audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         }.getOrNull() ?: emptyArray()
-        val headset = outputs.firstOrNull { dev ->
-            when (dev.type) {
+        val detailed = resolveDetailedOutput(outputs)
+        currentDetailedOutput = detailed
+        onOutputChanged(detailed.coarseType, detailed.label)
+        onDetailedOutputChanged?.invoke(detailed)
+    }
+
+    companion object {
+        private val TWS_KEYWORDS = listOf("buds", "pods", "tws", "earbud", "dots", "freebuds", "airpods")
+
+        fun classifyDeviceTypeAndName(deviceType: Int, productName: String?): DetailedOutputType? {
+            return when (deviceType) {
                 AudioDeviceInfo.TYPE_WIRED_HEADSET,
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
+                AudioDeviceInfo.TYPE_USB_HEADSET -> DetailedOutputType.WIRED_HEADSET
+                26, 27 -> DetailedOutputType.TWS_EARBUDS // BLE Audio Headset / Speaker (API 31+)
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> true
-                else -> dev.type == 26 || dev.type == 27 // BLE Headset / Speaker API 31+
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
+                    val lower = productName.orEmpty().lowercase()
+                    if (TWS_KEYWORDS.any { it in lower }) {
+                        DetailedOutputType.TWS_EARBUDS
+                    } else {
+                        DetailedOutputType.BLUETOOTH_A2DP
+                    }
+                }
+                else -> null
             }
         }
-        if (headset != null) {
-            onOutputChanged(AudioOutputType.HEADSET, "Headset")
-        } else {
-            onOutputChanged(AudioOutputType.SPEAKER, "Speaker")
+
+        fun resolveDetailedOutput(outputs: Array<AudioDeviceInfo>): DetailedOutputType {
+            for (dev in outputs) {
+                val mapped = classifyDeviceTypeAndName(dev.type, dev.productName?.toString())
+                if (mapped != null) return mapped
+            }
+            return DetailedOutputType.SPEAKER
         }
     }
 }

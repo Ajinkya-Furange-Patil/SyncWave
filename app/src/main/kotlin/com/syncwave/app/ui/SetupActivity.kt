@@ -36,11 +36,16 @@ class SetupActivity : AppCompatActivity() {
             finish()
         }
         binding.cardSetupOutput.setOnClickListener {
-            android.widget.Toast.makeText(
-                this,
-                "Audio output switches automatically between Speaker and Headset",
-                android.widget.Toast.LENGTH_SHORT
-            ).show()
+            com.syncwave.app.ui.widget.WaveyDialogs.showAction(
+                context = this,
+                title = getString(R.string.speaker_headset),
+                message = "SyncWave detects Speaker, Wired, Bluetooth & Earbuds automatically and supports Silent Disco Privacy & Auto-Calibration.",
+                positiveLabel = getString(R.string.acoustic_calibrate_btn),
+                negativeLabel = getString(R.string.ok_label)
+            ) {
+                startActivity(Intent(this, MainShellActivity::class.java).putExtra("action", "CALIBRATE"))
+                finish()
+            }
         }
         binding.cardSetupHistory.setOnClickListener {
             startActivity(Intent(this, SavedLogsActivity::class.java))

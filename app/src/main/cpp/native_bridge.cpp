@@ -1,3 +1,4 @@
+#include "CalibrationChirp.hpp"
 #include "OboePlaybackEngine.hpp"
 #include "UdpStreamSocket.hpp"
 #include <cmath>
@@ -238,6 +239,66 @@ Java_com_syncwave_app_audio_NativeAudioBridge_nativeGetSyncTelemetry(
     jlongArray arr = env->NewLongArray(13);
     if (arr) {
         env->SetLongArrayRegion(arr, 0, 13, out);
+    }
+    return arr;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativePlayCalibrationChirp(
+    JNIEnv* /*env*/, jobject /*thiz*/
+) {
+    if (!gOboe) {
+        gOboe = std::make_unique<syncwave::OboePlaybackEngine>(gRing);
+    }
+    gRing.reset();
+    if (!gOboe->isRunning()) {
+        if (!gOboe->start()) {
+            return JNI_FALSE;
+        }
+    }
+
+    std::vector<int16_t> mono(syncwave::CalibrationChirp::kChirpSamples);
+    syncwave::CalibrationChirp::generateReferenceChirp(mono.data(), mono.size());
+
+    const int64_t theta = gOboe->lastThetaMs();
+    const int64_t jitter = gOboe->lastJitterMs();
+    const int64_t userOffset = gOboe->lastUserOffsetMs();
+    const int64_t baseTs = syncwave::OboePlaybackEngine::bootTimeMs() - theta - jitter - userOffset + 20;
+
+    std::vector<int16_t> stereoBlock(syncwave::kFrameStereoSamples * 2);
+    const size_t blocks = syncwave::CalibrationChirp::kChirpSamples / syncwave::kFrameStereoSamples;
+    for (size_t b = 0; b < blocks; ++b) {
+        for (size_t i = 0; i < syncwave::kFrameStereoSamples; ++i) {
+            const int16_t s = mono[b * syncwave::kFrameStereoSamples + i];
+            stereoBlock[2 * i] = s;
+            stereoBlock[2 * i + 1] = s;
+        }
+        gRing.push(stereoBlock.data(), stereoBlock.size(), baseTs + static_cast<int64_t>(b) * 20LL);
+    }
+    return JNI_TRUE;
+}
+
+JNIEXPORT jfloatArray JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativeAnalyzeCalibrationRecording(
+    JNIEnv* env, jobject /*thiz*/, jshortArray recordedMono, jint expectedStartSample
+) {
+    jfloat out[3]{-1.0f, 0.0f, 0.0f};
+    if (recordedMono) {
+        const jsize len = env->GetArrayLength(recordedMono);
+        if (len > 0) {
+            std::vector<int16_t> buf(static_cast<size_t>(len));
+            env->GetShortArrayRegion(recordedMono, 0, len, buf.data());
+            const auto res = syncwave::CalibrationChirp::detectChirpOffset(
+                buf.data(), buf.size(), static_cast<int32_t>(expectedStartSample)
+            );
+            out[0] = static_cast<jfloat>(res.peakSampleIndex);
+            out[1] = res.confidenceRatio;
+            out[2] = res.measuredOffsetMs;
+        }
+    }
+    jfloatArray arr = env->NewFloatArray(3);
+    if (arr) {
+        env->SetFloatArrayRegion(arr, 0, 3, out);
     }
     return arr;
 }

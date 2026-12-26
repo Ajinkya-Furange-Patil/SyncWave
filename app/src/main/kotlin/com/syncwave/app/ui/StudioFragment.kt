@@ -27,6 +27,7 @@ class StudioFragment : Fragment(), RefreshableTab {
     private var maxOffsetMs = Constants.MAX_USER_OFFSET_MS
     private var pendingStaticPeaks: FloatArray? = null
     private var timingDrawerExpanded = false
+    private var suppressSilentDiscoChip = false
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -197,6 +198,15 @@ class StudioFragment : Fragment(), RefreshableTab {
                 if (isChecked) R.string.mic_ptt_active else R.string.mic_ptt_hold
             )
         }
+        binding.btnRunAcousticCal.setOnClickListener {
+            shell.openCalibrationManager()
+        }
+        binding.chipSilentDisco.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSilentDiscoChip) return@setOnCheckedChangeListener
+            shell.app.meshManager.setSilentDiscoMode(isChecked)
+            shell.coreService?.enforceSilentDiscoPrivacyGain()
+            refreshUi()
+        }
     }
 
     fun updateStaticWaveform(peaks: FloatArray) {
@@ -239,15 +249,29 @@ class StudioFragment : Fragment(), RefreshableTab {
             b.tvStudioDelayBanner.setBackgroundColor(
                 ContextCompat.getColor(requireContext(), R.color.sw_status_warning)
             )
+            b.tvStudioDelayBanner.setTextColor(
+                ContextCompat.getColor(requireContext(), R.color.sw_surface_white)
+            )
             b.tvStudioDelayBanner.text = getString(
                 R.string.studio_reconnecting_fmt,
                 teamCode,
                 shell.reconnectingAttempt.coerceAtLeast(1),
                 shell.reconnectingMaxAttempts
             )
+        } else if (shell.app.meshManager.isPrivacySpeakerMuted()) {
+            b.tvStudioDelayBanner.setBackgroundColor(
+                ContextCompat.getColor(requireContext(), R.color.sw_pastel_lavender)
+            )
+            b.tvStudioDelayBanner.setTextColor(
+                ContextCompat.getColor(requireContext(), R.color.sw_text_primary)
+            )
+            b.tvStudioDelayBanner.text = getString(R.string.silent_disco_muted_banner)
         } else {
             b.tvStudioDelayBanner.setBackgroundColor(
                 ContextCompat.getColor(requireContext(), R.color.sw_coral_primary)
+            )
+            b.tvStudioDelayBanner.setTextColor(
+                ContextCompat.getColor(context ?: return, R.color.sw_surface_white)
             )
             b.tvStudioDelayBanner.text = when {
                 !inSession -> getString(R.string.studio_no_session)
@@ -339,6 +363,9 @@ class StudioFragment : Fragment(), RefreshableTab {
                 View.GONE
             }
         b.chipMicHandsFree.isChecked = shell.coreService?.isMicHandsFree() == true
+        suppressSilentDiscoChip = true
+        b.chipSilentDisco.isChecked = shell.app.meshManager.silentDiscoEnabled
+        suppressSilentDiscoChip = false
     }
 
     override fun onResume() {

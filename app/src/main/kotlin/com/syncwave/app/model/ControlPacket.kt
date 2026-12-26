@@ -46,6 +46,8 @@ data class ControlPacket(
         const val TYPE_DJ_REVOKE = "DJ_REVOKE"
         const val TYPE_ROOM_ROSTER = "ROOM_ROSTER"
         const val TYPE_ZONE_ROLE = "ZONE_ROLE"
+        const val TYPE_CALIBRATION_CHIRP = "CALIBRATION_CHIRP"
+        const val TYPE_CALIBRATION_PROFILE = "CALIBRATION_PROFILE"
         const val TYPE_SESSION_ENDED = "SESSION_ENDED"
         const val TYPE_ERROR_REJECT = "ERROR_REJECT"
 
