@@ -645,13 +645,14 @@ class HttpAudioSidecarServer(
             } else {
                 "Note: Host is sharing $abiLabel while your browser reported $requestedAbi. Install should still prompt if compatible, or use the GitHub link below."
             }
-            val deepLinkUrl = if (cleanCode.isNotBlank()) {
-                val base = "syncwave://join?code=${escapeHtml(cleanCode)}"
-                val withHost = if (hostJoinIp.isNotBlank()) "$base&host=${escapeHtml(hostJoinIp)}&port=${Constants.TCP_CONTROL_PORT}" else base
+            val rawDeepLink = if (cleanCode.isNotBlank()) {
+                val base = "syncwave://join?code=$cleanCode"
+                val withHost = if (hostJoinIp.isNotBlank()) "$base&host=$hostJoinIp&port=${Constants.TCP_CONTROL_PORT}" else base
                 "$withHost&ref=qr_invite"
             } else {
                 "syncwave://join"
             }
+            val deepLinkUrl = escapeHtml(rawDeepLink)
             val downloadHref = if (requestedAbi != "universal") {
                 "/get/apk?abi=${escapeHtml(requestedAbi)}"
             } else {

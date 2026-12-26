@@ -214,6 +214,10 @@ class SyncWaveMeshManager(
     var friendsJoinedViaInvite: Int = 0
         private set
 
+    @Volatile
+    var lastInvitedPeerName: String = ""
+        private set
+
     fun totalFriendsJoinedViaInvite(): Int {
         return context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(Constants.PREF_TOTAL_INVITE_JOINS, 0)
@@ -827,6 +831,7 @@ class SyncWaveMeshManager(
 
     fun stopSession(broadcastEnd: Boolean = true) {
         friendsJoinedViaInvite = 0
+        lastInvitedPeerName = ""
         suppressAutoRejoin = true
         awaitingWifiReturn = false
         isReconnecting = false
@@ -2312,6 +2317,7 @@ class SyncWaveMeshManager(
 
     private fun recordInviteReferralAccepted(deviceName: String) {
         val sessionInvites = ++friendsJoinedViaInvite
+        lastInvitedPeerName = deviceName
         val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
         val totalInvites = prefs.getInt(Constants.PREF_TOTAL_INVITE_JOINS, 0) + 1
         prefs.edit().putInt(Constants.PREF_TOTAL_INVITE_JOINS, totalInvites).apply()

@@ -409,10 +409,16 @@ class TeamFragment : Fragment(), RefreshableTab {
             val completedApk = shell.coreService?.latestApkDownloadProgress()?.completedDownloads ?: 0
             if (sessionInvites > 0 || completedApk > 0) {
                 b.tvInviteBadge.visibility = View.VISIBLE
-                b.tvInviteBadge.text = if (sessionInvites > 0) {
-                    "🎉 $sessionInvites friend${if (sessionInvites == 1) "" else "s"} joined via invite"
-                } else {
-                    "APK shared $completedApk time${if (completedApk == 1) "" else "s"} offline"
+                val latestName = mesh.lastInvitedPeerName
+                b.tvInviteBadge.text = when {
+                    sessionInvites == 1 && latestName.isNotBlank() ->
+                        getString(R.string.invite_celebrate_fmt, latestName)
+                    sessionInvites > 1 && latestName.isNotBlank() ->
+                        "🎉 $sessionInvites friends joined via invite (latest: $latestName)"
+                    sessionInvites > 0 ->
+                        "🎉 $sessionInvites friend${if (sessionInvites == 1) "" else "s"} joined via invite"
+                    else ->
+                        "APK shared $completedApk time${if (completedApk == 1) "" else "s"} offline"
                 }
             } else {
                 b.tvInviteBadge.visibility = View.GONE
