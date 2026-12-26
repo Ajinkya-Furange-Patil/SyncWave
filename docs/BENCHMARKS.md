@@ -49,3 +49,26 @@
 | *Pending Phase 6 two-phone capture* | Wi-Fi 5 GHz | Live AEAD (50 ms) | 2 | TBD | TBD | — | TBD | TBD |
 | *Pending Phase 6 two-phone capture* | Mobile Hotspot | Live AEAD (50 ms) | 2 | TBD | TBD | — | TBD | TBD |
 | *Pending Phase 6 two-phone capture* | Wi-Fi 5 GHz | Local Track (N/A) | 2 | TBD | — | TBD | TBD | TBD |
+
+---
+
+## 4. Mixed-OEM 5+ Device Test Matrix (Phase 8 Target)
+
+Record heterogeneous device pairs across OEM battery managers and Android versions (12–15):
+
+| Device Pair / Group | Android Versions | Transport | Packet Loss % | Clock Skew P95 | Rejoin Time (Walk-Out) | Dynamic Jitter Range | Notes |
+|---|---|---|---|---|---|---|---|
+| *Pixel / Samsung Flagship* | Android 14 / 15 | Wi-Fi 5 GHz | TBD | TBD | TBD | TBD | Baseline |
+| *Samsung OneUI <-> Xiaomi HyperOS* | Android 13 / 14 | Mobile Hotspot | TBD | TBD | TBD | TBD | Verify OEM banner fixed sleep |
+| *OnePlus / Moto <-> Redmi / Realme Budget* | Android 12 / 14 | Instant Hotspot | TBD | TBD | TBD | TBD | Verify 2.4 GHz / adaptive buffer |
+| *4-Phone Multi-Speaker Room* | Mixed 12–15 | Shared Wi-Fi | TBD | TBD | TBD | TBD | `DJ_TOKEN` handoff latency |
+
+---
+
+## 5. Audacity Dual-Mic Acoustic Waveform Proof Guide
+
+To publish visual proof alongside telemetry CSVs:
+1. Place Phone A (Host) and Phone B (Member) 20 cm apart in a quiet room.
+2. Start a `120 BPM` click track or sharp percussion loop on SyncWave (`Local Track Sync` or `Live App Sound`).
+3. Record both speakers simultaneously using a USB stereo mic / recorder in **Audacity** at `48 kHz`.
+4. Zoom to millisecond scale (`View -> Zoom -> Selection`), measure peak-to-peak onset offset ($\Delta t$ ms) between left/right speaker bursts, and save the annotated screenshot under `docs/demos/`.

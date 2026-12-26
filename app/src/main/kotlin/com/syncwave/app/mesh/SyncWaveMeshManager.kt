@@ -27,6 +27,7 @@ import com.syncwave.app.sync.ClockSyncProtocol
 import com.syncwave.app.sync.NetworkStabilitySnapshot
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
+import com.syncwave.app.util.RadioCheckHelper
 import com.syncwave.app.widget.SyncWaveWidgetProvider
 import org.json.JSONArray
 import org.json.JSONObject
@@ -497,6 +498,8 @@ class SyncWaveMeshManager(
             appendLine("Local IPs: $ifaces")
             appendLine("Hotspot AP: ${snap.instantHotspotSsid.ifBlank { if (transport.networkHelper.hasHotspotInterfaceActive()) "Phone Hotspot Active" else "Off" }}")
             appendLine("Wi-Fi Binding: ${if (snap.wifiBound) "Bound to local Wi-Fi" else "System default"}")
+            appendLine("Wi-Fi Band: ${RadioCheckHelper.getWifiBandInfo(context).bandLabel}")
+            appendLine("Network Signal: ${latestStabilitySnapshot.formatSummaryLabel()}")
             appendLine("Gateways Probed: ${snap.gateways.joinToString(", ")}")
             appendLine("TCP Control (${Constants.TCP_CONTROL_PORT}): ${if (snap.tcpServerListening) "Listening" else if (snap.connectedSocketCount > 0) "Connected (${snap.connectedSocketCount})" else "Not listening"}")
             appendLine("mDNS (NsdManager): ${snap.nsdStatus}")

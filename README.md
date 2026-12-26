@@ -20,15 +20,16 @@ Unlike one-to-many raw screen/audio cast apps, SyncWave solves **sample-aligned 
 
 ---
 
-## Key Capabilities (`v3.4.0`)
+## Key Capabilities (`v3.6.0`–`v3.8.0`)
 
 | Area | Details |
 |---|---|
 | **Discovery & Pairing** | Direct `SW3\|` QR scan (`RoomQrCodec`), `NsdManager` mDNS (`_syncwave._tcp.`), UDP `45456` beacon, and 1-tap **Instant Hotspot** (`LocalOnlyHotspot` + `WifiNetworkSpecifier`) with `bindProcessToNetwork` Wi-Fi isolation |
+| **Multi-Brand Reliability** | Xiaomi/Samsung/Vivo/Oppo/OnePlus OEM battery survival shield (`OemBatteryHelper` + Home banner), OS-blocked capture detection banner, 3-attempt Wi-Fi walk-out auto-rejoin (`1s → 3s → 7s`), 5 GHz → 2.4 GHz → Hotspot fallback guidance, and adaptive jitter buffering (`35–120 ms`) |
 | **Security & Admission** | Ephemeral **ECDH P-256** + **HMAC-SHA256** challenge-response + **HKDF-SHA256**, **RFC 8439 ChaCha20-Poly1305** on TCP `45455` (`FRAME_ENC`) and C++17 UDP `45454` (`1,010 B` packets + 64-frame sliding replay bitmap), plus Host **Ask Host / Open / Key Locked** access modes ([`SECURITY.md`](./SECURITY.md)) |
-| **Built-in Telemetry & Sync Lab** | Live C++ `JitterClockResampler` / `UdpStreamSocket` counters (`nativeGetSyncTelemetry()`), `MediaPlayer` start delta & drift readout, `15s`/`60s` empirical recorder, Markdown & `FileProvider` CSV export ([`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md)) |
+| **Built-in Telemetry & Sync Speed Check** | Live C++ `JitterClockResampler` / `UdpStreamSocket` counters (`nativeGetSyncTelemetry()`), `MediaPlayer` start delta & drift readout, `15s`/`60s` empirical recorder, Markdown & `FileProvider` CSV export ([`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md)) |
 | **Browser Sidecar & Quick Controls** | Opt-in HTML5/WAV LAN receiver at `http://<host-ip>:45457/` (clearly marked unencrypted), Android **Quick Settings Tile**, and **Home Screen Widget** |
-| **Privacy & Footprint** | `<= 5.0 MB` `arm64-v8a` R8 release APK (`16 KB` ELF page aligned), `0 B` live audio disk cache, `allowBackup="false"`, zero analytics/trackers |
+| **Privacy & Reproducibility** | `<= 5.0 MB` `arm64-v8a` R8 release APK (`16 KB` ELF page aligned), `dependenciesInfo = false` for **F-Droid / IzzyOnDroid / Obtainium** (`metadata/com.syncwave.app.yml`), `0 B` live audio disk cache, `allowBackup="false"` |
 
 ---
 

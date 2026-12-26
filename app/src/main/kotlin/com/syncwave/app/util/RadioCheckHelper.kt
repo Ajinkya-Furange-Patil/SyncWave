@@ -10,6 +10,12 @@ import android.os.Build
 import androidx.core.location.LocationManagerCompat
 import com.syncwave.app.mesh.RoomQrCodec
 
+data class WifiBandInfo(
+    val bandLabel: String,
+    val frequencyMhz: Int,
+    val is5GhzOrHigher: Boolean
+)
+
 data class RadioStatus(
     val wifiEnabled: Boolean,
     val hasLocalNetwork: Boolean,
@@ -83,5 +89,27 @@ object RadioCheckHelper {
     fun isOsLocationEnabled(context: Context): Boolean {
         val locMgr = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         return locMgr != null && LocationManagerCompat.isLocationEnabled(locMgr)
+    }
+
+    fun getWifiBandInfo(context: Context): WifiBandInfo {
+        val appCtx = context.applicationContext
+        val wifiMgr = appCtx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        if (isWifiApEnabledSafe(wifiMgr) ||
+            runCatching { RoomQrCodec.getLocalInterfaceIps() }
+                .getOrDefault(emptyList())
+                .any { RoomQrCodec.isHotspotInterfaceName(it.ifaceName) }
+        ) {
+            return WifiBandInfo("Hotspot", 0, false)
+        }
+        @Suppress("DEPRECATION")
+        val freq = runCatching { wifiMgr?.connectionInfo?.frequency ?: 0 }.getOrDefault(0)
+        return classifyFrequencyMhz(freq)
+    }
+
+    fun classifyFrequencyMhz(freqMhz: Int): WifiBandInfo = when {
+        freqMhz >= 5925 -> WifiBandInfo("6 GHz Wi-Fi", freqMhz, true)
+        freqMhz >= 4900 -> WifiBandInfo("5 GHz Wi-Fi", freqMhz, true)
+        freqMhz in 2400..2500 -> WifiBandInfo("2.4 GHz Wi-Fi", freqMhz, false)
+        else -> WifiBandInfo("Wi-Fi", freqMhz, false)
     }
 }

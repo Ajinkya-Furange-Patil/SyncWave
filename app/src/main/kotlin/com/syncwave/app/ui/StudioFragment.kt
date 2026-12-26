@@ -13,6 +13,7 @@ import com.syncwave.app.R
 import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.databinding.FragmentStudioBinding
 import com.syncwave.app.model.ShareMode
+import com.syncwave.app.sync.QualityTier
 import com.syncwave.app.ui.widget.ReliabilityBannerManager
 import com.syncwave.app.util.Constants
 
@@ -218,10 +219,16 @@ class StudioFragment : Fragment(), RefreshableTab {
                 else -> {
                     val measuredRtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
                         ?: shell.app.meshManager.clockSync.lastRttMs
-                    if (measuredRtt > 0L) {
+                    val baseStatus = if (measuredRtt > 0L) {
                         getString(R.string.studio_status_fmt, peerCount + 1, measuredRtt)
                     } else {
                         getString(R.string.studio_measuring_fmt, peerCount + 1)
+                    }
+                    val stability = shell.app.meshManager.latestStabilitySnapshot
+                    if (stability.qualityTier == QualityTier.WEAK) {
+                        "$baseStatus • ${stability.formatSummaryLabel()}"
+                    } else {
+                        baseStatus
                     }
                 }
             }

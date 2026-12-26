@@ -41,34 +41,34 @@ flowchart TD
 
 #### 8.1 Root Gradle Wrapper Setup
 - [x] Verify `gradlew`, `gradlew.bat` exist in repo root
-- [ ] Add `gradle/wrapper/gradle-wrapper.jar`
-- [ ] Add `gradle/wrapper/gradle-wrapper.properties`
-- [ ] Update `.gitignore` to include wrapper files
-- [ ] Test clean build: `./gradlew assembleRelease`
-- [ ] Document build instructions in `CONTRIBUTING.md`
+- [ ] Add `gradle/wrapper/gradle-wrapper.jar` *(omitted intentionally per F-Droid reproducibility policy; see `CONTRIBUTING.md`)*
+- [x] Add `gradle/wrapper/gradle-wrapper.properties` *(aligned to Gradle 8.9)*
+- [x] Update `.gitignore` to exclude temporary build outputs while keeping wrapper scripts
+- [x] Verify clean build: `gradle assembleRelease` / `gradle assembleDebug` (CI & signed `v3.6.0` verified)
+- [x] Document build instructions in `CONTRIBUTING.md`
 
 #### 8.2 Benchmarking Infrastructure
-- [ ] Create `docs/BENCHMARKS.md` comprehensive template
-- [ ] Implement automated benchmark data collection
-- [ ] Add mixed-OEM test matrix structure
-- [ ] Create benchmark CSV export enhancement
-- [ ] Add Audacity screenshot guide
+- [x] Create `docs/BENCHMARKS.md` comprehensive template
+- [x] Implement automated benchmark data collection (`SyncBenchmarkActivity` / `SyncBenchmarkRecorder`)
+- [x] Add mixed-OEM test matrix structure (`docs/BENCHMARKS.md` Section 4)
+- [x] Create benchmark CSV export enhancement (added `effective_jitter_ms`)
+- [x] Add Audacity screenshot guide (`docs/demos/README.md` & `docs/BENCHMARKS.md` Section 5)
 
 #### 8.3 Demo Assets
-- [ ] Record 20-30s live demo video (table-top setup)
+- [ ] Record 20-30s live demo video (table-top setup — hardware capture pending)
 - [ ] Create animated GIF showing:
   - Side-by-side phones playing synchronized beat
   - QR code scanning to join
   - DJ_TOKEN handoff visual
-- [ ] Add demo assets to `docs/demos/`
-- [ ] Update README.md with embedded demo
+- [x] Add demo capture script/guide to `docs/demos/README.md`
+- [ ] Update README.md with embedded demo GIF after hardware recording
 
 #### 8.4 Distribution Preparation
-- [ ] Verify `dependenciesInfo { includeInApk = false }`
-- [ ] Create IzzyOnDroid submission metadata
-- [ ] Prepare F-Droid metadata structure
-- [ ] Generate Obtainium-compatible release tags
-- [ ] Create SHA-256 checksums for releases
+- [x] Verify `dependenciesInfo { includeInApk = false }`
+- [x] Create IzzyOnDroid / F-Droid submission metadata (`metadata/com.syncwave.app.yml`)
+- [x] Prepare F-Droid `fastlane/metadata/android/en-US/` structure
+- [x] Generate Obtainium-compatible release tags (`v3.0.0`–`v3.6.0`)
+- [x] Create SHA-256 checksums for releases (`SHA256SUMS.txt` automated in GitHub Actions)
 
 **Traces To:** Strategic Move #5 (Proof & Distribution)  
 **Exit Gate:** Clean build from scratch, demo video in README, IzzyOnDroid submission ready
@@ -82,37 +82,37 @@ flowchart TD
 ### Tasks
 
 #### 9.1 Silent-Capture Detection Enhancement
-- [ ] Add zero-energy buffer detection in `UniversalCaptureEngine`
-- [ ] Implement 500ms sustained silence threshold
-- [ ] Create clear UI banner: "This app blocks live capture"
-- [ ] List compatible apps: YouTube, Browser, Local Files
-- [ ] Add detection telemetry to Sync Lab
+- [x] Add zero-energy buffer detection in `UniversalCaptureEngine` & `AudioSourceMonitor`
+- [x] Implement sustained silence (`1500 ms` standby / `2000 ms` OS-blocked threshold per `TRD-CAP`)
+- [x] Create & integrate clear UI banner (`banner_capture_blocked.xml` + `ReliabilityBannerManager` in `StudioFragment`)
+- [x] List compatible apps: YouTube, Browser, Local Files, Spotify, Instagram
+- [x] Add detection telemetry to Sync Speed Check (`SyncBenchmarkActivity` + `SyncWaveMeshManager.captureBlockedCount`)
 
 #### 9.2 OEM Background Survival Shield
-- [ ] Acquire `WifiManager.WIFI_MODE_FULL_LOW_LATENCY` (API 29+)
-- [ ] Implement partial `WakeLock` while room is live
-- [ ] Detect aggressive battery killers:
+- [x] Acquire `WifiManager.WIFI_MODE_FULL_LOW_LATENCY` (API 29+)
+- [x] Implement partial `WakeLock` while room is live
+- [x] Detect aggressive battery killers:
   - Xiaomi/HyperOS
   - Realme/ColorOS
   - Vivo/FunTouch
   - Samsung/OneUI
-- [ ] Create one-tap pre-flight prompt with deep-link to settings
-- [ ] Add OEM-specific battery optimization guides
+- [x] Create one-tap pre-flight prompt & Home banner (`HomeFragment` + `ProfileFragment` + `MainShellActivity`) with deep-link to settings
+- [x] Add OEM-specific battery optimization guides (`UserManualActivity` Section 7)
 
 #### 9.3 Walk-Out / Auto-Rejoin Catch-Up
-- [ ] Implement Wi-Fi connection state monitoring
-- [ ] Add automatic reconnection logic (3 retry attempts)
-- [ ] Implement fast clock re-sync (< 2s catch-up)
-- [ ] Add "Reconnecting..." UI state
-- [ ] Test stress scenario: walk to another room and back
-- [ ] Add connection resilience metrics to Sync Lab
+- [x] Implement Wi-Fi connection state monitoring (`LocalNetworkHelper.startWifiMonitor`)
+- [x] Add automatic reconnection logic (3 retry attempts via `LanMeshTransport.startJoiningFastReconnect`)
+- [x] Implement fast clock re-sync (< 2s catch-up via immediate calibration burst)
+- [x] Add "Reconnecting..." UI state (`TeamFragment`, `StudioFragment` & FGS notification)
+- [ ] Test stress scenario: walk to another room and back *(logic tested in `Phase9ReliabilityTest`; physical multi-room test pending hardware)*
+- [x] Add connection resilience metrics to Sync Speed Check (`Auto-rejoins`, `Protected blocks`)
 
 #### 9.4 Connection Stability Enhancements
-- [ ] Implement exponential backoff for retries
-- [ ] Add network quality indicators in UI
-- [ ] Create fallback cascade (5GHz → 2.4GHz → Hotspot)
-- [ ] Add packet loss recovery statistics
-- [ ] Implement jitter buffer auto-adjustment
+- [x] Implement exponential backoff for retries (`1s → 3s → 7s`)
+- [x] Add network quality indicators in UI (`TeamFragment`, `StudioFragment`, `SyncBenchmarkActivity`)
+- [x] Create fallback cascade (`5 GHz → 2.4 GHz → Hotspot` detection in `RadioCheckHelper` & fallback prompt in `MemberJoinActivity` / `TeamFragment`)
+- [x] Add packet loss recovery statistics (`NativeSyncTelemetry.plcFrames` & windowed loss %)
+- [x] Implement jitter buffer auto-adjustment (`AdaptiveJitterController`: `35–120 ms`)
 
 **Traces To:** Strategic Move #4 (Reliability)  
 **Exit Gate:** 60-minute stress test passes on 3+ OEM brands, reconnection < 2s

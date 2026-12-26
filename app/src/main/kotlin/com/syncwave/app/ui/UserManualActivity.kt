@@ -156,6 +156,27 @@ class UserManualActivity : AppCompatActivity() {
                         "Open Profile -> Keep Playing in Background and allow SyncWave to stay active while locked."
                     )
                 )
+            ),
+            ManualSection(
+                tag = "7 • BRAND BATTERY GUIDES",
+                heading = "Stop Xiaomi, Samsung, Vivo & Realme from Pausing Sync",
+                subtitle = "One-time settings so music never stops with the screen off",
+                headerColorRes = R.color.sw_pastel_pink,
+                steps = listOf(
+                    ManualStep(
+                        "Xiaomi / Redmi / POCO (HyperOS / MIUI)",
+                        "Open App Info -> Battery saver -> select 'No restrictions' and enable 'Autostart'."
+                    ),
+                    ManualStep(
+                        "Samsung (OneUI)",
+                        "Open App Info -> Battery -> select 'Unrestricted', and remove SyncWave from 'Sleeping apps'."
+                    ),
+                    ManualStep(
+                        "Vivo / Oppo / Realme / OnePlus",
+                        "Open App Info -> Battery usage -> allow 'Background activity' and 'Auto-launch'."
+                    )
+                ),
+                tipNote = "Fallback Tip: If shared 5 GHz router Wi-Fi drops or isolates friends, switch both phones to 2.4 GHz Wi-Fi or Host Mobile / Quick Hotspot."
             )
         )
 

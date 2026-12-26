@@ -110,7 +110,11 @@ class MemberJoinActivity : AppCompatActivity() {
 
             override fun onDiscoveryTimedOut() {
                 binding.pbConnecting.visibility = View.GONE
-                binding.tvJoinStatus.setText(R.string.team_not_found_retry)
+                val band = RadioCheckHelper.getWifiBandInfo(this@MemberJoinActivity)
+                binding.tvJoinStatus.setText(
+                    if (band.is5GhzOrHigher) R.string.team_not_found_5ghz_fallback
+                    else R.string.team_not_found_retry
+                )
                 binding.btnConnectMesh.isEnabled = true
                 binding.btnScanRoomQr.isEnabled = true
             }

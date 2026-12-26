@@ -152,7 +152,8 @@ class SyncBenchmarkActivity : AppCompatActivity() {
             hardSnaps = native.hardSnaps,
             localDriftMs = localPlayer?.lastLocalDriftMs ?: 0L,
             localScheduleErrMs = localPlayer?.lastScheduleErrorMs ?: 0L,
-            pssMb = pssMb
+            pssMb = pssMb,
+            effectiveJitterMs = mesh.activeJitterMs
         )
     }
 

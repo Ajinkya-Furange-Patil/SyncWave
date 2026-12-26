@@ -376,8 +376,10 @@ class TeamFragment : Fragment(), RefreshableTab {
                     val ipLabel = localIps.firstOrNull() ?: "Preparing…"
                     "Hotspot: ${mesh.instantHotspotSsid} • Pass: ${mesh.instantHotspotPassphrase} • $ipLabel"
                 }
-                localIps.isNotEmpty() ->
-                    "Room Code: $code • Ready on Wi-Fi (Tap for details)"
+                localIps.isNotEmpty() -> {
+                    val band = com.syncwave.app.util.RadioCheckHelper.getWifiBandInfo(requireContext()).bandLabel
+                    "Room Code: $code • $band (Tap for details)"
+                }
                 else ->
                     getString(R.string.host_no_lan_ip_hint)
             }

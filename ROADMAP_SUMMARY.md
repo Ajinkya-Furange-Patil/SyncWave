@@ -23,34 +23,30 @@
 - ChaCha20-Poly1305 encryption
 - Sync Lab benchmarking tools
 
-### 🟡 Phase 8: v3.7.0 — Foundation & Proof (20% complete)
+### 🟢 Phase 8: v3.7.0 — Foundation & Proof (80% complete — Infra & Metadata Ready)
 **Goal:** Establish credibility and F-Droid readiness
 
 **Completed:**
-- ✅ Strategic roadmap created
-- ✅ Gradle wrapper verified
-- ✅ DependenciesInfo disabled
+- ✅ Strategic roadmap, mixed-OEM matrix, & Audacity waveform capture guide (`docs/BENCHMARKS.md`)
+- ✅ Gradle wrapper aligned to 8.9 & `CONTRIBUTING.md` updated
+- ✅ DependenciesInfo disabled, `fastlane/metadata`, & `metadata/com.syncwave.app.yml` ready
+- ✅ CSV telemetry export enhanced with `effective_jitter_ms` & demo capture script (`docs/demos/README.md`)
 
-**In Progress:**
-- 🟡 Comprehensive benchmarking template
-- 🟡 Demo video & GIF creation
-- 🟡 IzzyOnDroid submission prep
+**Pending Physical Capture:**
+- ⏳ Record 20–30s multi-phone video/GIF & run mixed-OEM device matrix
 
-### 🟡 Phase 9: v3.8.0 — Reliability (15% complete)
+### 🟢 Phase 9: v3.8.0 — Reliability (95% complete — Code Complete, Stress Test Pending)
 **Goal:** Bulletproof multi-brand device compatibility
 
 **Completed:**
-- ✅ Enhanced silent-capture detection with duration tracking
-- ✅ OEM battery optimization helper (Xiaomi/Samsung/Vivo/etc.)
+- ✅ Enhanced silent-capture detection, blocked-capture Studio banner & Sync Speed Check telemetry
+- ✅ OEM battery killer helper, Home banner, Profile/Host prompt & User Manual brand guides
+- ✅ `WIFI_MODE_FULL_LOW_LATENCY` + partial `WakeLock` for active rooms
+- ✅ Wi-Fi monitor & 3-attempt exponential-backoff walk-out auto-rejoin + fast clock resync + `"Reconnecting…"` UI
+- ✅ Windowed packet-loss stats, `5 GHz -> 2.4 GHz -> Hotspot` band fallback cascade & adaptive jitter (`35–120 ms`)
 
-**In Progress:**
-- 🟡 UI banner for blocked capture apps
-- 🟡 Wi-Fi LOW_LATENCY mode implementation
-- 🟡 Partial WakeLock for active rooms
-
-**Not Started:**
-- ⏳ Walk-out/rejoin auto-catch-up
-- ⏳ Connection stability enhancements
+**Pending Physical Hardware Field Verification:**
+- ⏳ Multi-room walk-out stress test on physical devices
 
 ### 🟡 Phase 10: v3.9.0 — Audio Quality (7% complete)
 **Goal:** Noticeably upgrade sound quality

@@ -26,9 +26,14 @@ cmake -S app/src/main/cpp -B build-host-tests -DBUILD_HOST_TESTS=ON
 cmake --build build-host-tests --parallel
 ctest --test-dir build-host-tests --output-on-failure
 
-# 2. Android JVM + Robolectric Unit Tests & Lint (requires Android SDK + NDK 26.3.11579264)
-./gradlew testDebugUnitTest lintDebug
+# 2. Android JVM + Robolectric Unit Tests & Lint (requires Android SDK + NDK 28.2.13676358 + Java 17)
+gradle testDebugUnitTest lintDebug
+
+# 3. Release APK build (F-Droid / CI parity; Gradle 8.9)
+gradle assembleRelease
 ```
+
+> **Note on Gradle Wrapper:** `gradlew`, `gradlew.bat`, and `gradle/wrapper/gradle-wrapper.properties` (Gradle `8.9`) are tracked in the repo while binary `gradle-wrapper.jar` is omitted intentionally for **F-Droid / IzzyOnDroid** reproducible source scanning. Use system `gradle` (`8.9`) or run `gradle wrapper` locally before `./gradlew`.
 
 ## 3. Coding & Documentation Rules
 1. Follow [`SECURITY.md`](./SECURITY.md) — never open outbound WAN connections or log session keys/secrets.

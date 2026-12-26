@@ -1,5 +1,6 @@
 package com.syncwave.app.sync
 
+import com.syncwave.app.util.Constants
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
@@ -20,7 +21,8 @@ data class BenchmarkSample(
     val hardSnaps: Long,
     val localDriftMs: Long,
     val localScheduleErrMs: Long,
-    val pssMb: Double
+    val pssMb: Double,
+    val effectiveJitterMs: Int = Constants.DEFAULT_JITTER_MS
 )
 
 data class MetricDistribution(
@@ -252,17 +254,17 @@ class SyncBenchmarkRecorder(val targetDurationSec: Int) {
             sb.appendLine(
                 "elapsed_s,rtt_ms,theta_ms,live_err_ms,ring_fill_ms,rx_packets,lost_packets," +
                     "auth_rejects,plc_frames,resample_drops,resample_inserts,hard_snaps," +
-                    "local_drift_ms,local_start_delta_ms,pss_mb"
+                    "local_drift_ms,local_start_delta_ms,pss_mb,effective_jitter_ms"
             )
             samples.forEach { s ->
                 sb.appendLine(
                     String.format(
                         Locale.US,
-                        "%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f",
+                        "%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%d",
                         s.elapsedSec, s.rttMs, s.thetaMs, s.liveErrMs, s.ringFillMs,
                         s.rxPackets, s.lostPackets, s.authRejectPackets, s.plcFrames,
                         s.resampleDrops, s.resampleInserts, s.hardSnaps,
-                        s.localDriftMs, s.localScheduleErrMs, s.pssMb
+                        s.localDriftMs, s.localScheduleErrMs, s.pssMb, s.effectiveJitterMs
                     )
                 )
             }

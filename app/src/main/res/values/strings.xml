@@ -23,6 +23,7 @@
     <string name="room_key_required_prompt">This room needs a passcode. Type it above or scan your friend\'s QR code.</string>
     <string name="searching_team_fmt">Joining Room %1$s…</string>
     <string name="team_not_found_retry">Could not find that room. Make sure both phones are on the same Wi-Fi or Host Hotspot, or scan the QR code again.</string>
+    <string name="team_not_found_5ghz_fallback">No room found on 5 GHz Wi-Fi. Some routers block phone-to-phone links — switch both phones to 2.4 GHz Wi-Fi or use Phone / Quick Hotspot.</string>
 
     <!-- Quick Setup -->
     <string name="pick_your_setup">Quick Setup</string>

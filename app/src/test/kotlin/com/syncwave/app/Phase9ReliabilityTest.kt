@@ -7,15 +7,20 @@ import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Looper
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.syncwave.app.model.ControlPacket
 import com.syncwave.app.sync.AdaptiveJitterController
+import com.syncwave.app.sync.BenchmarkSample
 import com.syncwave.app.sync.QualityTier
+import com.syncwave.app.sync.SyncBenchmarkRecorder
 import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.ui.StudioFragment
 import com.syncwave.app.ui.TeamFragment
+import com.syncwave.app.ui.UserManualActivity
 import com.syncwave.app.ui.widget.ReliabilityBannerManager
 import com.syncwave.app.util.Constants
+import com.syncwave.app.util.RadioCheckHelper
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -214,5 +219,49 @@ class Phase9ReliabilityTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertFalse(app.meshManager.isReconnecting)
         assertEquals("", app.meshManager.currentTeamCode)
+    }
+
+    @Test
+    fun `Phase 8-9 Wi-Fi band classification, OEM manual section, CSV jitter column & diagnostics work cleanly`() {
+        val fiveGhz = RadioCheckHelper.classifyFrequencyMhz(5180)
+        assertTrue(fiveGhz.is5GhzOrHigher)
+        assertEquals("5 GHz Wi-Fi", fiveGhz.bandLabel)
+
+        val twoFourGhz = RadioCheckHelper.classifyFrequencyMhz(2437)
+        assertFalse(twoFourGhz.is5GhzOrHigher)
+        assertEquals("2.4 GHz Wi-Fi", twoFourGhz.bandLabel)
+
+        val manual = Robolectric.buildActivity(UserManualActivity::class.java).setup().get()
+        assertTrue(manual.findViewById<LinearLayout>(R.id.manualSectionsContainer).childCount >= 7)
+
+        val csv = SyncBenchmarkRecorder.buildCsv(
+            listOf(
+                BenchmarkSample(
+                    elapsedSec = 1.0,
+                    rttMs = 5L,
+                    thetaMs = 0L,
+                    liveErrMs = 2L,
+                    ringFillMs = 50L,
+                    rxPackets = 100L,
+                    lostPackets = 0L,
+                    authRejectPackets = 0L,
+                    plcFrames = 0L,
+                    resampleDrops = 0L,
+                    resampleInserts = 0L,
+                    hardSnaps = 0L,
+                    localDriftMs = 0L,
+                    localScheduleErrMs = 0L,
+                    pssMb = 40.0,
+                    effectiveJitterMs = 80
+                )
+            )
+        )
+        assertTrue(csv.lines().first().endsWith(",effective_jitter_ms"))
+        assertTrue(csv.lines()[1].endsWith(",80"))
+
+        val app = RuntimeEnvironment.getApplication() as SyncWaveApplication
+        val report = app.meshManager.getDiagnosticsReport()
+        assertTrue(report.contains("Wi-Fi Band:"))
+        assertTrue(report.contains("Network Signal:"))
     }
 }

@@ -1,0 +1,30 @@
+Categories:
+  - Multimedia
+  - Connectivity
+License: Apache-2.0
+AuthorName: Mst. Ajinkya Nitesh Furange
+SourceCode: https://github.com/Ajinkya-Furange-Patil/SyncWave
+IssueTracker: https://github.com/Ajinkya-Furange-Patil/SyncWave/issues
+Changelog: https://github.com/Ajinkya-Furange-Patil/SyncWave/releases
+
+AutoName: SyncWave
+Summary: Offline synchronized multi-phone audio speaker mesh over local Wi-Fi & Hotspot
+
+RepoType: git
+Repo: https://github.com/Ajinkya-Furange-Patil/SyncWave.git
+
+Builds:
+  - versionName: '3.6.0'
+    versionCode: 22
+    commit: v3.6.0
+    subdir: app
+    gradle:
+      - yes
+    ndk: 28.2.13676358
+    prebuild:
+      - sed -i '/maven-central.storage-download.googleapis.com/d' build.gradle.kts
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: '3.6.0'
+CurrentVersionCode: 22
