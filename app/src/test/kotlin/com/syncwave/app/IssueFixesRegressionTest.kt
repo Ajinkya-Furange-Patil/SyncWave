@@ -204,7 +204,7 @@ class IssueFixesRegressionTest {
     }
 
     @Test
-    fun `Item 7 - Studio removes Prev/Next, provides Stop, supports one-sided listener pause & Host Pause-All approval`() {
+    fun `Item 7 - Studio removes Prev and Next, provides Stop, supports one-sided listener pause and Host Pause-All approval`() {
         val ctx = RuntimeEnvironment.getApplication()
         val app = ctx as SyncWaveApplication
 

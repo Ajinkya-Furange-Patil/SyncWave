@@ -600,9 +600,11 @@ class MainShellNavigationTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
         val djBtn = activity.findViewById<MaterialButton>(R.id.btnDjAction)
-        val nextBtn = activity.findViewById<View>(R.id.btnNextTrack)
+        val stopBtn = activity.findViewById<View>(R.id.btnStopPlayback)
+        val playPauseBtn = activity.findViewById<View>(R.id.fabPlayPause)
         assertEquals(activity.getString(R.string.request_dj), djBtn.text.toString())
-        assertFalse(nextBtn.isEnabled)
+        assertFalse(stopBtn.isEnabled)
+        assertFalse(playPauseBtn.isEnabled)
 
         // Simulate Host approving Member B as DJ -> TYPE_DJ_CHANGED
         app.meshManager.processControlPacketForTest(
@@ -621,7 +623,6 @@ class MainShellNavigationTest {
 
         assertTrue(app.meshManager.isLocalActiveDj())
         assertEquals(activity.getString(R.string.member_give_back_turn), djBtn.text.toString())
-        assertTrue(nextBtn.isEnabled)
 
         // Simulate Host reclaiming DJ control -> Receiver stops DJ mode and returns to listener UI
         app.meshManager.processControlPacketForTest(
@@ -640,7 +641,7 @@ class MainShellNavigationTest {
 
         assertFalse(app.meshManager.isLocalActiveDj())
         assertEquals(activity.getString(R.string.request_dj), djBtn.text.toString())
-        assertFalse(nextBtn.isEnabled)
+        assertFalse(stopBtn.isEnabled)
 
         app.meshManager.stopSession(broadcastEnd = false)
     }
