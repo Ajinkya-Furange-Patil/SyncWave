@@ -4,8 +4,8 @@
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
 **Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-011`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
-**Document & Release Version:** `3.6.0`  
-**Last Updated:** `2026-12-19`  
+**Document & Release Version:** `4.2.0`  
+**Last Updated:** `2026-12-26`  
 
 > **Ready-to-Use Android APK:** Download the latest signed, R8-minified APK (`app-universal-release.apk` for all 32/64-bit ARM phones, plus `arm64-v8a` / `armeabi-v7a` splits) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.
 
@@ -27,8 +27,10 @@ This folder contains the product, technical, and traceability specifications for
 | **Technical Requirements Document** | [TRD.md](./TRD.md) | Kotlin + C++17 NDK (`AAudio`/Oboe) architecture, `AudioPlaybackCapture` core tap, Wi-Fi Direct UDP/TCP transport, background survival, DB DDL, and test suite | Android/NDK Developers, Systems Engineers, QA |
 | **Traceability & Verification Matrix** | [TRACEABILITY_MATRIX.md](./TRACEABILITY_MATRIX.md) | End-to-end bidirectional mapping (`SRS / STK ↔ PRD ↔ TRD ↔ Kotlin/C++ Modules ↔ Test Cases`) and ambiguity resolutions | All Teams, Evaluators, Maintainers |
 | **Implementation & Release Plan** | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Phase-by-phase build roadmap (Phases 0–8), QA gates, keystore signing, and GitHub Actions CI/CD `.apk` pipeline | Developers, DevOps, QA, Evaluators |
-| **Wire Protocol & Security** | [WIRE_PROTOCOL.md](./WIRE_PROTOCOL.md) & [SECURITY.md](../SECURITY.md) | `v3` encrypted TCP/UDP/QR packet spec, ECDH/HKDF/ChaCha20-Poly1305 key schedule, and threat model | Security Auditors, Systems Engineers |
-| **Empirical Benchmarks** | [BENCHMARKS.md](./BENCHMARKS.md) | Sync Lab instrumentation methodology (`errMs`, RTT, local drift, PSS RAM) and verified two-device hardware skew table | Evaluators, QA, Performance Engineers |
+| **Wire Protocol & Security** | [WIRE_PROTOCOL.md](./WIRE_PROTOCOL.md) & [SECURITY.md](../SECURITY.md) | `v3` encrypted TCP/UDP/QR packet spec, ECDH/HKDF/ChaCha20-Poly1305 key schedule, versioning matrix, and threat model | Security Auditors, Systems Engineers |
+| **Troubleshooting & FAQ** | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) | OEM battery setup guides, Wi-Fi/5 GHz client isolation recovery, Android DRM capture limits, acoustic calibration & FAQ | End Users, Support, QA |
+| **Empirical Benchmarks** | [BENCHMARKS.md](./BENCHMARKS.md) | Sync Lab instrumentation methodology (`errMs`, RTT, local drift, PSS RAM) and two-device hardware skew table | Evaluators, QA, Performance Engineers |
+| **Release & Launch Kit** | [RELEASE_NOTES_v4.2.0.md](./RELEASE_NOTES_v4.2.0.md) | `v4.2.0` release highlights, F-Droid/IzzyOnDroid checklist, and launch announcements | Maintainers, Contributors, Community |
 
 ---
 

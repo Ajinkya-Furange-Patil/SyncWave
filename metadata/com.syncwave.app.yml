@@ -2,6 +2,7 @@ Categories:
   - Multimedia
   - Connectivity
 License: Apache-2.0
+# AntiFeatures: None (100% offline, zero tracking, zero ads, zero proprietary SDKs)
 AuthorName: Mst. Ajinkya Nitesh Furange
 SourceCode: https://github.com/Ajinkya-Furange-Patil/SyncWave
 IssueTracker: https://github.com/Ajinkya-Furange-Patil/SyncWave/issues
@@ -14,17 +15,19 @@ RepoType: git
 Repo: https://github.com/Ajinkya-Furange-Patil/SyncWave.git
 
 Builds:
-  - versionName: '3.6.0'
-    versionCode: 22
-    commit: v3.6.0
+  - versionName: '4.2.0'
+    versionCode: 23
+    commit: v4.2.0
     subdir: app
     gradle:
       - yes
     ndk: 28.2.13676358
     prebuild:
       - sed -i '/maven-central.storage-download.googleapis.com/d' build.gradle.kts
+      - git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git src/main/cpp/third_party/opus
+      - rm -rf src/main/cpp/third_party/opus/.git
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-CurrentVersion: '3.6.0'
-CurrentVersionCode: 22
+CurrentVersion: '4.2.0'
+CurrentVersionCode: 23

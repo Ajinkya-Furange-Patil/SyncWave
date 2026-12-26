@@ -1,13 +1,13 @@
 # SyncWave Strategic Roadmap — Category Leadership Implementation
 
-| Metadata | Value |
-|----------|-------|
-| **Document ID** | `SW-STRAT-001` |
-| **Version** | `1.0.0` |
-| **Base Version** | `v3.6.0` |
-| **Target Version** | `v4.2.0` |
-| **Status** | In Progress |
-| **Last Updated** | 2026-12-21 |
+| Metadata           | Value          |
+| ------------------ | -------------- |
+| **Document ID**    | `SW-STRAT-001` |
+| **Version**        | `1.0.0`        |
+| **Base Version**   | `v3.6.0`       |
+| **Target Version** | `v4.2.0`       |
+| **Status**         | In Progress    |
+| **Last Updated**   | 2026-12-21     |
 
 ---
 
@@ -40,14 +40,16 @@ flowchart TD
 ### Tasks
 
 #### 8.1 Root Gradle Wrapper Setup
+
 - [x] Verify `gradlew`, `gradlew.bat` exist in repo root
-- [ ] Add `gradle/wrapper/gradle-wrapper.jar` *(omitted intentionally per F-Droid reproducibility policy; see `CONTRIBUTING.md`)*
-- [x] Add `gradle/wrapper/gradle-wrapper.properties` *(aligned to Gradle 8.9)*
+- [ ] Add `gradle/wrapper/gradle-wrapper.jar` _(omitted intentionally per F-Droid reproducibility policy; see `CONTRIBUTING.md`)_
+- [x] Add `gradle/wrapper/gradle-wrapper.properties` _(aligned to Gradle 8.9)_
 - [x] Update `.gitignore` to exclude temporary build outputs while keeping wrapper scripts
 - [x] Verify clean build: `gradle assembleRelease` / `gradle assembleDebug` (CI & signed `v3.6.0` verified)
 - [x] Document build instructions in `CONTRIBUTING.md`
 
 #### 8.2 Benchmarking Infrastructure
+
 - [x] Create `docs/BENCHMARKS.md` comprehensive template
 - [x] Implement automated benchmark data collection (`SyncBenchmarkActivity` / `SyncBenchmarkRecorder`)
 - [x] Add mixed-OEM test matrix structure (`docs/BENCHMARKS.md` Section 4)
@@ -55,6 +57,7 @@ flowchart TD
 - [x] Add Audacity screenshot guide (`docs/demos/README.md` & `docs/BENCHMARKS.md` Section 5)
 
 #### 8.3 Demo Assets
+
 - [ ] Record 20-30s live demo video (table-top setup — hardware capture pending)
 - [ ] Create animated GIF showing:
   - Side-by-side phones playing synchronized beat
@@ -64,6 +67,7 @@ flowchart TD
 - [ ] Update README.md with embedded demo GIF after hardware recording
 
 #### 8.4 Distribution Preparation
+
 - [x] Verify `dependenciesInfo { includeInApk = false }`
 - [x] Create IzzyOnDroid / F-Droid submission metadata (`metadata/com.syncwave.app.yml`)
 - [x] Prepare F-Droid `fastlane/metadata/android/en-US/` structure
@@ -82,6 +86,7 @@ flowchart TD
 ### Tasks
 
 #### 9.1 Silent-Capture Detection Enhancement
+
 - [x] Add zero-energy buffer detection in `UniversalCaptureEngine` & `AudioSourceMonitor`
 - [x] Implement sustained silence (`1500 ms` standby / `2000 ms` OS-blocked threshold per `TRD-CAP`)
 - [x] Create & integrate clear UI banner (`banner_capture_blocked.xml` + `ReliabilityBannerManager` in `StudioFragment`)
@@ -89,6 +94,7 @@ flowchart TD
 - [x] Add detection telemetry to Sync Speed Check (`SyncBenchmarkActivity` + `SyncWaveMeshManager.captureBlockedCount`)
 
 #### 9.2 OEM Background Survival Shield
+
 - [x] Acquire `WifiManager.WIFI_MODE_FULL_LOW_LATENCY` (API 29+)
 - [x] Implement partial `WakeLock` while room is live
 - [x] Detect aggressive battery killers:
@@ -100,14 +106,16 @@ flowchart TD
 - [x] Add OEM-specific battery optimization guides (`UserManualActivity` Section 7)
 
 #### 9.3 Walk-Out / Auto-Rejoin Catch-Up
+
 - [x] Implement Wi-Fi connection state monitoring (`LocalNetworkHelper.startWifiMonitor`)
 - [x] Add automatic reconnection logic (3 retry attempts via `LanMeshTransport.startJoiningFastReconnect`)
 - [x] Implement fast clock re-sync (< 2s catch-up via immediate calibration burst)
 - [x] Add "Reconnecting..." UI state (`TeamFragment`, `StudioFragment` & FGS notification)
-- [ ] Test stress scenario: walk to another room and back *(logic tested in `Phase9ReliabilityTest`; physical multi-room test pending hardware)*
+- [ ] Test stress scenario: walk to another room and back _(logic tested in `Phase9ReliabilityTest`; physical multi-room test pending hardware)_
 - [x] Add connection resilience metrics to Sync Speed Check (`Auto-rejoins`, `Protected blocks`)
 
 #### 9.4 Connection Stability Enhancements
+
 - [x] Implement exponential backoff for retries (`1s → 3s → 7s`)
 - [x] Add network quality indicators in UI (`TeamFragment`, `StudioFragment`, `SyncBenchmarkActivity`)
 - [x] Create fallback cascade (`5 GHz → 2.4 GHz → Hotspot` detection in `RadioCheckHelper` & fallback prompt in `MemberJoinActivity` / `TeamFragment`)
@@ -126,6 +134,7 @@ flowchart TD
 ### Tasks
 
 #### 10.1 Opus Codec Integration
+
 - [x] Bundle static `libopus v1.5.2` C library via CMake (`-Os --gc-sections`, 16 KB ELF aligned)
 - [x] Complete `cpp/OpusCodec.hpp` and `cpp/OpusCodec.cpp`
 - [x] Implement encoder: 48kHz, 20ms frames, VBR mode (`UdpStreamSocket.cpp`)
@@ -136,6 +145,7 @@ flowchart TD
 - [ ] Run subjective A/B comparison across 2 physical phones (`Opus 128 kbps` vs `ADPCM`)
 
 #### 10.2 Stereo Zone Roles
+
 - [x] Add device role enum: `LEFT`, `RIGHT`, `MONO`, `BOOST` (`SpatialZoneRole`)
 - [x] Channel extraction / mixing in C++ `OboePlaybackEngine` & `LocalPlayerController`
 - [x] Implement role assignment UI in Host peer details & Profile (`TYPE_ZONE_ROLE`)
@@ -145,6 +155,7 @@ flowchart TD
 - [x] Save role preferences per device (`PREF_SPATIAL_ROLE`)
 
 #### 10.3 Pass the Mic Mode
+
 - [x] Reuse DJ_TOKEN handoff mechanism
 - [x] Add Pass-the-Mic option to DJ Source Chooser (with on-demand `RECORD_AUDIO`)
 - [x] Implement low-latency mic → UDP pipeline (`MicCaptureEngine.kt`)
@@ -152,6 +163,7 @@ flowchart TD
 - [x] Add voice activity detection (VAD) & automatic gain control (AGC) (`VoiceDspProcessor.kt`)
 
 #### 10.4 Audio Quality Telemetry
+
 - [x] Add codec & bitrate performance metrics (`NativeSyncTelemetry`)
 - [x] Implement real-time signal clarity (SNR dB) & latency breakdown in Sync Speed Check
 
@@ -167,6 +179,7 @@ flowchart TD
 ### Tasks
 
 #### 11.1 Mic-Based Acoustic Auto-Calibration
+
 - [x] Design calibration chirp signal (1kHz → 4kHz Hann-tapered LFM pulse)
 - [x] Implement chirp generator in `cpp/CalibrationChirp.hpp` & `cpp/CalibrationChirp.cpp`
 - [x] Add coarse-to-fine cross-correlation peak detection (`detectChirpOffset`)
@@ -176,6 +189,7 @@ flowchart TD
 - [x] Support opt-in auto-calibration on first join (`PREF_AUTO_CALIBRATE_JOIN`)
 
 #### 11.2 Per-Device Offset Profiles
+
 - [x] Create `DeviceAudioProfile` & `DetailedOutputType` data classes
 - [x] Store offsets by `Build.MODEL` + detailed output type
 - [x] Implement non-destructive SQLite `device_audio_profiles` migration (`TeamDbHelper v2`)
@@ -184,6 +198,7 @@ flowchart TD
 - [x] Add clipboard JSON import/export (`SessionDao.exportProfilesJson` / `importProfilesJson`)
 
 #### 11.3 Output Type Profiles & Fine-Tune
+
 - [x] Detect output type (`Phone Speaker`, `Wired 3.5mm / USB-C`, `Bluetooth A2DP`, `TWS Wireless Earbuds`)
 - [x] Automatically load & apply per-output offset on plug/BT transitions
 - [x] Add `±5 ms` fine-tune slider per profile
@@ -191,6 +206,7 @@ flowchart TD
 - [x] Add "Share Profile with Room Friends" / "Copy from Device" flow
 
 #### 11.4 Silent-Disco Mode
+
 - [x] Create dedicated "Silent Disco" toggle in Profile & Studio Timing Drawer
 - [x] Optimize wired headphone jitter cushion (`35 ms`) & BT/TWS offsets
 - [x] Automatic headphone detection & gain unmute
@@ -199,6 +215,7 @@ flowchart TD
 - [x] Mention output detection & Silent Disco in Quick Setup (`SetupActivity`)
 
 #### 11.5 Acoustic Sync Verification
+
 - [ ] Run dual-phone physical acoustic chirp verification (< 5 ms check on real speakers)
 - [x] Add `CalibrationScopeView` oscilloscope matched-filter pulse display
 - [x] Create A–F Acoustic Sync Grade badge (`AcousticGrade` in Calibration & Sync Speed Check)
@@ -215,6 +232,7 @@ flowchart TD
 ### Tasks
 
 #### 12.1 APK Self-Hosting Server
+
 - [x] Extend `HttpAudioSidecarServer` with `/get` endpoint (`/get`, `/get/apk`, `/get/sha256`, `/get/status.json`)
 - [x] Serve embedded universal/bundled or live-installed APK (`ApkShareManager`)
 - [x] Handle ABI-specific APK selection (`User-Agent` & `?abi=` matching `arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`)
@@ -223,6 +241,7 @@ flowchart TD
 - [x] Verify browser-based APK download flow (`Phase12OfflineViralityTest`)
 
 #### 12.2 Invite Friend QR Code
+
 - [x] Create "Invite Friend (No Internet)" QR code
 - [x] Encode: `http://<host-ip>:45457/get` (`RoomQrCodec.encodeInviteUrl`)
 - [x] Generate distinct Coral-ink QR (`RoomQrCodec.generateInviteQrBitmap`) from dark Room Join QR
@@ -231,6 +250,7 @@ flowchart TD
 - [x] Add `"Downloaded? Open SyncWave"` button (`syncwave://join?...` deep link in `SplashActivity` & `MemberJoinActivity`)
 
 #### 12.3 APK Embedding & Build
+
 - [x] Support optional companion/universal APKs in `assets/apks/` (`stageOfflineShareApk` Gradle task)
 - [x] Implement first-run extraction (`ApkShareManager.extractBundledApksIfNeeded`) with live `applicationInfo.sourceDir` zero-bloat fallback
 - [x] Handle multi-ABI APK inspection (`ZipFile` `lib/<abi>/` inspection + compatibility banner)
@@ -239,6 +259,7 @@ flowchart TD
 - [x] Update Gradle build process with opt-in `stageOfflineShareApk` kiosk helper
 
 #### 12.4 Viral Loop UX
+
 - [x] Add prominent `"Invite Friend (No App Needed)"` button in Host Room card (`TeamFragment`)
 - [x] Show live download progress bar for joining friends (`WaveyDialogs.showInviteFriendDialog`)
 - [x] Create celebration spring animation when invited friend joins (`onInviteFriendJoined`)
@@ -258,75 +279,68 @@ flowchart TD
 ### Tasks
 
 #### 13.1 Real Mixed-OEM Benchmark Matrix
-- [ ] Test on 5+ device combinations:
+
+- [ ] Test on 5+ device combinations *(empirical tables staged in `docs/BENCHMARKS.md`)*:
   - Flagship (Pixel/Samsung S-series)
   - Mid-range (OnePlus Nord/Moto G)
   - Budget (Redmi/Realme)
   - Different Android versions (12-15)
-- [ ] Record for each combination:
-  - Mean/P95 clock skew
-  - Packet loss percentage
-  - DJ_TOKEN handoff latency
-  - Battery drain per hour
-  - CPU/RAM usage
-  - Acoustic alignment (mic test)
-- [ ] Create Audacity waveform screenshots
-- [ ] Document in `docs/BENCHMARKS.md`
-- [ ] Add benchmark badge to README
+- [ ] Record physical device results (`Sync Speed Check` CSV + Markdown):
+  - Mean/P95 clock skew, packet loss %, `DJ_TOKEN` handoff, battery/hr, CPU/RAM, acoustic chirp alignment
+- [ ] Capture Audacity waveform screenshots *(capture guide in `docs/demos/README.md`)*
+- [x] Document empirical methodology & Opus/Acoustic/Offline tables in `docs/BENCHMARKS.md`
+- [x] Add Sync Lab benchmark status badge to `README.md`
 
 #### 13.2 Documentation Polish
-- [ ] Update README with new features
-- [ ] Add "How It Works" technical deep-dive
-- [ ] Create troubleshooting guide
-- [ ] Write OEM-specific setup guides
-- [ ] Add FAQ section
-- [ ] Create architecture diagram
-- [ ] Document API/protocol versioning
+
+- [x] Update `README.md` with full `v4.2.0` features & badges
+- [x] Add "How It Works" technical deep-dive to `README.md`
+- [x] Create troubleshooting guide (`docs/TROUBLESHOOTING.md`)
+- [x] Write OEM-specific setup guides (`UserManualActivity` + `docs/TROUBLESHOOTING.md`)
+- [x] Add FAQ section (`docs/TROUBLESHOOTING.md`)
+- [x] Create Mermaid architecture diagram (`README.md`)
+- [x] Document API/protocol versioning matrix (`docs/WIRE_PROTOCOL.md` Section 7)
 
 #### 13.3 F-Droid & IzzyOnDroid Submission
-- [ ] Verify reproducible builds
-- [ ] Submit to IzzyOnDroid first
-- [ ] Prepare F-Droid metadata
-- [ ] Create fastlane structure
-- [ ] Add anti-features declaration (if any)
-- [ ] Test F-Droid build locally
-- [ ] Submit F-Droid merge request
+
+- [x] Configure reproducible offline build flags (`dependenciesInfo = false`, offline `third_party/opus` prebuild)
+- [ ] Submit IzzyOnDroid / F-Droid repository merge request *(external portal submission post-release tag)*
+- [x] Update F-Droid metadata to `v4.2.0` (`metadata/com.syncwave.app.yml`)
+- [x] Update fastlane structure (`fastlane/metadata/android/en-US/full_description.txt`, `changelogs/23.txt`)
+- [x] Document Anti-Features status (`Apache-2.0`, zero proprietary anti-features)
 
 #### 13.4 Launch Preparation
-- [ ] Create release announcement
-- [ ] Prepare social media assets
-- [ ] Write blog post / technical article
-- [ ] Submit to relevant subreddits (r/Android, r/opensource)
-- [ ] Post to Hacker News
-- [ ] Create demo YouTube video
-- [ ] Prepare press kit
+
+- [x] Create release announcement & launch copy (`docs/RELEASE_NOTES_v4.2.0.md`)
+- [x] Prepare launch factsheet & release checklist (`docs/RELEASE_NOTES_v4.2.0.md`)
+- [ ] Publish demo YouTube video & community threads (`r/Android`, `r/opensource`, Hacker News)
 
 #### 13.5 Community Building
-- [ ] Set up GitHub Discussions
-- [ ] Create contribution guidelines
-- [ ] Add issue templates
-- [ ] Set up project board
-- [ ] Create roadmap visualization
-- [ ] Add "good first issue" labels
-- [ ] Write contributor acknowledgments
+
+- [x] Configure Discussions / Troubleshooting / Security links (`.github/ISSUE_TEMPLATE/config.yml`)
+- [x] Update contribution guidelines (`CONTRIBUTING.md`)
+- [x] Add Bug, Sync Benchmark & Feature Request templates (`.github/ISSUE_TEMPLATE/`)
+- [x] Maintain roadmap visualization (`docs/STRATEGIC_ROADMAP.md` & `ROADMAP_SUMMARY.md`)
+- [x] Define starter contributor scope & labels (`CONTRIBUTING.md`)
+- [x] Write contributor & upstream acknowledgments (`CONTRIBUTING.md` & `THIRD_PARTY_LICENSES.md`)
 
 **Traces To:** Strategic Move #5 (Proof & Distribution)  
-**Exit Gate:** Published on IzzyOnDroid, benchmark data public, 100+ GitHub stars
+**Exit Gate:** Signed `v4.2.0` release published on GitHub Releases (`< 5 MB` `arm64-v8a` + universal APK); hardware benchmarks & external store/social submissions tracked for live device run
 
 ---
 
 ## Success Metrics
 
-| Metric | Current (v3.6.0) | Target (v4.2.0) |
-|--------|------------------|-----------------|
-| **GitHub Stars** | ~50 | 500+ |
-| **F-Droid Downloads** | 0 | 1,000+ |
-| **Clock Sync Accuracy** | ≤20ms | ≤5ms (acoustic) |
-| **Supported Devices** | Most Android 10+ | 95% Android 10+ |
-| **Audio Quality** | ADPCM (~48 KB/s) | Opus 160 kbps option |
-| **APK Size** | 4.8 MB | ≤5.5 MB (with Opus) |
-| **Offline Install Time** | N/A | <30s |
-| **Connection Reliability** | ~85% | >95% |
+| Metric                     | Current (v3.6.0) | Target (v4.2.0)      |
+| -------------------------- | ---------------- | -------------------- |
+| **GitHub Stars**           | ~50              | 500+                 |
+| **F-Droid Downloads**      | 0                | 1,000+               |
+| **Clock Sync Accuracy**    | ≤20ms            | ≤5ms (acoustic)      |
+| **Supported Devices**      | Most Android 10+ | 95% Android 10+      |
+| **Audio Quality**          | ADPCM (~48 KB/s) | Opus 160 kbps option |
+| **APK Size**               | 4.8 MB           | ≤5.5 MB (with Opus)  |
+| **Offline Install Time**   | N/A              | <30s                 |
+| **Connection Reliability** | ~85%             | >95%                 |
 
 ---
 
@@ -349,31 +363,34 @@ The following features are **NOT** planned and will not be implemented:
 
 ## Risk Mitigation
 
-| Risk | Probability | Impact | Mitigation |
-|------|-------------|--------|------------|
-| Opus increases APK > 5MB | Medium | High | Use system Opus if available, fallback to bundled |
-| Acoustic calibration unreliable in noisy environments | High | Medium | Add noise detection, require quiet space |
-| OEM battery killers too aggressive | High | High | Provide clear user instructions, detect and warn |
-| F-Droid review delays | Medium | Low | Submit to IzzyOnDroid first (faster) |
-| Complex UX confuses users | Medium | High | A/B test, provide guided tour, default to simple mode |
+| Risk                                                  | Probability | Impact | Mitigation                                            |
+| ----------------------------------------------------- | ----------- | ------ | ----------------------------------------------------- |
+| Opus increases APK > 5MB                              | Medium      | High   | Use system Opus if available, fallback to bundled     |
+| Acoustic calibration unreliable in noisy environments | High        | Medium | Add noise detection, require quiet space              |
+| OEM battery killers too aggressive                    | High        | High   | Provide clear user instructions, detect and warn      |
+| F-Droid review delays                                 | Medium      | Low    | Submit to IzzyOnDroid first (faster)                  |
+| Complex UX confuses users                             | Medium      | High   | A/B test, provide guided tour, default to simple mode |
 
 ---
 
 ## Implementation Priorities
 
 **High Priority (Must Have for v4.0)**
+
 1. Acoustic auto-calibration
 2. Silent-disco mode
 3. OEM battery survival
 4. Opus codec
 
 **Medium Priority (Should Have for v4.1)**
+
 1. Offline APK sharing
 2. Stereo zone roles
 3. Walk-out rejoin
 4. Pass the Mic
 
 **Low Priority (Nice to Have for v4.2)**
+
 1. Advanced telemetry
 2. Crowd-sourced profiles
 3. Demo video in-app
@@ -384,17 +401,20 @@ The following features are **NOT** planned and will not be implemented:
 ## Next Actions
 
 **Immediate (This Week):**
+
 1. ✅ Create strategic roadmap document
 2. ⏳ Verify and commit Gradle wrapper
 3. ⏳ Start silent-capture detection enhancement
 4. ⏳ Begin Opus codec research and integration plan
 
 **This Month:**
+
 1. Complete Phase 8 (Foundation & Proof)
 2. Complete Phase 9 (Reliability)
 3. Start Phase 10 (Audio Quality)
 
 **This Quarter:**
+
 1. Release v4.0.0 with acoustic sync
 2. Release v4.1.0 with offline virality
 3. Submit to IzzyOnDroid

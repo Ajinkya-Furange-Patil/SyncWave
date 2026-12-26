@@ -1,11 +1,12 @@
-SyncWave turns nearby Android phones into a synchronized speaker group over local Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot with zero cloud servers or mobile data.
+SyncWave turns up to 8 nearby Android phones into a synchronized multi-speaker system over local Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot with zero cloud servers or mobile data.
 
 Features:
-* Local Track Sync (<= 20 ms target skew): Pre-caches SHA-256 verified .mp3/.wav files across peers and keeps playback aligned via 5-sample RTT clock sync, exact MediaPlayer scheduling, and closed-loop 5-second drift correction.
-* Universal Live Audio Capture (Android 10+): Captures internal media audio from music, video, browser, and social apps via AudioPlaybackCapture, encodes at 48 kHz IMA ADPCM in C++17 NDK, and renders via lock-free ring buffers and Google Oboe.
-* DJ Handoff (DJ_TOKEN): Peers can request control (Host Accept/Decline by default) to stream audio through the Host UDP relay in under 150 ms without reconnecting the room.
-* Authenticated & Encrypted LAN Mesh: Ephemeral ECDH (P-256), HMAC-SHA256 challenge-response, HKDF-SHA256 keys, and RFC 8439 ChaCha20-Poly1305 encryption across TCP 45455 and UDP 45454 with 64-frame replay protection and Ask Host / Open / Key Locked room access modes.
-* Built-In Diagnostics & Sync Lab: Inspect live network interfaces, mDNS/socket status, real-time C++ resampler skew, packet health, memory PSS, and export empirical Markdown/CSV benchmark traces.
-* Opt-In Browser Audio Sidecar (:45457), Quick Settings Tile & Home Widget: Optional unencrypted HTML5/WAV LAN player for desktop/TV browsers, plus 1-tap tile and home-screen status widget.
+* Local Track Sync (<= 20 ms target skew): Pre-caches SHA-256 verified .mp3/.wav files across peers with 5-sample RTT clock sync, exact MediaPlayer scheduling, and closed-loop 5s drift correction.
+* Universal Live Audio & libopus v1.5.2 (Android 10+): Captures internal media audio via AudioPlaybackCapture, encodes using IMA ADPCM (~48 KB/s) or VBR Opus (64-160 kbps + RFC 6716 PLC) in C++17 NDK, and renders via Google Oboe.
+* Stereo Zone Roles & Pass the Mic: Assign Full Stereo, Left, Right, or Mono per phone, test L/R channels, or hold-to-talk (PTT + VAD/AGC) using the DJ_TOKEN handoff relay in < 150 ms.
+* Acoustic Auto-Calibration & Silent Disco: Measure real speaker/Bluetooth/TWS lag using 1-4 kHz chirp cross-correlation, save per-output timing profiles, or mute speakers automatically until headphones plug in.
+* Zero-Internet Friend Invites (:45457/get): Share a distinct Invite QR serving ABI-matched APKs with SHA-256 integrity verification and 1-tap post-install auto-join.
+* Authenticated & Encrypted LAN Mesh: Ephemeral ECDH (P-256), HMAC-SHA256, HKDF-SHA256, and RFC 8439 ChaCha20-Poly1305 across TCP 45455 and UDP 45454 with Ask Host / Open / Key Locked room modes.
+* Multi-Brand Survival, Sidecar, Tile & Widget: OEM battery guides, walk-out auto-rejoin, adaptive jitter (35-120 ms), opt-in browser WAV sidecar, Quick Settings tile, and Home widget.
 
 Note on Permissions: SyncWave declares INTERNET and CHANGE_WIFI_MULTICAST_STATE strictly because Android requires them for local TCP/UDP sockets and mDNS discovery. No internet connection, analytics, ads, or proprietary Google Play Services are used.

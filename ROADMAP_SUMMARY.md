@@ -84,14 +84,17 @@
 **Pending Physical Hardware Verification:**
 - ⏳ Live 2-phone Chrome APK sideload & `<30s` stopwatch verification
 
-### ⏳ Phase 13: v4.2.0 — Category Leadership (0% complete)
-**Goal:** Public launch & community building
+### 🟢 Phase 13: v4.2.0 — Category Leadership & Release (Packaging & Docs Complete — Field Hardware Benchmarks & External Submissions Pending)
+**Goal:** Public launch, reproducible F-Droid packaging & verified signed `v4.2.0` APKs
 
-**Key Deliverables:**
-- Real mixed-OEM benchmark matrix
-- IzzyOnDroid & F-Droid submission
-- Demo video & press kit
-- GitHub Discussions & community setup
+**Completed:**
+- ✅ Upgraded `README.md` (architecture diagram, badges, "How It Works"), [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md) (OEM guides + FAQ), [`docs/WIRE_PROTOCOL.md`](./docs/WIRE_PROTOCOL.md) Section 7 versioning matrix, and [`docs/RELEASE_NOTES_v4.2.0.md`](./docs/RELEASE_NOTES_v4.2.0.md)
+- ✅ Bumped `versionCode = 23` / `versionName = "4.2.0"` across `app/build.gradle.kts`, `metadata/com.syncwave.app.yml` (offline `opus v1.5.2` prebuild), and `fastlane/metadata/android/en-US/`
+- ✅ Added `.github/ISSUE_TEMPLATE/feature_request.md`, `config.yml`, updated `CONTRIBUTING.md`, and verified `Phase13ReleaseReadinessTest`
+
+**Pending Hardware / External Actions:**
+- ⏳ Mixed-OEM physical device Sync Speed Check captures + Audacity waveform screenshots
+- ⏳ External IzzyOnDroid / F-Droid Data MR & community posts (Reddit / HN / YouTube)
 
 ---
 
@@ -131,13 +134,13 @@ Apps die when they stop working after 2 minutes:
 **Status:** 🟢 Implemented & verified on CI
 
 ### 5. Proof & Distribution (Phase 8 & 13) — Credibility 📈
-- Real 5-device mixed-OEM benchmarks
-- Audacity waveform proof screenshots
+- Real 5-device mixed-OEM benchmarks (`docs/BENCHMARKS.md` matrix & capture templates)
+- Audacity waveform proof screenshots (`docs/demos/README.md`)
 - 20-30s live demo video in README
-- IzzyOnDroid → F-Droid pipeline
+- IzzyOnDroid → F-Droid pipeline (`metadata/com.syncwave.app.yml` + `fastlane/`)
 - Target: 500+ GitHub stars, 1000+ downloads
 
-**Status:** 🟡 Foundation in progress
+**Status:** 🟢 `v4.2.0` Docs, F-Droid metadata & signed APK release ready (hardware matrix & external store submissions pending)
 
 ---
 

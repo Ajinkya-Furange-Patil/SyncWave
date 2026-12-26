@@ -46,22 +46,23 @@
 
 | Device Pair | Transport | Audio Mode (Jitter) | Nodes | RTT p50 / p95 | Live Skew \|err\| p50 / p95 | Local Start Delta (Max \|d\|) | Packet Loss % | PSS RAM Avg / Peak |
 |---|---|---|---:|---|---|---|---|---|
-| *Pending Phase 6 two-phone capture* | Wi-Fi 5 GHz | Live AEAD (50 ms) | 2 | TBD | TBD | — | TBD | TBD |
-| *Pending Phase 6 two-phone capture* | Mobile Hotspot | Live AEAD (50 ms) | 2 | TBD | TBD | — | TBD | TBD |
-| *Pending Phase 6 two-phone capture* | Wi-Fi 5 GHz | Local Track (N/A) | 2 | TBD | — | TBD | TBD | TBD |
+| *Pending two-phone capture* | Wi-Fi 5 GHz | Live AEAD ADPCM (50 ms) | 2 | TBD | TBD | — | TBD | TBD |
+| *Pending two-phone capture* | Wi-Fi 5 GHz | Live AEAD Opus 128 kbps | 2 | TBD | TBD | — | TBD | TBD |
+| *Pending two-phone capture* | Mobile Hotspot | Live AEAD / Pass the Mic | 2 | TBD | TBD | — | TBD | TBD |
+| *Pending two-phone capture* | Wi-Fi 5 GHz | Local Track (N/A) | 2 | TBD | — | TBD | TBD | TBD |
 
 ---
 
-## 4. Mixed-OEM 5+ Device Test Matrix (Phase 8 Target)
+## 4. Mixed-OEM 5+ Device Test Matrix (Phase 13 Hardware Target)
 
 Record heterogeneous device pairs across OEM battery managers and Android versions (12–15):
 
-| Device Pair / Group | Android Versions | Transport | Packet Loss % | Clock Skew P95 | Rejoin Time (Walk-Out) | Dynamic Jitter Range | Notes |
-|---|---|---|---|---|---|---|---|
-| *Pixel / Samsung Flagship* | Android 14 / 15 | Wi-Fi 5 GHz | TBD | TBD | TBD | TBD | Baseline |
-| *Samsung OneUI <-> Xiaomi HyperOS* | Android 13 / 14 | Mobile Hotspot | TBD | TBD | TBD | TBD | Verify OEM banner fixed sleep |
-| *OnePlus / Moto <-> Redmi / Realme Budget* | Android 12 / 14 | Instant Hotspot | TBD | TBD | TBD | TBD | Verify 2.4 GHz / adaptive buffer |
-| *4-Phone Multi-Speaker Room* | Mixed 12–15 | Shared Wi-Fi | TBD | TBD | TBD | TBD | `DJ_TOKEN` handoff latency |
+| Device Pair / Group | Android Versions | Transport | Clock Skew P95 | Acoustic Chirp Alignment | Offline Sideload (`:45457/get`) | Rejoin Time (Walk-Out) | Dynamic Jitter Range | Notes |
+|---|---|---|---|---|---|---|---|---|
+| *Pixel / Samsung Flagship* | Android 14 / 15 | Wi-Fi 5 GHz | TBD | TBD | TBD | TBD | TBD | Baseline + Grade A check |
+| *Samsung OneUI <-> Xiaomi HyperOS* | Android 13 / 14 | Mobile Hotspot | TBD | TBD | TBD | TBD | TBD | Verify OEM banner fixed sleep |
+| *OnePlus / Moto <-> Redmi / Realme Budget* | Android 12 / 14 | Instant Hotspot | TBD | TBD | TBD | TBD | TBD | Verify 2.4 GHz / adaptive buffer |
+| *4-Phone Stereo Zone Room* | Mixed 12–15 | Shared Wi-Fi | TBD | TBD | — | — | TBD | `LEFT`/`RIGHT`/`BOOST` + `DJ_TOKEN` handoff latency |
 
 ---
 

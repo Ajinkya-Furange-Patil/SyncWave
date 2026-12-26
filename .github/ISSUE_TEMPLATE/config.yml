@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: SyncWave GitHub Discussions & Community Q&A
+    url: https://github.com/Ajinkya-Furange-Patil/SyncWave/discussions
+    about: Ask questions, share multi-phone setups, and vote on upcoming offline enhancements
+  - name: Troubleshooting, OEM Battery Guides & FAQ
+    url: https://github.com/Ajinkya-Furange-Patil/SyncWave/blob/main/docs/TROUBLESHOOTING.md
+    about: Check Xiaomi/Samsung/Vivo battery guides, 5 GHz tips, and acoustic calibration help first
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/Ajinkya-Furange-Patil/SyncWave/blob/main/SECURITY.md
+    about: Report encryption, handshake, or permission issues responsibly

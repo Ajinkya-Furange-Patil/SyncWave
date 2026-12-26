@@ -1,0 +1,5 @@
+SyncWave v4.2.0:
+- Opus High Quality (64-160 kbps + PLC), Stereo Zone Roles & Pass the Mic.
+- 1-4 kHz Acoustic Chirp Calibration, per-output profiles & Silent-Disco speaker mute.
+- Zero-internet APK self-hosting (:45457/get), Coral Invite QR & syncwave://join deep link.
+- OEM battery guides, walk-out auto-rejoin (1s/3s/7s), adaptive jitter (35-120 ms) & Troubleshooting FAQ.

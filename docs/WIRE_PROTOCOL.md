@@ -104,3 +104,15 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
 - **`GET /get/apk` & `HEAD /get/apk`:** Resolves bundled `assets/apks/` (extracted on first run) or the Host's signed installed APK (`applicationInfo.sourceDir`), matching `?abi=` or `User-Agent` (`arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`), supporting HTTP `206 Partial Content` `Range` requests, and setting `X-SyncWave-Sha256` & `ETag` headers. Plain HTTP `/get` never embeds `roomSecret` or Room Passcode so Host admission controls remain enforced.
 - **`GET /get/sha256` & `GET /get/status.json`:** Serve JSON integrity checksum/ABI metadata and live transfer progress for browser polling.
 - **Privacy-Safe Referral Counter:** Clients arriving via `syncwave://join` include `"via_invite": true` inside encrypted/authenticated `TYPE_HANDSHAKE_AUTH` so the Host updates its local `"Friends joined via invite"` counter cleanly with zero PII.
+
+---
+
+## 7. API & Protocol Versioning Compatibility (`v4.2.0`)
+
+| Layer | Current Version | Wire / Storage Identifier | Compatibility & Upgrade Guarantees |
+|---|---|---|---|
+| **Control Protocol (JSON/TCP `45455`)** | `v3` | `protocol_version: 3` (`Constants.PROTOCOL_VERSION`) | Strict validation `ver in 1..PROTOCOL_VERSION`; unknown/future control types fail safely without crashing receivers; `v3` enforces `FRAME_ENC` AEAD post-auth |
+| **UDP Audio Stream (`45454`)** | `v3` | `0x31` (AEAD IMA ADPCM, `1,010 B`), `0x33` (AEAD `libopus v1.5.2` VBR + PLC), `0x21` (legacy v2 fallback disabled once `hasAudioKey_ == true`) | Monotonic `streamId` flush prevents stale ring-buffer bleed on `DJ_TOKEN` handoffs; 64-frame replay window blocks duplicates/replays |
+| **QR & Deep Link Payloads** | `SW3\|` / `syncwave://` | `SW3\|<code>\|<ips>\|<ssid>\|<pass>\|<secret>`, legacy `SW2\|...`, `syncwave://join?code=...` | `RoomQrCodec.parse()` supports both `SW3\|` (`AuthKind.QR`) and legacy `SW2\|` / 4-digit codes (`AuthKind.CODE`/`KEY`) transparently |
+| **HTTP LAN Sidecar (`45457`)** | `v4.1` | `/`, `/stream.wav`, `/get`, `/get/apk`, `/get/sha256`, `/get/status.json` | Invite endpoints support `HEAD` & HTTP `206 Partial Content`; `/stream.wav` remains `403` isolated unless Browser Audio Stream is explicitly toggled ON |
+| **SQLite Schema** | `v2` | `DATABASE_VERSION = 2` (`sessions`, `track_history`, `device_audio_profiles`) | Non-destructive `onUpgrade(1 -> 2)` preserves all prior user room history & tracks while adding per-output acoustic profiles |
