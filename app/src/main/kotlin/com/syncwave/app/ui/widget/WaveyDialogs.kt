@@ -920,6 +920,129 @@ object WaveyDialogs {
         return handle
     }
 
+    fun showBatterySetupPrompt(
+        context: Context,
+        title: String,
+        message: String,
+        onOpenSettings: () -> Unit,
+        onAlreadyEnabled: () -> Unit,
+        onLater: (() -> Unit)? = null
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = title
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = message
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        fun addChoice(label: String, bgRes: Int, action: () -> Unit) {
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                cardElevation = 0f
+                strokeWidth = (1.5f * dp).toInt()
+                strokeColor = ContextCompat.getColor(context, R.color.sw_border_subtle)
+                setCardBackgroundColor(ContextCompat.getColor(context, bgRes))
+                val lp = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (10f * dp).toInt() }
+                layoutParams = lp
+            }
+            val tv = TextView(context).apply {
+                text = label
+                textSize = 14.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                gravity = Gravity.CENTER
+                setPadding((14f * dp).toInt(), (13f * dp).toInt(), (14f * dp).toInt(), (13f * dp).toInt())
+            }
+            card.addView(tv)
+            card.setOnClickListener {
+                dialog.dismiss()
+                action()
+            }
+            container.addView(card)
+        }
+
+        addChoice("Open Settings", R.color.sw_pastel_amber) { onOpenSettings() }
+        addChoice(context.getString(R.string.battery_already_enabled), R.color.sw_pastel_mint) {
+            onAlreadyEnabled()
+        }
+        addChoice("Later", R.color.sw_cream_bg) { onLater?.invoke() }
+
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showPauseScopeDialog(
+        context: Context,
+        onPauseOnlyForMe: () -> Unit,
+        onAskHostPauseAll: () -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = "Pause Playback"
+        view.findViewById<TextView>(R.id.tvChoiceSub).text =
+            "Pause only on your phone (catches right back up on resume), or ask the Host to pause everyone."
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        fun addPauseCard(title: String, sub: String, bgRes: Int, onPick: () -> Unit) {
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                cardElevation = 0f
+                strokeWidth = (1.5f * dp).toInt()
+                strokeColor = ContextCompat.getColor(context, R.color.sw_border_subtle)
+                setCardBackgroundColor(ContextCompat.getColor(context, bgRes))
+                val lp = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (10f * dp).toInt() }
+                layoutParams = lp
+            }
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                val p = (14f * dp).toInt()
+                setPadding(p, (11f * dp).toInt(), p, (11f * dp).toInt())
+            }
+            col.addView(TextView(context).apply {
+                text = title
+                textSize = 14.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+            })
+            col.addView(TextView(context).apply {
+                text = sub
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+            })
+            card.addView(col)
+            card.setOnClickListener {
+                dialog.dismiss()
+                onPick()
+            }
+            container.addView(card)
+        }
+
+        addPauseCard(
+            "Pause Only for Me",
+            "Mute/pause here only — tap Resume later to jump straight back in sync",
+            R.color.sw_pastel_sky,
+            onPauseOnlyForMe
+        )
+        addPauseCard(
+            "Ask Host to Pause Everyone",
+            "Sends a pause request to the Room Host for approval",
+            R.color.sw_pastel_amber,
+            onAskHostPauseAll
+        )
+
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
     private fun buildCustomDialog(context: Context, view: View, bottomAligned: Boolean): Dialog {
         return Dialog(context).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)

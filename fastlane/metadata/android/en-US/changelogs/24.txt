@@ -1,0 +1,6 @@
+SyncWave v4.2.1:
+- Room shows your chosen avatar/name across peers and preserves QR across tabs.
+- Fixed Xiaomi/OEM battery prompt repeating; prevents overlapping capture dialogs.
+- Pending DJ turn-request banner clears immediately on Allow/No.
+- Removed Prev/Next; dynamic Pause/Resume & Stop (local pause w/ catch-up or Host-approved Pause All).
+- Fixed Home Recent Rooms, Profile Rooms redirect, Bell History, Clear All & Room teardown.

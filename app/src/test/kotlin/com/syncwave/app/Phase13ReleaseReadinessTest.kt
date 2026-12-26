@@ -22,9 +22,9 @@ class Phase13ReleaseReadinessTest {
     }
 
     @Test
-    fun `BuildConfig version and Profile UI reflect v4_2_0 build 23`() {
-        assertEquals(23, BuildConfig.VERSION_CODE)
-        assertEquals("4.2.0", BuildConfig.VERSION_NAME)
+    fun `BuildConfig version and Profile UI reflect v4_2_1 build 24`() {
+        assertEquals(24, BuildConfig.VERSION_CODE)
+        assertEquals("4.2.1", BuildConfig.VERSION_NAME)
 
         val ctx = RuntimeEnvironment.getApplication()
         val controller = Robolectric.buildActivity(
@@ -36,7 +36,7 @@ class Phase13ReleaseReadinessTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
         val verText = activity.findViewById<TextView>(R.id.tvProfileFooterVersion).text.toString()
-        assertEquals("SyncWave v4.2.0", verText)
+        assertEquals("SyncWave v4.2.1", verText)
     }
 
     @Test
@@ -55,13 +55,13 @@ class Phase13ReleaseReadinessTest {
 
         val fdroidYml = File(root, "metadata/com.syncwave.app.yml").readText()
         assertTrue(fdroidYml.contains("License: Apache-2.0"))
-        assertTrue(fdroidYml.contains("CurrentVersion: '4.2.0'"))
-        assertTrue(fdroidYml.contains("CurrentVersionCode: 23"))
+        assertTrue(fdroidYml.contains("CurrentVersion: '4.2.1'"))
+        assertTrue(fdroidYml.contains("CurrentVersionCode: 24"))
         assertTrue(fdroidYml.contains("third_party/opus"))
 
-        val changelog23 = File(root, "fastlane/metadata/android/en-US/changelogs/23.txt").readText()
-        assertTrue(changelog23.isNotBlank())
-        assertTrue(changelog23.length <= 500)
+        val changelog24 = File(root, "fastlane/metadata/android/en-US/changelogs/24.txt").readText()
+        assertTrue(changelog24.isNotBlank())
+        assertTrue(changelog24.length <= 500)
 
         assertTrue(File(root, "docs/TROUBLESHOOTING.md").isFile)
         assertTrue(File(root, "docs/RELEASE_NOTES_v4.2.0.md").isFile)

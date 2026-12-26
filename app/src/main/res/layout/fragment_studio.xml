@@ -62,7 +62,7 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <!-- Transport Controls -->
+        <!-- Dynamic Transport Controls: Pause/Resume & Stop -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -70,31 +70,29 @@
             android:gravity="center"
             android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/btnPrevTrack"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/cd_prev_track"
-                android:src="@drawable/ic_prev" />
-
             <com.google.android.material.floatingactionbutton.FloatingActionButton
                 android:id="@+id/fabPlayPause"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="24dp"
                 android:contentDescription="@string/cd_play_pause_track"
                 android:src="@drawable/ic_play"
                 app:backgroundTint="@color/sw_text_primary"
                 app:tint="@color/sw_surface_white" />
 
-            <ImageButton
-                android:id="@+id/btnNextTrack"
-                android:layout_width="48dp"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStopPlayback"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/cd_next_track"
-                android:src="@drawable/ic_next" />
+                android:layout_marginStart="18dp"
+                android:contentDescription="@string/cd_stop_playback"
+                android:text="@string/widget_stop"
+                android:textAllCaps="false"
+                android:textColor="@color/sw_coral_primary"
+                app:cornerRadius="24dp"
+                app:icon="@drawable/ic_stop"
+                app:iconTint="@color/sw_coral_primary"
+                app:strokeColor="@color/sw_coral_primary" />
         </LinearLayout>
 
         <!-- Song Progress SeekBar -->

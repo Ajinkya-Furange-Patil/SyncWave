@@ -100,6 +100,7 @@ object Constants {
     const val PREF_APKS_EXTRACTED_VERSION = "apks_extracted_version"
     const val PREF_JOINED_VIA_INVITE = "joined_via_invite"
     const val PREF_TOTAL_INVITE_JOINS = "total_invite_joins"
+    const val PREF_OEM_BATTERY_ACKNOWLEDGED = "oem_battery_acknowledged"
     const val GITHUB_LATEST_RELEASE_URL =
         "https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest"
 }

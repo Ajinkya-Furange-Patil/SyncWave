@@ -42,7 +42,7 @@ class ReliabilityBannerManager(
      */
     fun showOemBatteryWarningIfNeeded(): Boolean {
         // Check if user already dismissed
-        if (prefs.getBoolean(PREF_OEM_WARNING_DISMISSED, false)) {
+        if (prefs.getBoolean(PREF_OEM_WARNING_DISMISSED, false) || OemBatteryHelper.isSetupAcknowledged(context)) {
             return false
         }
 
@@ -70,9 +70,9 @@ class ReliabilityBannerManager(
             ?: "Enable Autostart to keep SyncWave running in background"
 
         binding.btnFixOemSettings.setOnClickListener {
+            OemBatteryHelper.markSetupAcknowledged(context, true)
             val opened = OemBatteryHelper.openAppBatterySettings(context)
             if (!opened) {
-                // Fallback: request ignore battery optimizations
                 val requested = OemBatteryHelper.requestIgnoreBatteryOptimizations(context)
                 if (!requested) {
                     Toast.makeText(
@@ -82,6 +82,7 @@ class ReliabilityBannerManager(
                     ).show()
                 }
             }
+            hideOemBatteryWarning(permanent = true)
         }
 
         binding.btnDismissOemWarning.setOnClickListener {

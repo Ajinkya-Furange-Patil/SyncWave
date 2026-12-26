@@ -43,6 +43,7 @@ class DjTokenManager(
 
     interface Listener {
         fun onPendingApprovalPrompt(request: PendingDjRequest)
+        fun onPendingApprovalCleared() {}
         fun onDjDecision(requesterId: String, approved: Boolean, reason: String)
         fun onActiveDjChanged(newDjId: String, newStreamId: Int)
     }
@@ -65,6 +66,7 @@ class DjTokenManager(
         val timeout = Runnable {
             if (pendingRequest?.requesterId == requesterId) {
                 pendingRequest = null
+                listener.onPendingApprovalCleared()
                 listener.onDjDecision(requesterId, approved = false, reason = "TIMEOUT")
             }
         }
@@ -76,6 +78,7 @@ class DjTokenManager(
         val req = pendingRequest ?: return
         pendingRequest = null
         cancelPendingTimeout()
+        listener.onPendingApprovalCleared()
         if (approved) {
             grantDjToken(req.requesterId, listener)
         } else {
@@ -86,6 +89,7 @@ class DjTokenManager(
     fun reclaimDjByAnchor(listener: Listener) {
         pendingRequest = null
         cancelPendingTimeout()
+        listener.onPendingApprovalCleared()
         activeDjId = ANCHOR_ID
         activeStreamId += 1
         listener.onActiveDjChanged(ANCHOR_ID, activeStreamId)
@@ -109,6 +113,7 @@ class DjTokenManager(
         if (pendingRequest?.requesterId == endpointId) {
             pendingRequest = null
             cancelPendingTimeout()
+            listener.onPendingApprovalCleared()
         }
         if (activeDjId == endpointId) {
             reclaimDjByAnchor(listener)

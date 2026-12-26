@@ -198,17 +198,30 @@ class SessionDao(private val dbHelper: TeamDbHelper) {
 
     fun deleteSession(sessionId: Long): Int {
         val db = dbHelper.writableDatabase
-        return db.delete(
-            TeamDbHelper.TABLE_SESSIONS,
-            "${TeamDbHelper.COL_SESSION_ID} = ?",
-            arrayOf(sessionId.toString())
-        )
+        db.beginTransaction()
+        return try {
+            db.delete(
+                TeamDbHelper.TABLE_TRACK_HISTORY,
+                "${TeamDbHelper.COL_SESSION_ID} = ?",
+                arrayOf(sessionId.toString())
+            )
+            val count = db.delete(
+                TeamDbHelper.TABLE_SESSIONS,
+                "${TeamDbHelper.COL_SESSION_ID} = ?",
+                arrayOf(sessionId.toString())
+            )
+            db.setTransactionSuccessful()
+            count
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun clearAllHistory(): Int {
         val db = dbHelper.writableDatabase
         db.beginTransaction()
         return try {
+            db.delete(TeamDbHelper.TABLE_TRACK_HISTORY, null, null)
             val count = db.delete(TeamDbHelper.TABLE_SESSIONS, null, null)
             db.setTransactionSuccessful()
             count

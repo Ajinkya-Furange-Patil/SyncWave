@@ -27,6 +27,7 @@ import com.syncwave.app.model.ShareMode
 import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.ui.widget.BufferPeerAdapter
 import com.syncwave.app.ui.widget.PeerListAdapter
+import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import java.text.SimpleDateFormat
@@ -145,11 +146,21 @@ class TeamFragment : Fragment(), RefreshableTab {
 
         binding.btnAcceptDj.setOnClickListener {
             shell.app.meshManager.djTokenManager.decidePendingRequest(true, shell.app.meshManager)
-            binding.cardIncomingDjRequest.visibility = View.GONE
+            shell.clearPendingDjRequest()
         }
         binding.btnDeclineDj.setOnClickListener {
             shell.app.meshManager.djTokenManager.decidePendingRequest(false, shell.app.meshManager)
-            binding.cardIncomingDjRequest.visibility = View.GONE
+            shell.clearPendingDjRequest()
+        }
+        binding.btnAcceptPauseAll.setOnClickListener {
+            val req = shell.pendingPauseAllRequest ?: return@setOnClickListener
+            shell.app.meshManager.decidePauseAllRequest(req.first, approved = true)
+            shell.clearPendingPauseAllRequest()
+        }
+        binding.btnDeclinePauseAll.setOnClickListener {
+            val req = shell.pendingPauseAllRequest ?: return@setOnClickListener
+            shell.app.meshManager.decidePauseAllRequest(req.first, approved = false)
+            shell.clearPendingPauseAllRequest()
         }
         binding.btnEndSession.setOnClickListener {
             shell.endCurrentSession()
@@ -255,6 +266,9 @@ class TeamFragment : Fragment(), RefreshableTab {
         } else {
             getString(R.string.team_no_active_session)
         }
+        ProfileAvatarHelper.bindAvatar(requireContext(), b.ivRoomUserAvatar)
+        b.tvRoomUserName.text = getString(R.string.room_you_badge_fmt, mesh.localDisplayName())
+        b.llRoomSelfUser.setOnClickListener { shell.switchTab(R.id.nav_profile) }
         b.btnEndSession.visibility = if (inSession) View.VISIBLE else View.GONE
         b.btnEndSession.setText(if (isHost) R.string.end_session else R.string.leave_room)
 
@@ -436,6 +450,14 @@ class TeamFragment : Fragment(), RefreshableTab {
             b.tvIncomingDjName.text = getString(R.string.dj_request_fmt, pending.deviceName)
         } else {
             b.cardIncomingDjRequest.visibility = View.GONE
+        }
+
+        val pendingPause = shell.pendingPauseAllRequest
+        if (inSession && isHost && pendingPause != null) {
+            b.cardIncomingPauseAllRequest.visibility = View.VISIBLE
+            b.tvIncomingPauseAllName.text = getString(R.string.pause_all_request_fmt, pendingPause.second)
+        } else {
+            b.cardIncomingPauseAllRequest.visibility = View.GONE
         }
 
         val rawPeers = if (shell.latestPeers.isNotEmpty()) shell.latestPeers else mesh.getRoomRosterOrPeers()
@@ -624,6 +646,7 @@ class TeamFragment : Fragment(), RefreshableTab {
 
     override fun onDestroyView() {
         uiHandler.removeCallbacks(qrFreshnessTicker)
+        lastQrPayload = ""
         activeInviteDialog?.dismiss()
         activeInviteDialog = null
         (activity as? MainShellActivity)?.coreService?.apkProgressListener = null

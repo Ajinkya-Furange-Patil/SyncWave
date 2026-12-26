@@ -1,6 +1,6 @@
 # SyncWave — Offline Synchronized Multi-Phone Audio Mesh
 
-[![Version](https://img.shields.io/badge/Version-v4.2.0-EB5A47.svg)](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v4.2.1-EB5A47.svg)](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Android CI](https://github.com/Ajinkya-Furange-Patil/SyncWave/actions/workflows/android-ci-release.yml/badge.svg)](https://github.com/Ajinkya-Furange-Patil/SyncWave/actions/workflows/android-ci-release.yml)
 [![Benchmarks](https://img.shields.io/badge/Sync_Lab-Empirical_Protocol-2E9E5B.svg)](./docs/BENCHMARKS.md)

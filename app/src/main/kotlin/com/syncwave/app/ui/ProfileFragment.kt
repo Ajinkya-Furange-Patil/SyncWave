@@ -1,5 +1,6 @@
 package com.syncwave.app.ui
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -27,6 +28,25 @@ class ProfileFragment : Fragment(), RefreshableTab {
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private var activeEditorSession: WaveyDialogs.ProfileEditorSession? = null
     private var suppressSilentDiscoSwitch = false
+
+    private val savedLogsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val shell = activity as? MainShellActivity ?: return@registerForActivityResult
+        val data = result.data
+        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
+            shell.endActiveSessionKeepingTab()
+        }
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
+            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
+            if (teamId.isNotBlank()) {
+                shell.openSavedRoom(teamId, role)
+                return@registerForActivityResult
+            }
+        }
+        refreshUi()
+    }
 
     private val pickGalleryPhotoLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -87,6 +107,9 @@ class ProfileFragment : Fragment(), RefreshableTab {
 
         binding.cardProfileAvatar.setOnClickListener { openProfileEditor() }
         binding.rowEditProfile.setOnClickListener { openProfileEditor() }
+        binding.cardStatSessions.setOnClickListener {
+            savedLogsLauncher.launch(Intent(requireContext(), SavedLogsActivity::class.java))
+        }
 
         binding.rowMeshSettings.setOnClickListener {
             val current = prefs.getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
@@ -157,18 +180,22 @@ class ProfileFragment : Fragment(), RefreshableTab {
             val ctx = requireContext()
             val status = OemBatteryHelper.getBatteryOptimizationStatus(ctx)
             if (status.requiresManualSetup) {
-                WaveyDialogs.showAction(
+                WaveyDialogs.showBatterySetupPrompt(
                     context = ctx,
                     title = getString(R.string.device_settings),
                     message = OemBatteryHelper.getPreflightWarningMessage(ctx)
                         ?: "Allow unrestricted background battery for SyncWave so Android does not pause audio with screen off.",
-                    positiveLabel = "Open Settings",
-                    negativeLabel = getString(R.string.cancel)
-                ) {
-                    if (!OemBatteryHelper.openAppBatterySettings(ctx)) {
-                        OemBatteryHelper.requestIgnoreBatteryOptimizations(ctx)
+                    onOpenSettings = {
+                        OemBatteryHelper.markSetupAcknowledged(ctx, true)
+                        if (!OemBatteryHelper.openAppBatterySettings(ctx)) {
+                            OemBatteryHelper.requestIgnoreBatteryOptimizations(ctx)
+                        }
+                    },
+                    onAlreadyEnabled = {
+                        OemBatteryHelper.markSetupAcknowledged(ctx, true)
+                        WaveyDialogs.showToast(ctx, "Background settings saved")
                     }
-                }
+                )
             } else if (!OemBatteryHelper.openAppBatterySettings(ctx)) {
                 Toast.makeText(ctx, "Battery settings unavailable", Toast.LENGTH_SHORT).show()
             }

@@ -272,10 +272,13 @@
     <string name="invite_share_link">Share Link / GitHub Backup</string>
     <string name="invite_done">Done</string>
 
+    <string name="pause_all_request_fmt">%1$s wants to pause everyone</string>
+    <string name="cd_stop_playback">Stop playback</string>
+    <string name="battery_already_enabled">Already Enabled</string>
+    <string name="room_you_badge_fmt">You: %1$s</string>
+
     <!-- Accessibility Descriptions -->
-    <string name="cd_prev_track">Restart Song</string>
     <string name="cd_play_pause_track">Play or Pause Song</string>
-    <string name="cd_next_track">Choose Another Song</string>
     <string name="cd_dj_crown">Playing Now</string>
     <string name="cd_buffered_ready">Song loaded and ready</string>
     <string name="cd_profile_avatar">Your Profile Photo</string>

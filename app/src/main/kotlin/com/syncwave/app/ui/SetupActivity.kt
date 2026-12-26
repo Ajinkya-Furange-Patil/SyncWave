@@ -1,8 +1,10 @@
 package com.syncwave.app.ui
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.syncwave.app.R
 import com.syncwave.app.databinding.ActivitySetupBinding
@@ -11,6 +13,31 @@ class SetupActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySetupBinding
     private var selectedRoleHost = true
+
+    private val savedLogsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        val deletedActive = data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true
+        val openTeam = data?.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
+        val openRole = data?.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
+        if (result.resultCode == Activity.RESULT_OK && openTeam.isNotBlank()) {
+            if (callingActivity != null) {
+                setResult(Activity.RESULT_OK, data)
+            } else {
+                startActivity(
+                    Intent(this, MainShellActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID, openTeam)
+                        .putExtra(SavedLogsActivity.EXTRA_OPEN_ROLE, openRole)
+                        .putExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, deletedActive)
+                )
+            }
+            finish()
+        } else if (deletedActive) {
+            setResult(Activity.RESULT_CANCELED, Intent().putExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, true))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -49,8 +76,7 @@ class SetupActivity : AppCompatActivity() {
             }
         }
         binding.cardSetupHistory.setOnClickListener {
-            startActivity(Intent(this, SavedLogsActivity::class.java))
-            finish()
+            savedLogsLauncher.launch(Intent(this, SavedLogsActivity::class.java))
         }
         binding.btnStartSyncing.setOnClickListener {
             if (selectedRoleHost) {

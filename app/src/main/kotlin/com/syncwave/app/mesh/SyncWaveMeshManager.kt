@@ -62,7 +62,10 @@ class SyncWaveMeshManager(
         fun onPeersUpdated(peers: List<PeerDevice>)
         fun onActiveDjUpdated(djId: String, streamId: Int)
         fun onDjApprovalPrompt(request: PendingDjRequest)
+        fun onDjApprovalCleared() {}
         fun onDjDecisionReceived(approved: Boolean, reason: String)
+        fun onPauseAllApprovalPrompt(requesterId: String, deviceName: String) {}
+        fun onGlobalPauseRequested(byName: String, paused: Boolean) {}
         fun onTrackMetadataReceived(meta: TrackMetadata)
         fun onTrackReadyForPlayback(meta: TrackMetadata, localFile: File)
         fun onPlaybackCommandReceived(command: String, targetTimeAnchorMs: Long, positionMs: Long)
@@ -105,7 +108,8 @@ class SyncWaveMeshManager(
         val sessionKeys: RoomCrypto.PeerSessionKeys,
         val macH: String,
         val timeoutRunnable: Runnable,
-        val viaInvite: Boolean = false
+        val viaInvite: Boolean = false,
+        val avatarId: String = "wavey_coral"
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -430,7 +434,8 @@ class SyncWaveMeshManager(
             outputType = pending.outputType,
             sessionKeys = pending.sessionKeys,
             macH = pending.macH,
-            viaInvite = pending.viaInvite
+            viaInvite = pending.viaInvite,
+            avatarId = pending.avatarId
         )
     }
 
@@ -461,7 +466,7 @@ class SyncWaveMeshManager(
             currentSessionId = if (reuseExistingSession) {
                 sessionDao.openOrTouchSession(teamCode, "HOST")
             } else {
-                sessionDao.insertSession(teamCode, "HOST")
+                sessionDao.openOrTouchSession(teamCode, "HOST")
             }
         }
         startNativeUdpSocket(isAnchor = true)
@@ -502,6 +507,18 @@ class SyncWaveMeshManager(
     fun getRoomRosterOrPeers(): List<PeerDevice> {
         if (isHost) return verifiedPeers.values.toList()
         return if (latestRoomRoster.isNotEmpty()) latestRoomRoster.toList() else verifiedPeers.values.toList()
+    }
+
+    fun localAvatarId(): String {
+        val raw = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(Constants.PREF_AVATAR_ID, com.syncwave.app.ui.widget.ProfileAvatarHelper.AVATAR_CORAL)
+            .orEmpty().trim()
+        // Never send private gallery local marker to peers; fallback cleanly to Coral on wire
+        return if (raw.isBlank() || raw == com.syncwave.app.ui.widget.ProfileAvatarHelper.AVATAR_GALLERY) {
+            com.syncwave.app.ui.widget.ProfileAvatarHelper.AVATAR_CORAL
+        } else {
+            raw
+        }
     }
 
     fun localDisplayName(): String {
@@ -829,7 +846,60 @@ class SyncWaveMeshManager(
         }
     }
 
+    fun clearAllRoomsHistory(onCleared: (() -> Unit)? = null) {
+        stopSession(broadcastEnd = true)
+        dbExecutor.execute {
+            sessionDao.clearAllHistory()
+            mainHandler.post { onCleared?.invoke() }
+        }
+    }
+
+    fun requestPauseAllFromHost() {
+        if (currentTeamCode.isBlank()) return
+        if (isHost) {
+            val pkt = buildPacket(
+                ControlPacket.TYPE_PAUSE_ALL_DECISION,
+                JSONObject().put("approved", true).put("paused", true).put("by_name", localDisplayName())
+            )
+            transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+            mainHandler.post { listener?.onGlobalPauseRequested(localDisplayName(), paused = true) }
+            return
+        }
+        val pkt = buildPacket(
+            ControlPacket.TYPE_PAUSE_ALL_REQUEST,
+            JSONObject().put("device_name", localDisplayName())
+        )
+        transport.sendControlPacket(anchorEndpointId, pkt.toUtf8Bytes())
+    }
+
+    fun decidePauseAllRequest(requesterId: String, approved: Boolean) {
+        if (!isHost || currentTeamCode.isBlank()) return
+        if (approved) {
+            val pkt = buildPacket(
+                ControlPacket.TYPE_PAUSE_ALL_DECISION,
+                JSONObject()
+                    .put("approved", true)
+                    .put("paused", true)
+                    .put("by_name", verifiedPeers[requesterId]?.deviceName ?: "Friend")
+            )
+            transport.broadcastControlPacket(verifiedPeers.keys.toList(), pkt.toUtf8Bytes())
+            mainHandler.post {
+                listener?.onGlobalPauseRequested(
+                    verifiedPeers[requesterId]?.deviceName ?: "Friend",
+                    paused = true
+                )
+            }
+        } else {
+            val pkt = buildPacket(
+                ControlPacket.TYPE_PAUSE_ALL_DECISION,
+                JSONObject().put("approved", false).put("paused", false)
+            )
+            transport.sendControlPacket(requesterId, pkt.toUtf8Bytes())
+        }
+    }
+
     fun stopSession(broadcastEnd: Boolean = true) {
+        currentSessionId = -1L
         friendsJoinedViaInvite = 0
         lastInvitedPeerName = ""
         suppressAutoRejoin = true
@@ -1396,6 +1466,24 @@ class SyncWaveMeshManager(
                     djTokenManager.reclaimDjByAnchor(this)
                 }
             }
+            ControlPacket.TYPE_PAUSE_ALL_REQUEST -> {
+                if (isHost) {
+                    val reqName = packet.payload.optString("device_name", verifiedPeers[endpointId]?.deviceName ?: "Friend")
+                    mainHandler.post {
+                        listener?.onPauseAllApprovalPrompt(endpointId, reqName)
+                    }
+                }
+            }
+            ControlPacket.TYPE_PAUSE_ALL_DECISION -> {
+                val approved = packet.payload.optBoolean("approved", false)
+                val paused = packet.payload.optBoolean("paused", false)
+                val byName = packet.payload.optString("by_name", "Host")
+                if (approved) {
+                    mainHandler.post { listener?.onGlobalPauseRequested(byName, paused) }
+                } else {
+                    mainHandler.post { listener?.onDjDecisionReceived(false, "Host kept music playing") }
+                }
+            }
             ControlPacket.TYPE_DJ_DECISION -> {
                 val approved = packet.payload.optBoolean("approved", false)
                 val reason = packet.payload.optString("reason", "")
@@ -1554,6 +1642,7 @@ class SyncWaveMeshManager(
             JSONObject().apply {
                 put("room_code", currentTeamCode)
                 put("device_name", localDisplayName())
+                put("avatar_id", localAvatarId())
                 put("output_type", localOutputType.name)
                 put("nonce_m", nonceMHex)
                 put("ecdh_pub_m", pubM)
@@ -1636,6 +1725,7 @@ class SyncWaveMeshManager(
 
         val devName = payload.optString("device_name", "Peer")
         val viaInvite = payload.optBoolean("via_invite", false)
+        val peerAvatarId = payload.optString("avatar_id", "wavey_coral").ifBlank { "wavey_coral" }
         val outType = runCatching {
             AudioOutputType.valueOf(payload.optString("output_type", "SPEAKER"))
         }.getOrDefault(AudioOutputType.SPEAKER)
@@ -1653,7 +1743,8 @@ class SyncWaveMeshManager(
                 sessionKeys = sessionKeys,
                 macH = macH,
                 timeoutRunnable = timeout,
-                viaInvite = viaInvite
+                viaInvite = viaInvite,
+                avatarId = peerAvatarId
             )
             mainHandler.postDelayed(timeout, Constants.ADMISSION_REQUEST_TIMEOUT_MS)
             mainHandler.post {
@@ -1664,7 +1755,7 @@ class SyncWaveMeshManager(
             return
         }
 
-        completeHostAdmission(endpointId, devName, outType, sessionKeys, macH, viaInvite)
+        completeHostAdmission(endpointId, devName, outType, sessionKeys, macH, viaInvite, peerAvatarId)
     }
 
     private fun completeHostAdmission(
@@ -1673,7 +1764,8 @@ class SyncWaveMeshManager(
         outputType: AudioOutputType,
         sessionKeys: RoomCrypto.PeerSessionKeys,
         macH: String,
-        viaInvite: Boolean = false
+        viaInvite: Boolean = false,
+        avatarId: String = "wavey_coral"
     ) {
         val audioKey = roomAudioKey ?: RoomCrypto.generateRoomAudioKey().also { roomAudioKey = it }
         val encNonce = RoomCrypto.randomBytes(ChaCha20Poly1305.NONCE_BYTES)
@@ -1691,6 +1783,7 @@ class SyncWaveMeshManager(
             JSONObject().apply {
                 put("room_code", currentTeamCode)
                 put("device_name", rawHostName)
+                put("host_avatar_id", localAvatarId())
                 put("assigned_endpoint_id", endpointId)
                 put("active_dj_id", djTokenManager.activeDjId)
                 put("active_dj_name", rawActiveDjName(djTokenManager.activeDjId))
@@ -1724,7 +1817,8 @@ class SyncWaveMeshManager(
                 endpointId = endpointId,
                 deviceName = deviceName,
                 outputType = outputType,
-                outputLabel = if (outputType == AudioOutputType.HEADSET) "Headset" else "Speaker"
+                outputLabel = if (outputType == AudioOutputType.HEADSET) "Headset" else "Speaker",
+                avatarId = avatarId
             )
             val peerIp = transport.getPeerAddresses()[endpointId]
             transport.networkHelper.bindProcessForSession(isHost = true, peerIp = peerIp)
@@ -1819,6 +1913,7 @@ class SyncWaveMeshManager(
         }
 
         val devName = payload.optString("device_name", "Host").ifBlank { "Host" }
+        val hostAvatar = payload.optString("host_avatar_id", "wavey_coral").ifBlank { "wavey_coral" }
         val assignedId = payload.optString("assigned_endpoint_id", "")
         val initDjId = payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
         val initDjName = payload.optString("active_dj_name", devName).ifBlank { devName }
@@ -1850,7 +1945,8 @@ class SyncWaveMeshManager(
             outputType = AudioOutputType.SPEAKER,
             outputLabel = "Speaker",
             isActiveDj = (initDjId == DjTokenManager.ANCHOR_ID),
-            isHostDevice = true
+            isHostDevice = true,
+            avatarId = hostAvatar
         )
         verifiedPeers[endpointId] = hostPeer
         latestRoomRoster.clear()
@@ -1982,6 +2078,10 @@ class SyncWaveMeshManager(
         mainHandler.post { listener?.onDjApprovalPrompt(request) }
     }
 
+    override fun onPendingApprovalCleared() {
+        mainHandler.post { listener?.onDjApprovalCleared() }
+    }
+
     override fun onDjDecision(requesterId: String, approved: Boolean, reason: String) {
         val pkt = buildPacket(
             ControlPacket.TYPE_DJ_DECISION,
@@ -2050,6 +2150,7 @@ class SyncWaveMeshManager(
                     put("sync_quality", peer.syncQuality.name)
                     put("is_dj", peer.isActiveDj)
                     put("zone_role", peer.zoneRole.name)
+                    put("avatar_id", peer.avatarId)
                 }
             )
         }
@@ -2057,6 +2158,7 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_ROOM_ROSTER,
             JSONObject().apply {
                 put("host_name", hostDisplayName.ifBlank { localDisplayName() })
+                put("host_avatar_id", localAvatarId())
                 put("host_output_type", localOutputType.name)
                 put("host_output_label", if (localOutputType == AudioOutputType.HEADSET) "Headset" else "Speaker")
                 put("host_zone_role", localZoneRole.name)
@@ -2073,6 +2175,7 @@ class SyncWaveMeshManager(
     private fun handleRoomRoster(payload: JSONObject) {
         if (isHost || currentTeamCode.isBlank()) return
         val hName = payload.optString("host_name", hostDisplayName.ifBlank { "Host" }).ifBlank { "Host" }
+        val hAvatar = payload.optString("host_avatar_id", "wavey_coral").ifBlank { "wavey_coral" }
         val hOutType = runCatching {
             AudioOutputType.valueOf(payload.optString("host_output_type", "SPEAKER"))
         }.getOrDefault(AudioOutputType.SPEAKER)
@@ -2103,7 +2206,8 @@ class SyncWaveMeshManager(
             syncQuality = hostQual,
             isActiveDj = (djId == DjTokenManager.ANCHOR_ID),
             isHostDevice = true,
-            zoneRole = hZoneRole
+            zoneRole = hZoneRole,
+            avatarId = hAvatar
         )
         verifiedPeers[anchorEndpointId] = updatedHost
 
@@ -2134,7 +2238,8 @@ class SyncWaveMeshManager(
                         syncQuality = pQual,
                         isActiveDj = obj.optBoolean("is_dj", false) || id == djId,
                         isHostDevice = false,
-                        zoneRole = SpatialZoneRole.fromNameOrDefault(obj.optString("zone_role"))
+                        zoneRole = SpatialZoneRole.fromNameOrDefault(obj.optString("zone_role")),
+                        avatarId = obj.optString("avatar_id", "wavey_coral").ifBlank { "wavey_coral" }
                     )
                 )
             }

@@ -36,6 +36,9 @@ class UniversalCaptureEngine(
     var latestCapturedPeakRms: Int = 0
         private set
 
+    @Volatile
+    var isBroadcastPaused: Boolean = false
+
     @SuppressLint("MissingPermission")
     fun startCapture(
         projection: MediaProjection,
@@ -87,6 +90,7 @@ class UniversalCaptureEngine(
         latestCapturedPeakRms = 0
 
         sourceMonitor.resetCounters()
+        isBroadcastPaused = false
         capturing.set(true)
         record.startRecording()
 
@@ -105,7 +109,11 @@ class UniversalCaptureEngine(
                 directBuf.rewind()
                 directBuf.get(scratchBytes, 0, frameBytes)
 
-                val framePeak = computePeakSample(scratchBytes, frameBytes)
+                val framePeak = if (isBroadcastPaused) 0 else computePeakSample(scratchBytes, frameBytes)
+                if (isBroadcastPaused) {
+                    latestCapturedPeakRms = 0
+                    continue
+                }
                 val decision = sourceMonitor.inspectFrame(scratchBytes, frameBytes)
                 if (decision == AudioSourceMonitor.FrameDecision.STANDBY_SKIP) {
                     latestCapturedPeakRms = 0
@@ -162,6 +170,7 @@ class UniversalCaptureEngine(
 
     fun stopCapture() {
         capturing.set(false)
+        isBroadcastPaused = false
         latestCapturedPeakRms = 0
         captureThread?.join(500)
         captureThread = null

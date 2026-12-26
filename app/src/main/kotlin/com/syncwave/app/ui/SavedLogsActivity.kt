@@ -3,6 +3,7 @@ package com.syncwave.app.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -10,8 +11,10 @@ import com.syncwave.app.R
 import com.syncwave.app.SyncWaveApplication
 import com.syncwave.app.data.SessionWithTracks
 import com.syncwave.app.databinding.ActivitySavedLogsBinding
+import com.syncwave.app.service.SyncWaveCoreService
 import com.syncwave.app.ui.widget.SessionHistoryAdapter
 import com.syncwave.app.ui.widget.WaveyDialogs
+import com.syncwave.app.util.Constants
 import java.util.concurrent.Executors
 
 /**
@@ -48,36 +51,50 @@ class SavedLogsActivity : AppCompatActivity() {
                     .putExtra(EXTRA_OPEN_TEAM_ID, row.teamId)
                     .putExtra(EXTRA_OPEN_ROLE, row.role)
                     .putExtra(EXTRA_DELETED_ACTIVE, deletedActiveRoom)
-                if (callingActivity != null) {
-                    setResult(RESULT_OK, result)
-                } else {
-                    startActivity(
-                        Intent(this, MainShellActivity::class.java)
-                            .putExtra(EXTRA_OPEN_TEAM_ID, row.teamId)
-                            .putExtra(EXTRA_OPEN_ROLE, row.role)
-                    )
+                    if (callingActivity != null) {
+                        setResult(RESULT_OK, result)
+                    } else {
+                        startActivity(
+                            Intent(this, MainShellActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                .putExtra(EXTRA_OPEN_TEAM_ID, row.teamId)
+                                .putExtra(EXTRA_OPEN_ROLE, row.role)
+                                .putExtra(EXTRA_DELETED_ACTIVE, deletedActiveRoom)
+                        )
+                    }
+                    finish()
+                },
+                onDeleteClicked = { row ->
+                    val activeCode = app.meshManager.currentTeamCode
+                    val isActiveRow = (row.sessionId > 0L && row.sessionId == app.meshManager.currentSessionId) ||
+                        (row.teamId.isNotBlank() && row.teamId == activeCode)
+                    if (isActiveRow) {
+                        stopActiveRoomImmediately(app)
+                    }
+                    dbExecutor.execute {
+                        app.sessionDao.deleteSession(row.sessionId)
+                        loadRows()
+                    }
                 }
-                finish()
-            },
-            onDeleteClicked = { row ->
-                val activeCode = app.meshManager.currentTeamCode
-                val isActiveRow = (row.sessionId > 0L && row.sessionId == app.meshManager.currentSessionId) ||
-                    (row.teamId.isNotBlank() && row.teamId == activeCode)
-                if (isActiveRow) deletedActiveRoom = true
-                dbExecutor.execute {
-                    app.sessionDao.deleteSession(row.sessionId)
-                    loadRows()
-                }
-            }
-        )
+            )
 
         binding.rvSavedLogsFull.layoutManager = LinearLayoutManager(this)
         binding.rvSavedLogsFull.adapter = adapter
 
-        binding.btnLogsBack.setOnClickListener {
-            if (deletedActiveRoom && callingActivity != null) {
+        val returnDeletedResult = {
+            if (deletedActiveRoom) {
                 setResult(RESULT_CANCELED, Intent().putExtra(EXTRA_DELETED_ACTIVE, true))
             }
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                returnDeletedResult()
+                finish()
+            }
+        })
+
+        binding.btnLogsBack.setOnClickListener {
+            returnDeletedResult()
             finish()
         }
 
@@ -85,14 +102,15 @@ class SavedLogsActivity : AppCompatActivity() {
             WaveyDialogs.showAction(
                 context = this,
                 title = "Clear History",
-                message = "Delete all saved session and track logs from this device?",
+                message = "Delete all saved rooms and end any active room on this device?",
                 positiveLabel = "Clear",
                 negativeLabel = "Cancel"
             ) {
-                deletedActiveRoom = app.meshManager.currentTeamCode.isNotBlank()
-                dbExecutor.execute {
-                    app.sessionDao.clearAllHistory()
-                    loadRows()
+                stopActiveRoomImmediately(app)
+                allRows = emptyList()
+                renderPage()
+                app.meshManager.clearAllRoomsHistory {
+                    runOnUiThread { loadRows() }
                 }
             }
         }
@@ -144,6 +162,23 @@ class SavedLogsActivity : AppCompatActivity() {
             binding.btnLogsNext.isEnabled = currentPage < totalPages - 1
         } else {
             binding.llLogsPagination.visibility = View.GONE
+        }
+    }
+
+    private fun stopActiveRoomImmediately(app: SyncWaveApplication) {
+        if (app.meshManager.currentTeamCode.isNotBlank()) {
+            deletedActiveRoom = true
+            setResult(RESULT_CANCELED, Intent().putExtra(EXTRA_DELETED_ACTIVE, true))
+        }
+        runCatching {
+            startService(
+                Intent(this, SyncWaveCoreService::class.java)
+                    .setAction(SyncWaveCoreService.ACTION_STOP_SYNC)
+            )
+        }
+        app.meshManager.stopSession(broadcastEnd = true)
+        runCatching {
+            getSystemService(android.app.NotificationManager::class.java)?.cancel(Constants.NOTIF_ID)
         }
     }
 

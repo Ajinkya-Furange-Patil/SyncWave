@@ -80,7 +80,8 @@ data class PeerDevice(
     val isActiveDj: Boolean = false,
     val isHostDevice: Boolean = false,
     val isSelf: Boolean = false,
-    val zoneRole: SpatialZoneRole = SpatialZoneRole.BOOST
+    val zoneRole: SpatialZoneRole = SpatialZoneRole.BOOST,
+    val avatarId: String = "wavey_coral"
 )
 
 data class TrackMetadata(

@@ -37,17 +37,20 @@ class StudioFragment : Fragment(), RefreshableTab {
                 b.waveformView.clearSignal()
                 b.seekTrackProgress.progress = 0
                 b.seekTrackProgress.max = 100
+                b.fabPlayPause.setImageResource(R.drawable.ic_play)
             } else if (shell.currentShareMode == ShareMode.LIVE_ANY_APP ||
                 shell.currentShareMode == ShareMode.LIVE_MIC
             ) {
                 val peak = shell.coreService?.latestLivePeakRms()
                     ?: if (NativeAudioBridge.isLoaded) NativeAudioBridge.nativeGetLatestPeakRms() else 0
                 b.waveformView.pushLivePeakRms(peak)
+                val playing = shell.isAudioCurrentlyPlayingLocally()
+                b.fabPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
             } else {
                 val player = shell.coreService?.localPlayer
                 val dur = player?.durationMs() ?: 0
                 val pos = player?.currentPositionMs() ?: 0
-                val playing = player?.isPlaying() == true
+                val playing = shell.isAudioCurrentlyPlayingLocally()
                 b.fabPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
                 if (dur > 0) {
                     b.seekTrackProgress.max = dur
@@ -84,24 +87,63 @@ class StudioFragment : Fragment(), RefreshableTab {
         }
 
         binding.fabPlayPause.setOnClickListener {
-            if (!shell.app.meshManager.isLocalActiveDj()) return@setOnClickListener
-            val playing = shell.coreService?.localPlayer?.isPlaying() == true
-            if (playing) {
-                shell.triggerLocalPause()
-                binding.fabPlayPause.setImageResource(R.drawable.ic_play)
+            if (!shell.hasSelectedAudio) return@setOnClickListener
+            val mesh = shell.app.meshManager
+            if (mesh.isLocalActiveDj()) {
+                if (shell.currentShareMode == ShareMode.LOCAL_FILE) {
+                    if (shell.isAudioCurrentlyPlayingLocally()) {
+                        shell.triggerLocalPause()
+                    } else {
+                        shell.triggerLocalPlay()
+                    }
+                } else {
+                    val currentlyPaused = shell.coreService?.isLiveBroadcastPaused() == true
+                    shell.coreService?.setLiveBroadcastPaused(!currentlyPaused)
+                    com.syncwave.app.ui.widget.WaveyDialogs.showToast(
+                        requireContext(),
+                        if (!currentlyPaused) "Paused room broadcast" else "Resumed room broadcast"
+                    )
+                }
             } else {
-                shell.triggerLocalPlay()
-                binding.fabPlayPause.setImageResource(R.drawable.ic_pause)
+                if (shell.isListenerPausedLocally()) {
+                    shell.resumeListenerLocally()
+                    com.syncwave.app.ui.widget.WaveyDialogs.showToast(requireContext(), "Resumed in sync")
+                } else {
+                    com.syncwave.app.ui.widget.WaveyDialogs.showPauseScopeDialog(
+                        context = requireContext(),
+                        onPauseOnlyForMe = {
+                            shell.pauseListenerLocally()
+                            com.syncwave.app.ui.widget.WaveyDialogs.showToast(
+                                requireContext(),
+                                "Paused on this phone only"
+                            )
+                            refreshUi()
+                        },
+                        onAskHostPauseAll = {
+                            mesh.requestPauseAllFromHost()
+                            com.syncwave.app.ui.widget.WaveyDialogs.showToast(
+                                requireContext(),
+                                "Pause-all request sent to Host"
+                            )
+                        }
+                    )
+                }
             }
+            refreshUi()
         }
 
-        binding.btnPrevTrack.setOnClickListener {
+        binding.btnStopPlayback.setOnClickListener {
+            if (!shell.hasSelectedAudio) return@setOnClickListener
             if (shell.app.meshManager.isLocalActiveDj()) {
-                shell.triggerLocalSeek(0L)
+                if (shell.currentShareMode == ShareMode.LOCAL_FILE) {
+                    shell.triggerLocalStop()
+                } else {
+                    shell.stopHostLiveBroadcast()
+                }
+            } else {
+                shell.stopListenerLocally()
             }
-        }
-        binding.btnNextTrack.setOnClickListener {
-            shell.launchAudioPicker()
+            refreshUi()
         }
 
         binding.seekTrackProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -327,14 +369,16 @@ class StudioFragment : Fragment(), RefreshableTab {
 
         val isHost = shell.app.meshManager.isHost
         val iAmDj = shell.app.meshManager.isLocalActiveDj()
-        val canControlLocal = iAmDj && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LOCAL_FILE
-        b.fabPlayPause.isEnabled = canControlLocal
-        b.fabPlayPause.alpha = if (canControlLocal) 1.0f else 0.45f
-        b.btnPrevTrack.isEnabled = canControlLocal
-        b.btnPrevTrack.alpha = if (canControlLocal) 1.0f else 0.45f
-        b.btnNextTrack.isEnabled = iAmDj || !inSession
-        b.btnNextTrack.alpha = if (iAmDj || !inSession) 1.0f else 0.45f
-        b.seekTrackProgress.isEnabled = canControlLocal
+        val hasAudio = shell.hasSelectedAudio
+        val canSeekLocal = iAmDj && hasAudio && shell.currentShareMode == ShareMode.LOCAL_FILE
+        b.fabPlayPause.isEnabled = hasAudio
+        b.fabPlayPause.alpha = if (hasAudio) 1.0f else 0.45f
+        b.fabPlayPause.setImageResource(
+            if (hasAudio && shell.isAudioCurrentlyPlayingLocally()) R.drawable.ic_pause else R.drawable.ic_play
+        )
+        b.btnStopPlayback.isEnabled = hasAudio
+        b.btnStopPlayback.alpha = if (hasAudio) 1.0f else 0.45f
+        b.seekTrackProgress.isEnabled = canSeekLocal
         b.btnDjAction.visibility = if (inSession) View.VISIBLE else View.GONE
         b.btnDjAction.setText(
             when {

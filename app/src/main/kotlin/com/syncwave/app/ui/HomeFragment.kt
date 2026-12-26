@@ -56,6 +56,25 @@ class HomeFragment : Fragment(), RefreshableTab {
         refreshUi()
     }
 
+    private val setupLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val shell = activity as? MainShellActivity ?: return@registerForActivityResult
+        val data = result.data
+        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
+            shell.endActiveSessionKeepingTab()
+        }
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
+            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
+            if (teamId.isNotBlank()) {
+                shell.openSavedRoom(teamId, role)
+                return@registerForActivityResult
+            }
+        }
+        refreshUi()
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -75,13 +94,15 @@ class HomeFragment : Fragment(), RefreshableTab {
             onDeleteClicked = { row ->
                 val isActiveRow = (row.sessionId > 0L && row.sessionId == shell.app.meshManager.currentSessionId) ||
                     (row.teamId.isNotBlank() && row.teamId == shell.app.meshManager.currentTeamCode)
+                if (isActiveRow) {
+                    shell.endActiveSessionKeepingTab()
+                }
+                allHistoryRows = allHistoryRows.filterNot { it.sessionId == row.sessionId }
+                renderHistoryPage()
                 dbExecutor.execute {
                     shell.app.sessionDao.deleteSession(row.sessionId)
                     shell.runOnUiThread {
-                        if (isActiveRow) {
-                            shell.endActiveSessionKeepingTab()
-                        }
-                        refreshUi()
+                        if (_binding != null) refreshUi()
                     }
                 }
             }
@@ -96,7 +117,7 @@ class HomeFragment : Fragment(), RefreshableTab {
         bannerManager = ReliabilityBannerManager(requireContext(), binding.bannerContainerHome)
 
         binding.btnBellSetup.setOnClickListener {
-            startActivity(Intent(requireContext(), SetupActivity::class.java))
+            setupLauncher.launch(Intent(requireContext(), SetupActivity::class.java))
         }
         binding.ivHomeAvatar.setOnClickListener {
             shell.switchTab(R.id.nav_profile)
@@ -109,14 +130,7 @@ class HomeFragment : Fragment(), RefreshableTab {
         binding.cardShareLiveApps.setOnClickListener { shell.startLiveAnyAppHost() }
 
         binding.cardSavedLogs.setOnClickListener {
-            if (allHistoryRows.size > HOME_PAGE_SIZE) {
-                openSavedLogsPage()
-            } else {
-                binding.homeScroll.smoothScrollTo(0, binding.llHistoryHeader.top)
-                if (allHistoryRows.isEmpty()) {
-                    Toast.makeText(requireContext(), R.string.no_history, Toast.LENGTH_SHORT).show()
-                }
-            }
+            openSavedLogsPage()
         }
         binding.tvOpenFullHistory.setOnClickListener { openSavedLogsPage() }
 
@@ -140,18 +154,15 @@ class HomeFragment : Fragment(), RefreshableTab {
             WaveyDialogs.showAction(
                 context = requireContext(),
                 title = "Clear History",
-                message = "Delete all saved session and track logs from this device?",
+                message = "Delete all saved rooms and end any active room on this device?",
                 positiveLabel = "Clear",
                 negativeLabel = "Cancel"
             ) {
-                val hasActive = shell.app.meshManager.currentTeamCode.isNotBlank() || shell.hasSelectedAudio
-                dbExecutor.execute {
-                    shell.app.sessionDao.clearAllHistory()
-                    shell.runOnUiThread {
-                        if (hasActive) {
-                            shell.endActiveSessionKeepingTab()
-                        }
-                        currentHistoryPage = 0
+                allHistoryRows = emptyList()
+                currentHistoryPage = 0
+                renderHistoryPage()
+                shell.clearAllSavedRooms {
+                    if (_binding != null) {
                         refreshUi()
                     }
                 }

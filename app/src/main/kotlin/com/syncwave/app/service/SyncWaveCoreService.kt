@@ -80,6 +80,14 @@ class SyncWaveCoreService : Service() {
         private set
 
     @Volatile
+    var isLiveCaptureActive: Boolean = false
+        private set
+
+    @Volatile
+    var isLivePausedLocally: Boolean = false
+        private set
+
+    @Volatile
     var apkProgressListener: ((HttpAudioSidecarServer.ApkDownloadProgress) -> Unit)? = null
 
     private var currentStatusText = "SyncWave Ready"
@@ -141,6 +149,7 @@ class SyncWaveCoreService : Service() {
 
         sourceMonitor = AudioSourceMonitor(this, object : AudioSourceMonitor.SourceListener {
             override fun onActiveMediaDetected(active: Boolean) {
+                if (!isLiveCaptureActive || app.meshManager.currentTeamCode.isBlank()) return
                 if (active) {
                     val label = MediaSessionTrackerService.refreshActiveMediaLabel(this@SyncWaveCoreService)
                     sourceMonitor.currentSourceLabel = label
@@ -155,6 +164,7 @@ class SyncWaveCoreService : Service() {
             }
 
             override fun onSilenceStandbyEntered() {
+                if (!isLiveCaptureActive || app.meshManager.currentTeamCode.isBlank()) return
                 updateNotification("Standby • Silence detected")
                 app.meshManager.broadcastStreamSilence(sourceMonitor.currentSourceLabel)
                 mainHandler.post {
@@ -163,6 +173,7 @@ class SyncWaveCoreService : Service() {
             }
 
             override fun onCaptureBlockedByOsPolicy(durationMs: Long) {
+                if (!isLiveCaptureActive || app.meshManager.currentTeamCode.isBlank()) return
                 val msg = getString(R.string.capture_blocked_os)
                 app.meshManager.recordCaptureBlocked(durationMs)
                 updateNotification(msg)
@@ -187,9 +198,15 @@ class SyncWaveCoreService : Service() {
             return START_NOT_STICKY
         }
         val code = app.meshManager.currentTeamCode
-        val text = if (code.isBlank()) {
-            "SyncWave Ready"
-        } else if (currentStatusText.contains("ROOM-$code")) {
+        if (code.isBlank()) {
+            // Do not keep a persistent phantom notification when no room is active
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm?.cancel(Constants.NOTIF_ID)
+            isForegroundActive = false
+            return START_NOT_STICKY
+        }
+        val text = if (currentStatusText.contains("ROOM-$code")) {
             currentStatusText
         } else if (app.meshManager.isHost) {
             "Hosting • ROOM-$code"
@@ -202,6 +219,7 @@ class SyncWaveCoreService : Service() {
     }
 
     fun startMemberLiveListening(jitterMs: Int = Constants.DEFAULT_JITTER_MS) {
+        isLivePausedLocally = false
         app.meshManager.activeJitterMs = jitterMs
         promoteForeground(withMediaProjection = false, statusText = "Listening • Room ${app.meshManager.currentTeamCode}")
         acquireBackgroundLocks()
@@ -217,8 +235,44 @@ class SyncWaveCoreService : Service() {
         NativeAudioBridge.nativeStartPlayback()
     }
 
+    fun pauseLiveListenerOnly() {
+        isLivePausedLocally = true
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeSetGain(0.0f) }
+        }
+        localPlayer.setVolume(0.0f)
+    }
+
+    fun resumeLiveListener() {
+        isLivePausedLocally = false
+        enforceSilentDiscoPrivacyGain()
+    }
+
+    fun stopLiveListener() {
+        isLivePausedLocally = true
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeSetGain(0.0f) }
+        }
+        localPlayer.setVolume(0.0f)
+    }
+
+    fun setLiveBroadcastPaused(paused: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.isBroadcastPaused = paused
+        }
+        if (paused) {
+            micEngine?.isPttPressed = false
+        }
+    }
+
+    fun isLiveBroadcastPaused(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.isBroadcastPaused == true
+        } else false
+    }
+
     fun enforceSilentDiscoPrivacyGain() {
-        val muted = app.meshManager.isPrivacySpeakerMuted()
+        val muted = isLivePausedLocally || app.meshManager.isPrivacySpeakerMuted()
         val gain = if (muted) 0.0f else 1.0f
         if (NativeAudioBridge.isLoaded) {
             runCatching { NativeAudioBridge.nativeSetGain(gain) }
@@ -278,6 +332,8 @@ class SyncWaveCoreService : Service() {
         )
         if (!ok) {
             rollbackFailedLiveCapture()
+        } else {
+            isLiveCaptureActive = true
         }
         return ok
     }
@@ -368,6 +424,8 @@ class SyncWaveCoreService : Service() {
         if (!started) {
             runCatching { projection.stop() }
             rollbackFailedLiveCapture()
+        } else {
+            isLiveCaptureActive = true
         }
         return started
     }
@@ -484,12 +542,17 @@ class SyncWaveCoreService : Service() {
     }
 
     fun stopLiveCaptureOnly() {
+        isLiveCaptureActive = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
         micEngine?.stop()
         sourceMonitor.stop()
-        promoteForeground(withMediaProjection = false, statusText = "Listening • ROOM-${app.meshManager.currentTeamCode}")
+        if (app.meshManager.currentTeamCode.isNotBlank()) {
+            promoteForeground(withMediaProjection = false, statusText = "Listening • ROOM-${app.meshManager.currentTeamCode}")
+        } else {
+            syncRoomNotification()
+        }
     }
 
     fun syncRoomNotification() {
@@ -498,11 +561,11 @@ class SyncWaveCoreService : Service() {
             currentStatusText = "SyncWave Ready"
             sourceMonitor.currentSourceLabel = "Standby"
             if (isForegroundActive) {
-                promoteForeground(withMediaProjection = false, statusText = "SyncWave Ready")
-            } else {
-                val nm = getSystemService(android.app.NotificationManager::class.java)
-                nm?.cancel(Constants.NOTIF_ID)
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+                isForegroundActive = false
             }
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm?.cancel(Constants.NOTIF_ID)
             return
         }
         val label = if (app.meshManager.isHost) {
@@ -518,6 +581,8 @@ class SyncWaveCoreService : Service() {
     }
 
     fun stopAllAndSelf(notifyUi: Boolean = false) {
+        isLiveCaptureActive = false
+        isLivePausedLocally = false
         stopLocalHeartbeatLoop()
         isInviteServerEnabled = false
         setHttpSidecarEnabled(false)
@@ -533,10 +598,11 @@ class SyncWaveCoreService : Service() {
         app.meshManager.stopSession(broadcastEnd = true)
         currentStatusText = "SyncWave Ready"
         isForegroundActive = false
+        mainHandler.removeCallbacksAndMessages(null)
         if (notifyUi) {
             mainHandler.post { app.meshManager.listener?.onSessionEnded("USER_STOPPED") }
         }
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         val nm = getSystemService(android.app.NotificationManager::class.java)
         nm?.cancel(Constants.NOTIF_ID)
         stopSelf()

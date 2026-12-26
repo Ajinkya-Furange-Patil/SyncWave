@@ -68,6 +68,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         private set
     var pendingJoinRequest: PendingJoinRequest? = null
         private set
+    var pendingPauseAllRequest: Pair<String, String>? = null
+        private set
     var activeDjLabel: String = ""
         private set
     var activeSourceLabel: String = ""
@@ -273,6 +275,11 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     override fun onResume() {
         super.onResume()
         app.meshManager.listener = this
+        if (app.meshManager.currentTeamCode.isBlank() &&
+            (hasSelectedAudio || latestPeers.isNotEmpty() || pendingDjRequest != null || pendingJoinRequest != null || pendingPauseAllRequest != null)
+        ) {
+            clearSessionUiState()
+        }
         syncStateFromMeshManager()
         refreshVisibleFragment()
     }
@@ -458,14 +465,22 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             WaveyDialogs.showToast(this, "Tap 'Take Turn Playing' first")
             return
         }
-        djUseAssignedStreamOnNextCapture = useAssignedStream
-        promptBatteryExemptionIfNeeded()
-        runCatching {
-            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
-        }.onFailure {
-            djUseAssignedStreamOnNextCapture = false
-            WaveyDialogs.showToast(this, "Unable to open audio capture prompt")
+        val launchCapture = {
+            djUseAssignedStreamOnNextCapture = useAssignedStream
+            runCatching {
+                val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+            }.onFailure {
+                djUseAssignedStreamOnNextCapture = false
+                WaveyDialogs.showToast(this, "Unable to open audio capture prompt")
+            }
+        }
+        if (OemBatteryHelper.isPreflightPromptNeeded(this)) {
+            promptBatteryExemptionIfNeeded(
+                onContinue = { launchCapture() }
+            )
+        } else {
+            launchCapture()
         }
     }
 
@@ -554,6 +569,76 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         coreService?.stopLocalHeartbeatLoop()
     }
 
+    fun triggerLocalStop() {
+        if (!app.meshManager.isLocalActiveDj()) return
+        val localTarget = SystemClock.elapsedRealtime() + Constants.CONTROL_LEAD_TIME_MS
+        val wireTarget = if (app.meshManager.isHost) {
+            localTarget
+        } else {
+            app.meshManager.clockSync.toAnchorCaptureTime(localTarget)
+        }
+        app.meshManager.broadcastPlaybackCommand("STOP", wireTarget, 0L)
+        coreService?.localPlayer?.stopPlayback()
+        coreService?.stopLocalHeartbeatLoop()
+    }
+
+    fun stopHostLiveBroadcast() {
+        if (!app.meshManager.isLocalActiveDj()) return
+        coreService?.stopLiveCaptureOnly()
+        coreService?.setLiveBroadcastPaused(false)
+        app.meshManager.broadcastStreamSilence(activeSourceLabel)
+        hasSelectedAudio = false
+        activeTrackTitle = ""
+        activeSourceLabel = ""
+        studioFragment.clearAudioVisuals()
+        refreshVisibleFragment()
+    }
+
+    fun pauseListenerLocally() {
+        if (currentShareMode == ShareMode.LOCAL_FILE) {
+            coreService?.localPlayer?.pauseLocallyOnly()
+        } else {
+            coreService?.pauseLiveListenerOnly()
+        }
+    }
+
+    fun resumeListenerLocally() {
+        if (currentShareMode == ShareMode.LOCAL_FILE) {
+            coreService?.localPlayer?.resumeAndCatchUp(isHost = app.meshManager.isHost)
+        } else {
+            coreService?.resumeLiveListener()
+        }
+    }
+
+    fun stopListenerLocally() {
+        if (currentShareMode == ShareMode.LOCAL_FILE) {
+            coreService?.localPlayer?.pauseLocallyOnly()
+            coreService?.localPlayer?.stopPlayback()
+        } else {
+            coreService?.stopLiveListener()
+        }
+    }
+
+    fun isListenerPausedLocally(): Boolean {
+        return if (currentShareMode == ShareMode.LOCAL_FILE) {
+            coreService?.localPlayer?.pausedLocallyOnly == true ||
+                coreService?.localPlayer?.isPlaying() != true
+        } else {
+            coreService?.isLivePausedLocally == true
+        }
+    }
+
+    fun isAudioCurrentlyPlayingLocally(): Boolean {
+        if (!hasSelectedAudio) return false
+        return if (currentShareMode == ShareMode.LOCAL_FILE) {
+            coreService?.localPlayer?.isPlaying() == true
+        } else if (app.meshManager.isLocalActiveDj()) {
+            coreService?.isLiveBroadcastPaused() != true
+        } else {
+            coreService?.isLivePausedLocally != true
+        }
+    }
+
     fun triggerLocalSeek(posMs: Long) {
         if (!app.meshManager.isLocalActiveDj()) return
         val localTarget = SystemClock.elapsedRealtime() + Constants.SEEK_LEAD_TIME_MS
@@ -594,6 +679,16 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         refreshVisibleFragment()
     }
 
+    fun clearAllSavedRooms(onComplete: (() -> Unit)? = null) {
+        coreService?.stopAllAndSelf(notifyUi = false)
+            ?: app.meshManager.stopSession(broadcastEnd = true)
+        clearSessionUiState()
+        app.meshManager.clearAllRoomsHistory {
+            refreshVisibleFragment()
+            onComplete?.invoke()
+        }
+    }
+
     private fun pendingPeersReset() {
         pendingJoinRequest = null
     }
@@ -603,10 +698,21 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         refreshVisibleFragment()
     }
 
+    fun clearPendingDjRequest() {
+        pendingDjRequest = null
+        refreshVisibleFragment()
+    }
+
+    fun clearPendingPauseAllRequest() {
+        pendingPauseAllRequest = null
+        refreshVisibleFragment()
+    }
+
     private fun clearSessionUiState() {
         latestPeers = emptyList()
         pendingDjRequest = null
         pendingJoinRequest = null
+        pendingPauseAllRequest = null
         activeDjLabel = ""
         activeSourceLabel = ""
         activeTrackTitle = ""
@@ -702,25 +808,31 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     private fun startAndBindCoreService() {
         val intent = Intent(this, SyncWaveCoreService::class.java)
-        runCatching { ContextCompat.startForegroundService(this, intent) }
         runCatching { bindService(intent, serviceConn, Context.BIND_AUTO_CREATE) }
     }
 
-    private fun promptBatteryExemptionIfNeeded() {
+    private fun promptBatteryExemptionIfNeeded(onContinue: (() -> Unit)? = null) {
         val status = OemBatteryHelper.getBatteryOptimizationStatus(this)
         if (!status.isIgnoringBatteryOptimizations || status.requiresManualSetup) {
-            WaveyDialogs.showAction(
+            WaveyDialogs.showBatterySetupPrompt(
                 context = this,
                 title = getString(R.string.device_settings),
                 message = OemBatteryHelper.getPreflightWarningMessage(this)
                     ?: "Allow unrestricted background battery for SyncWave in Device settings so Android does not pause Wi-Fi audio when screen turns off.",
-                positiveLabel = "Open Settings",
-                negativeLabel = "Later"
-            ) {
-                if (!OemBatteryHelper.openAppBatterySettings(this)) {
-                    OemBatteryHelper.requestIgnoreBatteryOptimizations(this)
-                }
-            }
+                onOpenSettings = {
+                    OemBatteryHelper.markSetupAcknowledged(this, true)
+                    if (!OemBatteryHelper.openAppBatterySettings(this)) {
+                        OemBatteryHelper.requestIgnoreBatteryOptimizations(this)
+                    }
+                },
+                onAlreadyEnabled = {
+                    OemBatteryHelper.markSetupAcknowledged(this, true)
+                    onContinue?.invoke()
+                },
+                onLater = { onContinue?.invoke() }
+            )
+        } else {
+            onContinue?.invoke()
         }
     }
 
@@ -734,6 +846,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onActiveDjUpdated(djId: String, streamId: Int) {
+        pendingDjRequest = null
         val transitionKey = "$djId:$streamId"
         val amNowDj = app.meshManager.isLocalActiveDj()
         activeDjLabel = app.meshManager.currentDjDisplayLabel()
@@ -763,6 +876,37 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onDjApprovalPrompt(request: PendingDjRequest) {
         pendingDjRequest = request
+        refreshVisibleFragment()
+    }
+
+    override fun onDjApprovalCleared() {
+        pendingDjRequest = null
+        refreshVisibleFragment()
+    }
+
+    override fun onPauseAllApprovalPrompt(requesterId: String, deviceName: String) {
+        pendingPauseAllRequest = requesterId to deviceName
+        WaveyDialogs.showToast(this, getString(R.string.pause_all_request_fmt, deviceName))
+        refreshVisibleFragment()
+    }
+
+    override fun onGlobalPauseRequested(byName: String, paused: Boolean) {
+        if (currentShareMode == ShareMode.LOCAL_FILE) {
+            if (app.meshManager.isLocalActiveDj()) {
+                triggerLocalPause()
+            } else {
+                coreService?.localPlayer?.executeSyncedCommand("PAUSE", SystemClock.elapsedRealtime(), 0L, isHost = false)
+            }
+        } else {
+            if (app.meshManager.isLocalActiveDj()) {
+                coreService?.setLiveBroadcastPaused(paused)
+            } else if (paused) {
+                coreService?.pauseLiveListenerOnly()
+            } else {
+                coreService?.resumeLiveListener()
+            }
+        }
+        WaveyDialogs.showToast(this, "Paused for everyone ($byName)")
         refreshVisibleFragment()
     }
 

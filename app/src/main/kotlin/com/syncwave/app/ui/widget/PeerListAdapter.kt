@@ -48,6 +48,11 @@ class PeerListAdapter(
         holder.binding.peerCardRoot.setCardBackgroundColor(
             ContextCompat.getColor(holder.itemView.context, colorRes)
         )
+        ProfileAvatarHelper.bindAvatar(
+            holder.itemView.context,
+            holder.binding.ivPeerAvatar,
+            peer.avatarId
+        )
         holder.binding.tvPeerName.text = peer.deviceName
         holder.binding.ivDjCrown.visibility = if (peer.isActiveDj) View.VISIBLE else View.GONE
 

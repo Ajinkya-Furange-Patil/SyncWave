@@ -40,6 +40,84 @@
                 app:strokeColor="@color/sw_coral_primary" />
         </LinearLayout>
 
+        <!-- Current User Identity Badge in Room Tab -->
+        <LinearLayout
+            android:id="@+id/llRoomSelfUser"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_pill_input"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp">
+
+            <ImageView
+                android:id="@+id/ivRoomUserAvatar"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@string/cd_profile_avatar"
+                android:src="@drawable/ic_avatar_wavey_coral" />
+
+            <TextView
+                android:id="@+id/tvRoomUserName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/sw_text_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Incoming Host Pause-All Request Banner -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardIncomingPauseAllRequest"
+            style="@style/SyncWave.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/sw_pastel_amber">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/tvIncomingPauseAllName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/pause_all_request_fmt"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAcceptPauseAll"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:text="@string/accept"
+                    android:textColor="@color/sw_surface_white"
+                    android:textSize="12sp"
+                    app:backgroundTint="@color/sw_coral_primary" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDeclinePauseAll"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/decline"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="12sp"
+                    app:strokeColor="@color/sw_text_primary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Receiver / Member Connected Room Status Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardMemberRoomStatus"

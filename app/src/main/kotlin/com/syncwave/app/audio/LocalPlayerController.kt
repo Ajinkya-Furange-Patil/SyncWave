@@ -79,6 +79,17 @@ class LocalPlayerController(
     var driftCorrectionCount: Long = 0L
         private set
 
+    @Volatile
+    var pausedLocallyOnly: Boolean = false
+        private set
+
+    @Volatile
+    private var lastHeartbeatHostElapsedMs: Long = 0L
+    @Volatile
+    private var lastHeartbeatPosMs: Long = 0L
+    @Volatile
+    private var lastHeartbeatHostPlaying: Boolean = false
+
     var onPreparedCallback: ((durationMs: Int) -> Unit)? = null
     var onCompletionCallback: (() -> Unit)? = null
     var onErrorCallback: ((message: String) -> Unit)? = null
@@ -97,6 +108,53 @@ class LocalPlayerController(
         configureMediaPlayer(mp) {
             mp.setDataSource(context, uri)
         }
+    }
+
+    fun pauseLocallyOnly() {
+        val mp = mediaPlayer ?: return
+        if (!isPrepared) return
+        pausedLocallyOnly = true
+        revertHandler.removeCallbacksAndMessages(null)
+        runCatching { if (mp.isPlaying) mp.pause() }
+        lastDriftAction = "PAUSED_LOCAL"
+    }
+
+    fun resumeAndCatchUp(isHost: Boolean) {
+        val mp = mediaPlayer ?: return
+        if (!isPrepared) return
+        pausedLocallyOnly = false
+        if (!isHost && lastHeartbeatHostPlaying && lastHeartbeatHostElapsedMs > 0L) {
+            val nowLocalMs = SystemClock.elapsedRealtime()
+            val peerRefElapsed = clockSync.toPeerTargetElapsed(lastHeartbeatHostElapsedMs, userOffsetMs)
+            val expectedPosMs = (lastHeartbeatPosMs + (nowLocalMs - peerRefElapsed)).coerceAtLeast(0L)
+            runCatching {
+                applyPlaybackSpeedSafe(mp, 1.0f)
+                mp.seekTo(expectedPosMs, MediaPlayer.SEEK_CLOSEST)
+                mp.start()
+            }
+            lastLocalDriftMs = 0L
+            lastDriftAction = "LOCAL_CATCHUP"
+            return
+        }
+        runCatching {
+            applyPlaybackSpeedSafe(mp, 1.0f)
+            if (!mp.isPlaying) mp.start()
+        }
+        lastDriftAction = "RESUMED"
+    }
+
+    fun stopPlayback() {
+        pausedLocallyOnly = false
+        lastHeartbeatHostPlaying = false
+        val mp = mediaPlayer ?: return
+        if (!isPrepared) return
+        revertHandler.removeCallbacksAndMessages(null)
+        scheduler.cancelPending()
+        runCatching {
+            if (mp.isPlaying) mp.pause()
+            mp.seekTo(0L, MediaPlayer.SEEK_CLOSEST)
+        }
+        lastDriftAction = "STOPPED"
     }
 
     private fun configureMediaPlayer(mp: MediaPlayer, bindSource: () -> Unit) {
@@ -141,6 +199,8 @@ class LocalPlayerController(
 
         when (command) {
             "PLAY" -> {
+                pausedLocallyOnly = false
+                lastHeartbeatHostPlaying = true
                 applyPlaybackSpeedSafe(mp, 1.0f)
                 val now = SystemClock.elapsedRealtime()
                 val lateness = now - targetLocalMs
@@ -165,6 +225,8 @@ class LocalPlayerController(
                 }
             }
             "PAUSE" -> {
+                pausedLocallyOnly = false
+                lastHeartbeatHostPlaying = false
                 revertHandler.removeCallbacksAndMessages(null)
                 scheduler.scheduleAtLocalElapsed(targetLocalMs) {
                     runCatching {
@@ -186,6 +248,8 @@ class LocalPlayerController(
                 }
             }
             "STOP" -> {
+                pausedLocallyOnly = false
+                lastHeartbeatHostPlaying = false
                 revertHandler.removeCallbacksAndMessages(null)
                 scheduler.scheduleAtLocalElapsed(targetLocalMs) {
                     runCatching {
@@ -204,6 +268,10 @@ class LocalPlayerController(
      * - > 18 ms: hard SEEK_CLOSEST catch-up
      */
     fun onHostPositionHeartbeat(hostElapsedMs: Long, hostPosMs: Long, hostIsPlaying: Boolean) {
+        lastHeartbeatHostElapsedMs = hostElapsedMs
+        lastHeartbeatPosMs = hostPosMs
+        lastHeartbeatHostPlaying = hostIsPlaying
+
         val mp = mediaPlayer ?: return
         if (!isPrepared) return
 
@@ -214,6 +282,10 @@ class LocalPlayerController(
                 runCatching { mp.pause() }
                 lastDriftAction = "PAUSED"
             }
+            return
+        }
+        if (pausedLocallyOnly) {
+            lastDriftAction = "PAUSED_LOCAL"
             return
         }
 
@@ -312,6 +384,10 @@ class LocalPlayerController(
         revertHandler.removeCallbacksAndMessages(null)
         scheduler.cancelPending()
         isPrepared = false
+        pausedLocallyOnly = false
+        lastHeartbeatHostElapsedMs = 0L
+        lastHeartbeatPosMs = 0L
+        lastHeartbeatHostPlaying = false
         lastLocalDriftMs = 0L
         lastScheduleErrorMs = 0L
         lastDriftAction = "IDLE"

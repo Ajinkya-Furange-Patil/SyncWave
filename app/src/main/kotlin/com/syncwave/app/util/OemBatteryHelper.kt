@@ -131,6 +131,29 @@ object OemBatteryHelper {
     }
 
     /**
+     * Checks whether the blocking pre-flight battery modal needs to interrupt Live Capture setup.
+     * Once the user enables battery exemption OR confirms they turned on Autostart/Unrestricted
+     * in OEM settings, we avoid nagging them repeatedly on every launch/share.
+     */
+    fun isSetupAcknowledged(context: Context): Boolean {
+        return context.getSharedPreferences(com.syncwave.app.util.Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(com.syncwave.app.util.Constants.PREF_OEM_BATTERY_ACKNOWLEDGED, false)
+    }
+
+    fun markSetupAcknowledged(context: Context, acknowledged: Boolean = true) {
+        context.getSharedPreferences(com.syncwave.app.util.Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(com.syncwave.app.util.Constants.PREF_OEM_BATTERY_ACKNOWLEDGED, acknowledged)
+            .apply()
+    }
+
+    fun isPreflightPromptNeeded(context: Context): Boolean {
+        val status = getBatteryOptimizationStatus(context)
+        if (status.isIgnoringBatteryOptimizations) return false
+        return status.requiresManualSetup && !isSetupAcknowledged(context)
+    }
+
+    /**
      * Request to ignore battery optimizations (shows system dialog)
      */
     fun requestIgnoreBatteryOptimizations(context: Context): Boolean {
@@ -217,11 +240,19 @@ object OemBatteryHelper {
             else -> listOf(createAppInfoIntent(context))
         }
 
-        // Try each intent in order until one works
+        // Try standard Android "Ignore Battery Optimizations" prompt first if not yet exempted,
+        // otherwise open OEM Autostart / Battery Saver details directly.
+        if (!isIgnoringBatteryOptimizations(context) && requestIgnoreBatteryOptimizations(context)) {
+            markSetupAcknowledged(context, true)
+            return true
+        }
+
+        // Try each OEM intent in order until one works
         for (intent in intents) {
             try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
+                markSetupAcknowledged(context, true)
                 return true
             } catch (e: Exception) {
                 // Try next intent
@@ -362,7 +393,7 @@ object OemBatteryHelper {
             
             Without these settings, SyncWave may stop working when your screen turns off or after a few minutes.
             
-            Tap 'Fix Now' to adjust your device settings.
+            Tap 'Open Settings' to allow unrestricted background play.
             """.trimIndent()
         } else {
             null

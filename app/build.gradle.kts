@@ -19,8 +19,8 @@ android {
         applicationId = "com.syncwave.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "4.2.0"
+        versionCode = 24
+        versionName = "4.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -85,6 +85,8 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
 - **`ROOM_ROSTER` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`+):** Broadcast by Host to connected Receivers carrying `host_name`, `host_zone_role`, `active_dj_id`, `active_dj_name`, `active_stream_id`, `source_app`, and all connected room peers (`id`, `name`, `output_type`, `rtt_ms`, `is_dj`, `zone_role`).
 - **`ZONE_ROLE` (`FRAME_ENC` -> `INNER_JSON`, `v3.9.0`):** Sent by Host to assign a peer's spatial playback role (`BOOST`, `LEFT`, `RIGHT`, `MONO`), updating real-time C++ Oboe channel routing and `MediaPlayer` stereo volume balance.
 - **`CALIBRATION_CHIRP` / `CALIBRATION_PROFILE` (`FRAME_ENC` -> `INNER_JSON`, `v4.0.0`):** Broadcast by Host to synchronize an LFM acoustic chirp (`target_anchor_ms`) or exchange measured `DeviceAudioProfile` (`output_type`, `offset_ms`, `fine_tune_ms`) for Copy-from-Device calibration sharing.
+- **`PAUSE_ALL_REQUEST` / `PAUSE_ALL_DECISION` (`FRAME_ENC` -> `INNER_JSON`, `v4.2.1`):** Allows a connected Listener to keep pause one-sided locally (catching back up seamlessly on Resume) or request Host approval (`Accept` / `Decline`) to pause playback across all devices in the room.
+- **`ROOM_ROSTER` (`v3.6.0`+ / `v4.2.1`):** Includes `"host_avatar_id"` and per-member `"avatar_id"` preset identifiers alongside device names and zone roles.
 - **`DJ_REVOKE` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`):** Sent by the active Member DJ when tapping `"Give Turn Back"` (or canceling capture setup) to return control cleanly to the Host Anchor.
 - Members project `expectedPosMs = hostPosMs + (nowLocalMs - toPeerTargetElapsed(hostElapsedMs))` and run `LocalSyncDriftMath`:
   - `|drift| <= 5 ms`: deadband (`1.0x`)
