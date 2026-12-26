@@ -214,6 +214,21 @@
     <string name="signal_good">Good Signal</string>
     <string name="signal_weak_auto_fmt">Weak Signal • Extra Smoothness (%1$d ms)</string>
 
+    <!-- Phase 10: Audio Quality (Opus), Spatial Roles & Pass the Mic -->
+    <string name="audio_quality_title">Sound Quality (Codec)</string>
+    <string name="audio_quality_sub">Standard (Low Battery) or High Quality (Opus)</string>
+    <string name="spatial_role_title">My Speaker Role</string>
+    <string name="spatial_role_sub">Play Full Stereo, Left Only, Right Only, or Mono</string>
+    <string name="test_stereo_btn">Test Stereo</string>
+    <string name="dj_choice_pass_mic">Pass the Mic (Live Voice)</string>
+    <string name="dj_choice_pass_mic_sub">Speak to everyone in the room with Hold-to-Talk or Hands-Free voice</string>
+    <string name="mic_ptt_hold">Hold to Speak</string>
+    <string name="mic_ptt_active">Speaking Live…</string>
+    <string name="mic_hands_free_chip">Hands-Free Mic (VAD)</string>
+    <string name="mic_mode_hint">Hold the button below to talk, or enable Hands-Free Mic.</string>
+    <string name="mic_source_label">Pass the Mic</string>
+    <string name="peer_speaker_role_btn">Speaker Role</string>
+
     <!-- Live Sync Speed Check -->
     <string name="sync_lab_title">Sync Speed Check</string>
     <string name="sync_lab_sub">Real-time sync delay, packet stability &amp; speed test</string>

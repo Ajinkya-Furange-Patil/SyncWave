@@ -76,6 +76,11 @@ void OboePlaybackEngine::setGain(float gain) noexcept {
     gain_.store(std::max(0.0f, std::min(1.0f, gain)), std::memory_order_release);
 }
 
+void OboePlaybackEngine::setZoneRole(int32_t roleCode) noexcept {
+    const int32_t clamped = std::max(0, std::min(3, roleCode));
+    zoneRole_.store(clamped, std::memory_order_release);
+}
+
 oboe::DataCallbackResult OboePlaybackEngine::onAudioReady(
     oboe::AudioStream* /*oboeStream*/,
     void* audioData,
@@ -89,6 +94,25 @@ oboe::DataCallbackResult OboePlaybackEngine::onAudioReady(
 
     const int64_t expectedCaptureHostMs = nowLocalMs - theta - jitter - userOffset;
     resampler_.renderAlignedFrames(ring_, out, static_cast<size_t>(numFrames), expectedCaptureHostMs);
+
+    const int32_t role = zoneRole_.load(std::memory_order_acquire);
+    if (role == 1) { // LEFT speaker zone
+        for (int32_t i = 0; i < numFrames; ++i) {
+            out[2 * i + 1] = out[2 * i];
+        }
+    } else if (role == 2) { // RIGHT speaker zone
+        for (int32_t i = 0; i < numFrames; ++i) {
+            out[2 * i] = out[2 * i + 1];
+        }
+    } else if (role == 3) { // MONO sum
+        for (int32_t i = 0; i < numFrames; ++i) {
+            const int16_t mid = static_cast<int16_t>(
+                (static_cast<int32_t>(out[2 * i]) + static_cast<int32_t>(out[2 * i + 1])) / 2
+            );
+            out[2 * i] = mid;
+            out[2 * i + 1] = mid;
+        }
+    }
 
     const float g = gain_.load(std::memory_order_acquire);
     if (g < 0.999f) {

@@ -173,6 +173,7 @@ class SyncBenchmarkActivity : AppCompatActivity() {
         }
         binding.tvBenchSessionSummary.text = "$role • $mode"
 
+        val native = NativeAudioBridge.getSyncTelemetry()
         val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
         val effectiveJitter = mesh.activeJitterMs
@@ -183,8 +184,14 @@ class SyncBenchmarkActivity : AppCompatActivity() {
         }
         val rttText = if (s.rttMs > 0L) "${s.rttMs} ms" else "-- ms"
         val signalText = mesh.latestStabilitySnapshot.formatSummaryLabel()
+        val codecLabel = if (native.codecMode == 3 || mesh.activeCodecOption == com.syncwave.app.model.AudioCodecOption.OPUS) {
+            "Opus ${native.bitrateBps / 1000} kbps"
+        } else {
+            "IMA ADPCM"
+        }
+        val estLatencyMs = (s.rttMs / 2L) + effectiveJitter
         binding.tvBenchClockSummary.text =
-            "Sync Delay: $rttText • Smoothness Buffer: $bufferText • $signalText"
+            "Sync Delay: $rttText • Smoothness Buffer: $bufferText • $signalText\nCodec: $codecLabel • Role: ${mesh.localZoneRole.label} • Est. Latency: ~${estLatencyMs} ms"
 
         binding.tvLiveErrValue.text = "${s.liveErrMs} ms"
         binding.tvRingFillValue.text = "Buffer: ${s.ringFillMs} ms"
@@ -193,8 +200,9 @@ class SyncBenchmarkActivity : AppCompatActivity() {
         binding.tvLocalDriftValue.text = "${s.localDriftMs} ms ($localAction)"
         binding.tvMemAndStartDelta.text = String.format(
             Locale.US,
-            "Start Offset: %d ms • Memory: %.1f MB",
+            "Start Offset: %d ms • Clarity: %.1f dB SNR • Mem: %.1f MB",
             s.localScheduleErrMs,
+            native.snrDb,
             s.pssMb
         )
 

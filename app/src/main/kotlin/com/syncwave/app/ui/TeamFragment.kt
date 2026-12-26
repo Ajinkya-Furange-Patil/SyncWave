@@ -490,16 +490,23 @@ class TeamFragment : Fragment(), RefreshableTab {
         } else {
             "Phone Speaker"
         }
-        val summary = "Role: $role\nSound Output: $outLabel\nSync Delay: $rtt"
+        val summary = "Role: $role\nSpeaker Zone: ${peer.zoneRole.label}\nSound Output: $outLabel\nSync Delay: $rtt"
         if (shell.app.meshManager.isHost && !peer.isHostDevice) {
             WaveyDialogs.showAction(
                 context = ctx,
                 title = peer.deviceName,
                 message = summary,
-                positiveLabel = getString(R.string.remove_peer),
+                positiveLabel = getString(R.string.peer_speaker_role_btn),
                 negativeLabel = getString(R.string.close_dialog)
             ) {
-                shell.app.meshManager.kickPeer(peer.endpointId)
+                WaveyDialogs.showSpatialRoleSelector(
+                    context = ctx,
+                    currentRole = peer.zoneRole,
+                    targetName = peer.deviceName,
+                    onRemovePeer = { shell.app.meshManager.kickPeer(peer.endpointId) }
+                ) { chosen ->
+                    shell.app.meshManager.assignPeerZoneRole(peer.endpointId, chosen)
+                }
             }
         } else {
             WaveyDialogs.showAction(

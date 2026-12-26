@@ -129,6 +129,44 @@
             android:textColor="@color/sw_text_secondary"
             android:textSize="12sp" />
 
+        <!-- Phase 10.3 Pass the Mic (PTT / Hands-Free VAD) -->
+        <LinearLayout
+            android:id="@+id/llMicControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/mic_mode_hint"
+                android:textColor="@color/sw_text_secondary"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMicPtt"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="8dp"
+                android:text="@string/mic_ptt_hold"
+                android:textColor="@color/sw_surface_white"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/sw_coral_primary"
+                app:cornerRadius="@dimen/sw_pill_radius" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipMicHandsFree"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/mic_hands_free_chip" />
+        </LinearLayout>
+
         <!-- Collapsible Bluetooth & Timing Adjust + Sync Check (KISS) -->
         <LinearLayout
             android:layout_width="match_parent"

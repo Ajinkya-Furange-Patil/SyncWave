@@ -71,13 +71,19 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
 - **Replay Protection:** Sliding 64-frame bitmap per `(streamId, senderSlot)`; stale or duplicate sequences and unencrypted `v2` packets (when `hasAudioKey_ == true`) are discarded.
 - **Anchor Zero-Decode Relay:** Anchor verifies `source_ip == activeDjIp` and decrypts once (for Anchor playback + Poly1305 verification), then forwards the original verified `1,010 B` encrypted datagram via `sendto()` to all other connected peers.
 
+### 4.1 UDP `45454` Encrypted Opus Mode (`v3`, `verCodec = 0x33`, `v3.9.0`)
+- When the broadcaster selects **High Quality (Opus)** (`64/96/128/160 kbps`), the `16 B` `UdpEncryptedHeader` sets `verCodec = 0x33`, using nonce `[u8 senderSlot, u8 0x33, 0, 0, u32_le streamId, u32_le frameSeq]`.
+- Ciphertext contains a `12 B` `UdpOpusPayloadHeader` (`captureTsHostMs (i64)`, `peakRms (u16)`, `opusPayloadBytes (u16)`) followed directly by `opusPayloadBytes` (`<= 512 B`) of RFC 6716 Opus VBR data, sealed with a `16 B` Poly1305 tag (`44 + opusBytes` total bytes, variable `< MTU`).
+- Receiver detects single-frame sequence skips and triggers `opus_decode(nullptr, ...)` Packet Loss Concealment (PLC).
+
 ---
 
 ## 5. Closed-Loop Local Sync Heartbeat (`v3.2.0`)
 
 - **`POSITION_HEARTBEAT` (`FRAME_ENC` -> `INNER_JSON`):** Broadcast by the Active DJ (`Host`, or relayed via `Host` from active Member DJ) every `5,000 ms` during local `.mp3`/`.wav` playback:
   `{"host_elapsed_ms":<anchorElapsed>,"position_ms":<playerPos>,"is_playing":true}`
-- **`ROOM_ROSTER` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`):** Broadcast by Host to connected Receivers carrying `host_name`, `active_dj_id`, `active_dj_name`, `active_stream_id`, `source_app`, and all connected room peers (`id`, `name`, `output_type`, `rtt_ms`, `is_dj`) so Receivers render complete room state cleanly.
+- **`ROOM_ROSTER` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`+):** Broadcast by Host to connected Receivers carrying `host_name`, `host_zone_role`, `active_dj_id`, `active_dj_name`, `active_stream_id`, `source_app`, and all connected room peers (`id`, `name`, `output_type`, `rtt_ms`, `is_dj`, `zone_role`).
+- **`ZONE_ROLE` (`FRAME_ENC` -> `INNER_JSON`, `v3.9.0`):** Sent by Host to assign a peer's spatial playback role (`BOOST`, `LEFT`, `RIGHT`, `MONO`), updating real-time C++ Oboe channel routing and `MediaPlayer` stereo volume balance.
 - **`DJ_REVOKE` (`FRAME_ENC` -> `INNER_JSON`, `v3.6.0`):** Sent by the active Member DJ when tapping `"Give Turn Back"` (or canceling capture setup) to return control cleanly to the Host Anchor.
 - Members project `expectedPosMs = hostPosMs + (nowLocalMs - toPeerTargetElapsed(hostElapsedMs))` and run `LocalSyncDriftMath`:
   - `|drift| <= 5 ms`: deadband (`1.0x`)

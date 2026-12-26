@@ -26,6 +26,8 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.syncwave.app.R
+import com.syncwave.app.model.AudioCodecOption
+import com.syncwave.app.model.SpatialZoneRole
 
 /**
  * Own-developed SyncWave smooth animated modal system replacing stock Android AlertDialogs.
@@ -177,6 +179,7 @@ object WaveyDialogs {
         canCaptureAppSound: Boolean,
         onPickAppSound: () -> Unit,
         onPickMusicFile: () -> Unit,
+        onPickPassMic: (() -> Unit)? = null,
         onCancel: () -> Unit
     ) {
         val options = buildList {
@@ -198,6 +201,16 @@ object WaveyDialogs {
                     R.color.sw_pastel_mint
                 )
             )
+            if (onPickPassMic != null) {
+                add(
+                    JitterOption(
+                        3,
+                        context.getString(R.string.dj_choice_pass_mic),
+                        context.getString(R.string.dj_choice_pass_mic_sub),
+                        R.color.sw_pastel_amber
+                    )
+                )
+            }
         }
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
         view.findViewById<TextView>(R.id.tvChoiceTitle).text = context.getString(R.string.dj_choice_title)
@@ -238,7 +251,11 @@ object WaveyDialogs {
             card.addView(col)
             card.setOnClickListener {
                 dialog.dismiss()
-                if (opt.valueMs == 1) onPickAppSound() else onPickMusicFile()
+                when (opt.valueMs) {
+                    1 -> onPickAppSound()
+                    2 -> onPickMusicFile()
+                    else -> onPickPassMic?.invoke()
+                }
             }
             container.addView(card)
         }
@@ -247,6 +264,217 @@ object WaveyDialogs {
             dialog.dismiss()
             onCancel()
         }
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showAudioQualitySelector(
+        context: Context,
+        currentCodec: AudioCodecOption,
+        currentBitrateBps: Int,
+        onSelected: (AudioCodecOption, Int) -> Unit
+    ) {
+        data class QualityPreset(
+            val codec: AudioCodecOption,
+            val bitrateBps: Int,
+            val title: String,
+            val subtitle: String,
+            val bgColorRes: Int
+        )
+        val presets = listOf(
+            QualityPreset(AudioCodecOption.ADPCM, 384_000, "Standard (Ultra-Low CPU)", "Universal compatibility & minimal battery drain (~48 KB/s)", R.color.sw_pastel_sky),
+            QualityPreset(AudioCodecOption.OPUS, 64_000, "High Quality • Opus 64 kbps", "Compact VBR bandwidth with smart packet loss concealment", R.color.sw_pastel_mint),
+            QualityPreset(AudioCodecOption.OPUS, 96_000, "High Quality • Opus 96 kbps", "Crisp clarity for voice and casual music", R.color.sw_pastel_lavender),
+            QualityPreset(AudioCodecOption.OPUS, 128_000, "High Quality • Opus 128 kbps", "Recommended rich stereo fidelity over Wi-Fi / Hotspot", R.color.sw_pastel_amber),
+            QualityPreset(AudioCodecOption.OPUS, 160_000, "High Quality • Opus 160 kbps", "Maximum studio detail on strong local Wi-Fi", R.color.sw_pastel_pink)
+        )
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = context.getString(R.string.audio_quality_title)
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = "Choose Standard low-CPU mode or Opus HD bitrate"
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        presets.forEach { preset ->
+            val selected = (preset.codec == currentCodec) &&
+                (preset.codec == AudioCodecOption.ADPCM || preset.bitrateBps == currentBitrateBps)
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                strokeWidth = (if (selected) 2.5f else 1f).times(dp).toInt()
+                strokeColor = ContextCompat.getColor(
+                    context,
+                    if (selected) R.color.sw_coral_primary else R.color.sw_border_subtle
+                )
+                setCardBackgroundColor(ContextCompat.getColor(context, preset.bgColorRes))
+                cardElevation = 0f
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8f * dp).toInt() }
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((14f * dp).toInt(), (11f * dp).toInt(), (14f * dp).toInt(), (11f * dp).toInt())
+            }
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(context).apply {
+                text = preset.title
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                textSize = 14.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            col.addView(TextView(context).apply {
+                text = preset.subtitle
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+                textSize = 11.5f
+            })
+            val checkBadge = View(context).apply {
+                val sz = (18f * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
+                setBackgroundResource(
+                    if (selected) R.drawable.bg_avatar_ring_selected else R.drawable.bg_avatar_ring_unselected
+                )
+            }
+            row.addView(col)
+            row.addView(checkBadge)
+            card.addView(row)
+            card.setOnClickListener {
+                dialog.dismiss()
+                onSelected(preset.codec, preset.bitrateBps)
+            }
+            container.addView(card)
+        }
+        view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showSpatialRoleSelector(
+        context: Context,
+        currentRole: SpatialZoneRole,
+        targetName: String,
+        onTestStereo: ((SpatialZoneRole) -> Unit)? = null,
+        onRemovePeer: (() -> Unit)? = null,
+        onSelected: (SpatialZoneRole) -> Unit
+    ) {
+        val roleColors = mapOf(
+            SpatialZoneRole.BOOST to R.color.sw_pastel_mint,
+            SpatialZoneRole.LEFT to R.color.sw_pastel_sky,
+            SpatialZoneRole.RIGHT to R.color.sw_pastel_pink,
+            SpatialZoneRole.MONO to R.color.sw_pastel_amber
+        )
+        val roleSubs = mapOf(
+            SpatialZoneRole.BOOST to "Standard balanced left + right output",
+            SpatialZoneRole.LEFT to "Plays only Left audio channel on this phone",
+            SpatialZoneRole.RIGHT to "Plays only Right audio channel on this phone",
+            SpatialZoneRole.MONO to "Blends Left + Right evenly for center speakers"
+        )
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = "$targetName • Speaker Role"
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = "Turn multiple phones into a true Left / Right stereo wall"
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+        var latestChoice = currentRole
+
+        SpatialZoneRole.entries.forEach { role ->
+            val selected = role == currentRole
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                strokeWidth = (if (selected) 2.5f else 1f).times(dp).toInt()
+                strokeColor = ContextCompat.getColor(
+                    context,
+                    if (selected) R.color.sw_coral_primary else R.color.sw_border_subtle
+                )
+                setCardBackgroundColor(ContextCompat.getColor(context, roleColors[role] ?: R.color.sw_pastel_mint))
+                cardElevation = 0f
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8f * dp).toInt() }
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((14f * dp).toInt(), (11f * dp).toInt(), (14f * dp).toInt(), (11f * dp).toInt())
+            }
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(context).apply {
+                text = role.label
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                textSize = 14.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            col.addView(TextView(context).apply {
+                text = roleSubs[role]
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_secondary))
+                textSize = 11.5f
+            })
+            val checkBadge = View(context).apply {
+                val sz = (18f * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
+                setBackgroundResource(
+                    if (selected) R.drawable.bg_avatar_ring_selected else R.drawable.bg_avatar_ring_unselected
+                )
+            }
+            row.addView(col)
+            row.addView(checkBadge)
+            card.addView(row)
+            card.setOnClickListener {
+                latestChoice = role
+                dialog.dismiss()
+                onSelected(role)
+            }
+            container.addView(card)
+        }
+
+        if (onTestStereo != null) {
+            val testBtn = MaterialButton(context).apply {
+                text = context.getString(R.string.test_stereo_btn)
+                isAllCaps = false
+                setBackgroundColor(ContextCompat.getColor(context, R.color.sw_coral_primary))
+                setTextColor(ContextCompat.getColor(context, R.color.sw_surface_white))
+                cornerRadius = (20f * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (6f * dp).toInt() }
+                setOnClickListener { onTestStereo(latestChoice) }
+            }
+            container.addView(testBtn)
+        }
+
+        if (onRemovePeer != null) {
+            val kickBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = context.getString(R.string.remove_peer)
+                isAllCaps = false
+                setTextColor(ContextCompat.getColor(context, R.color.sw_coral_dark))
+                strokeColor = android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(context, R.color.sw_coral_dark)
+                )
+                cornerRadius = (20f * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (6f * dp).toInt() }
+                setOnClickListener {
+                    dialog.dismiss()
+                    onRemovePeer()
+                }
+            }
+            container.addView(kickBtn)
+        }
+
+        view.findViewById<MaterialButton>(R.id.btnChoiceClose).setOnClickListener { dialog.dismiss() }
         dialog.show()
         animateEntrance(view, fromBottom = true)
     }

@@ -1,10 +1,12 @@
 package com.syncwave.app.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -16,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.syncwave.app.R
@@ -24,6 +27,7 @@ import com.syncwave.app.audio.HeadsetStateReceiver
 import com.syncwave.app.audio.LocalPlayerController
 import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.cap.AudioSourceMonitor
+import com.syncwave.app.cap.MicCaptureEngine
 import com.syncwave.app.cap.UniversalCaptureEngine
 import com.syncwave.app.mesh.DjTokenManager
 import com.syncwave.app.mesh.HttpAudioSidecarServer
@@ -59,6 +63,7 @@ class SyncWaveCoreService : Service() {
     private var activeLiveStreamId: Int = 1
     private var activeLiveJitterMs: Int = Constants.DEFAULT_JITTER_MS
     private var captureEngine: UniversalCaptureEngine? = null
+    private var micEngine: MicCaptureEngine? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -153,6 +158,7 @@ class SyncWaveCoreService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine = UniversalCaptureEngine(sourceMonitor, app.meshManager.clockSync)
         }
+        micEngine = MicCaptureEngine(app.meshManager.clockSync)
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -182,6 +188,8 @@ class SyncWaveCoreService : Service() {
         promoteForeground(withMediaProjection = false, statusText = "Listening • Room ${app.meshManager.currentTeamCode}")
         acquireBackgroundLocks()
         requestPlaybackAudioFocus()
+        app.meshManager.applyCodecToNative()
+        NativeAudioBridge.nativeSetZoneRole(app.meshManager.localZoneRole.code)
         NativeAudioBridge.nativeSetSyncParams(
             app.meshManager.clockSync.thetaMs,
             jitterMs,
@@ -189,6 +197,73 @@ class SyncWaveCoreService : Service() {
         )
         NativeAudioBridge.nativeStartPlayback()
     }
+
+    fun startMicBroadcastAsDj(
+        streamId: Int,
+        isAnchor: Boolean,
+        jitterMs: Int,
+        handsFreeDefault: Boolean = false
+    ): Boolean {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return false
+        }
+        val anchorInt = if (isAnchor) {
+            0
+        } else {
+            val anchorAddr = app.meshManager.getAnchorAddress() ?: return false
+            val ipInt = NativeAudioBridge.inetToNetworkInt(anchorAddr)
+            if (ipInt == 0) return false
+            ipInt
+        }
+
+        promoteForeground(
+            withMediaProjection = false,
+            statusText = "Mic Ready • Room ${app.meshManager.currentTeamCode}",
+            withMicrophone = true
+        )
+        acquireBackgroundLocks()
+        abandonPlaybackAudioFocus()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.stopCapture()
+        }
+        sourceMonitor.stop()
+        NativeAudioBridge.nativeStopPlayback()
+        app.meshManager.applyCodecToNative()
+
+        activeLiveStreamId = streamId
+        activeLiveJitterMs = jitterMs
+        app.meshManager.activeJitterMs = jitterMs
+
+        val engine = micEngine ?: MicCaptureEngine(app.meshManager.clockSync).also { micEngine = it }
+        val ok = engine.start(
+            streamId = streamId,
+            isAnchor = isAnchor,
+            relayAnchorIpv4NetOrder = anchorInt,
+            handsFreeDefault = handsFreeDefault,
+            onVoiceActivityChanged = { active ->
+                val label = if (active) getString(R.string.mic_ptt_active) else getString(R.string.mic_source_label)
+                mainHandler.post {
+                    updateNotification(label)
+                    liveUiListener?.onLiveCaptureStateChanged(active, label)
+                }
+            }
+        )
+        if (!ok) {
+            rollbackFailedLiveCapture()
+        }
+        return ok
+    }
+
+    fun setMicPttPressed(pressed: Boolean) {
+        micEngine?.isPttPressed = pressed
+    }
+
+    fun setMicHandsFree(enabled: Boolean) {
+        micEngine?.isHandsFreeVad = enabled
+    }
+
+    fun isMicHandsFree(): Boolean = micEngine?.isHandsFreeVad == true
+    fun isMicTransmitting(): Boolean = micEngine?.isTransmittingVoice == true
 
     fun startLiveCaptureAsDj(
         resultCode: Int,
@@ -215,6 +290,8 @@ class SyncWaveCoreService : Service() {
             statusText = "Sharing Audio • Room ${app.meshManager.currentTeamCode}"
         )
         acquireBackgroundLocks()
+        micEngine?.stop()
+        app.meshManager.applyCodecToNative()
 
         // Host Live Capture MUST NOT steal AudioFocus (TRD-BG-03); stop local Oboe playback while broadcasting
         abandonPlaybackAudioFocus()
@@ -304,8 +381,9 @@ class SyncWaveCoreService : Service() {
         val captured = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.latestCapturedPeakRms ?: 0
         } else 0
+        val micPeak = micEngine?.latestPeakRms ?: 0
         val socketPeak = runCatching { NativeAudioBridge.nativeGetLatestPeakRms() }.getOrDefault(0)
-        return maxOf(captured, socketPeak)
+        return maxOf(captured, micPeak, socketPeak)
     }
 
     fun stopLocalPlaybackOnly() {
@@ -328,6 +406,7 @@ class SyncWaveCoreService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
+        micEngine?.stop()
         sourceMonitor.stop()
         abandonPlaybackAudioFocus()
         if (NativeAudioBridge.isLoaded) {
@@ -340,6 +419,7 @@ class SyncWaveCoreService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
+        micEngine?.stop()
         sourceMonitor.stop()
         promoteForeground(withMediaProjection = false, statusText = "Listening • ROOM-${app.meshManager.currentTeamCode}")
     }
@@ -375,6 +455,7 @@ class SyncWaveCoreService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
         }
+        micEngine?.stop()
         sourceMonitor.stop()
         sourceMonitor.currentSourceLabel = "Standby"
         localPlayer.releasePlayer()
@@ -392,16 +473,24 @@ class SyncWaveCoreService : Service() {
         stopSelf()
     }
 
-    private fun promoteForeground(withMediaProjection: Boolean, statusText: String) {
+    private fun promoteForeground(
+        withMediaProjection: Boolean,
+        statusText: String,
+        withMicrophone: Boolean = false
+    ) {
         currentStatusText = statusText
         val notif = buildNotification(statusText)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val fgsType = if (withMediaProjection) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                var fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                if (withMediaProjection) {
+                    fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                }
+                if (withMicrophone &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 }
                 startForeground(Constants.NOTIF_ID, notif, fgsType)
             } else {

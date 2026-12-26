@@ -4,7 +4,8 @@ SyncWave (`Apache-2.0`) links or bundles the following open-source libraries. Ex
 
 | Dependency / Component | Version | License | Purpose |
 | :--- | :---: | :--- | :--- |
-| **Google Oboe** (`com.google.oboe:oboe`) | `1.9.0` | Apache-2.0 | Low-latency native `AAudio` / OpenSL ES playback & sample-rate conversion (`44.1/48 kHz`) |
+| **Google Oboe** (`com.google.oboe:oboe`) | `1.9.3` | Apache-2.0 | Low-latency native `AAudio` / OpenSL ES playback & sample-rate conversion (`44.1/48 kHz`) |
+| **Xiph libopus** (`xiph/opus`) | `1.5.2` | BSD-3-Clause | High-quality `48 kHz` `64–160 kbps` VBR audio codec + native RFC 6716 PLC statically linked in `libsyncwave_core.so` |
 | **ZXing Core** (`com.google.zxing:core`) | `3.5.3` | Apache-2.0 | Pure-Java offline `QR_CODE` encoding (`RoomQrCodec`) and Camera2 YUV luminance scanning (`QrScannerActivity`) |
 | **AndroidX Core KTX** (`androidx.core:core-ktx`) | `1.13.1` | Apache-2.0 | `FileProvider`, `NotificationCompat`, edge-to-edge & compat APIs |
 | **AndroidX AppCompat** (`androidx.appcompat:appcompat`) | `1.7.0` | Apache-2.0 | Activity lifecycle & backward-compatible UI chrome |

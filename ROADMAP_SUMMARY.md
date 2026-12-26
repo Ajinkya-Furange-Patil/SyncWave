@@ -48,17 +48,17 @@
 **Pending Physical Hardware Field Verification:**
 - ⏳ Multi-room walk-out stress test on physical devices
 
-### 🟡 Phase 10: v3.9.0 — Audio Quality (7% complete)
+### 🟢 Phase 10: v3.9.0 — Audio Quality (96% complete — Code Complete, A/B Physical Check Pending)
 **Goal:** Noticeably upgrade sound quality
 
 **Completed:**
-- ✅ OpusCodec.hpp/cpp foundation created
+- ✅ Integrated static `libopus v1.5.2` VBR (`64/96/128/160 kbps`) + RFC 6716 PLC over AEAD UDP (`0x33`) while keeping ADPCM default
+- ✅ Stereo zone roles (`Full Stereo`, `Left Speaker`, `Right Speaker`, `Center Mono`) with `[L]`/`[R]`/`[M]` badges & `"Test Stereo"` tone sweep
+- ✅ Pass the Mic mode reusing `DJ_TOKEN` with `RECORD_AUDIO` on-demand, PTT Hold-to-Speak, Hands-Free VAD & AGC
+- ✅ Sync Speed Check codec, SNR (dB), zone role & latency breakdown telemetry
 
-**Not Started:**
-- ⏳ Opus library integration (~250-350 KB)
-- ⏳ Stereo zone roles (L/R/MONO/BOOST)
-- ⏳ Pass the Mic mode
-- ⏳ Audio quality telemetry
+**Pending Physical Hardware Verification:**
+- ⏳ Subjective 2-phone A/B listening check (`Opus 128 kbps` vs `ADPCM`) & 4-phone spatial speaker setup
 
 ### ⏳ Phase 11: v4.0.0 — Acoustic Sync (0% complete)
 **Goal:** Solve real acoustic physics (biggest moat)

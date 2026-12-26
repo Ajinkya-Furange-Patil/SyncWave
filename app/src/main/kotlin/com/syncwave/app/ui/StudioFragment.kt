@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
@@ -35,7 +36,9 @@ class StudioFragment : Fragment(), RefreshableTab {
                 b.waveformView.clearSignal()
                 b.seekTrackProgress.progress = 0
                 b.seekTrackProgress.max = 100
-            } else if (shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
+            } else if (shell.currentShareMode == ShareMode.LIVE_ANY_APP ||
+                shell.currentShareMode == ShareMode.LIVE_MIC
+            ) {
                 val peak = shell.coreService?.latestLivePeakRms()
                     ?: if (NativeAudioBridge.isLoaded) NativeAudioBridge.nativeGetLatestPeakRms() else 0
                 b.waveformView.pushLivePeakRms(peak)
@@ -144,6 +147,7 @@ class StudioFragment : Fragment(), RefreshableTab {
                         canCaptureAppSound = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q,
                         onPickAppSound = { shell.startLiveAnyAppHost() },
                         onPickMusicFile = { shell.launchAudioPicker() },
+                        onPickPassMic = { shell.startPassTheMicHost() },
                         onCancel = {}
                     )
                 }
@@ -160,7 +164,39 @@ class StudioFragment : Fragment(), RefreshableTab {
             }
         }
 
+        setupMicPttControls(shell)
+
         refreshUi()
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun setupMicPttControls(shell: MainShellActivity) {
+        binding.btnMicPtt.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    shell.coreService?.setMicPttPressed(true)
+                    binding.btnMicPtt.setText(R.string.mic_ptt_active)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    shell.coreService?.setMicPttPressed(false)
+                    if (shell.coreService?.isMicHandsFree() != true) {
+                        binding.btnMicPtt.setText(R.string.mic_ptt_hold)
+                    }
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        v.performClick()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        binding.chipMicHandsFree.setOnCheckedChangeListener { _, isChecked ->
+            shell.coreService?.setMicHandsFree(isChecked)
+            binding.btnMicPtt.setText(
+                if (isChecked) R.string.mic_ptt_active else R.string.mic_ptt_hold
+            )
+        }
     }
 
     fun updateStaticWaveform(peaks: FloatArray) {
@@ -296,6 +332,13 @@ class StudioFragment : Fragment(), RefreshableTab {
             } else {
                 View.GONE
             }
+        b.llMicControls.visibility =
+            if (iAmDj && shell.hasSelectedAudio && shell.currentShareMode == ShareMode.LIVE_MIC) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        b.chipMicHandsFree.isChecked = shell.coreService?.isMicHandsFree() == true
     }
 
     override fun onResume() {

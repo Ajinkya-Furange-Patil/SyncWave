@@ -65,8 +65,13 @@ class PeerListAdapter(
             peer.isActiveDj -> "Playing now"
             else -> ""
         }
+        val zoneBadge = if (peer.zoneRole != com.syncwave.app.model.SpatialZoneRole.BOOST) {
+            "[${peer.zoneRole.shortBadge}]"
+        } else {
+            ""
+        }
         val rttTag = if (peer.syncRttMs > 0L) "${peer.syncRttMs} ms" else ""
-        val metaText = listOf(roleTag, rttTag).filter { it.isNotBlank() }.joinToString(" • ")
+        val metaText = listOf(zoneBadge, roleTag, rttTag).filter { it.isNotBlank() }.joinToString(" • ")
         if (metaText.isNotBlank()) {
             holder.binding.tvPeerMeta.visibility = View.VISIBLE
             holder.binding.tvPeerMeta.text = metaText

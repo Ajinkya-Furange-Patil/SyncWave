@@ -53,6 +53,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -144,7 +146,7 @@
             android:name=".service.SyncWaveCoreService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection|mediaPlayback" />
+            android:foregroundServiceType="mediaProjection|mediaPlayback|microphone" />
 
         <service
             android:name=".service.SyncWaveTileService"

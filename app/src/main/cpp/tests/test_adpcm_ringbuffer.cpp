@@ -2,6 +2,7 @@
 #include "ImaAdpcmCodec.hpp"
 #include "JitterClockResampler.hpp"
 #include "LockFreeRingBuffer.hpp"
+#include "OpusCodec.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -156,6 +157,30 @@ int main() {
     ));
     assert(sizeof(UdpEncryptedAudioPacket) == kUdpEncryptedPacketBytes);
 
-    std::cout << "All C++ SyncWave Core & Crypto tests passed!\n";
+    // 6. Verify real libopus v1.5.2 48kHz stereo encode/decode + PLC + bitrate switching (Phase 10.1)
+    auto opusEnc = OpusCodec::Encoder::create(OpusCodec::BitrateMode::MEDIUM, 5);
+    auto opusDec = OpusCodec::Decoder::create();
+    assert(opusEnc != nullptr && opusDec != nullptr);
+    assert(opusEnc->getBitrate() == 128000);
+    assert(opusEnc->setBitrate(OpusCodec::BitrateMode::HIGH));
+    assert(opusEnc->getBitrate() == 160000);
+    assert(opusEnc->setBitrate(OpusCodec::BitrateMode::ULTRA_LOW));
+    assert(opusEnc->getBitrate() == 64000);
+    assert(opusEnc->setBitrate(OpusCodec::BitrateMode::LOW));
+    assert(opusEnc->getBitrate() == 96000);
+
+    uint8_t opusPacket[OpusCodec::MAX_PACKET_SIZE]{};
+    int opusLen = opusEnc->encode(pcmIn.data(), opusPacket, sizeof(opusPacket));
+    assert(opusLen > 10 && opusLen <= static_cast<int>(kMaxOpusPayloadBytes));
+
+    int decodedOpusSamples = opusDec->decode(
+        opusPacket, opusLen, pcmOut.data(), OpusCodec::FRAME_SIZE
+    );
+    assert(decodedOpusSamples == OpusCodec::FRAME_SIZE);
+
+    int plcOpusSamples = opusDec->decodeLost(pcmOut.data(), OpusCodec::FRAME_SIZE);
+    assert(plcOpusSamples == OpusCodec::FRAME_SIZE);
+
+    std::cout << "All C++ SyncWave Core, Crypto & Opus tests passed!\n";
     return 0;
 }

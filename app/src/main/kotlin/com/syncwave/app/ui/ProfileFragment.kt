@@ -100,6 +100,43 @@ class ProfileFragment : Fragment(), RefreshableTab {
             }
         }
 
+        binding.rowAudioQuality.setOnClickListener {
+            val mesh = shell.app.meshManager
+            WaveyDialogs.showAudioQualitySelector(
+                context = requireContext(),
+                currentCodec = mesh.activeCodecOption,
+                currentBitrateBps = mesh.activeOpusBitrateBps
+            ) { codec, bps ->
+                mesh.setAudioQualityConfig(codec, bps)
+                refreshUi()
+                val desc = if (codec == com.syncwave.app.model.AudioCodecOption.OPUS) {
+                    "Opus ${bps / 1000} kbps"
+                } else {
+                    "Standard (Low Battery)"
+                }
+                Toast.makeText(requireContext(), "Sound quality: $desc", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.rowSpatialRole.setOnClickListener {
+            val mesh = shell.app.meshManager
+            WaveyDialogs.showSpatialRoleSelector(
+                context = requireContext(),
+                currentRole = mesh.localZoneRole,
+                targetName = "This Phone",
+                onTestStereo = { selected ->
+                    if (com.syncwave.app.audio.NativeAudioBridge.isLoaded) {
+                        com.syncwave.app.audio.NativeAudioBridge.nativePlayStereoTestTone(selected.code)
+                    } else {
+                        Toast.makeText(requireContext(), "Testing ${selected.label}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            ) { chosen ->
+                mesh.setLocalZoneRole(chosen)
+                refreshUi()
+            }
+        }
+
         binding.rowSyncLab.setOnClickListener {
             startActivity(Intent(requireContext(), SyncBenchmarkActivity::class.java))
         }
@@ -186,6 +223,14 @@ class ProfileFragment : Fragment(), RefreshableTab {
         val measuredRtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
             ?: shell.app.meshManager.clockSync.lastRttMs
         b.tvStatSyncMs.text = if (peerCount > 0 && measuredRtt > 0L) "${measuredRtt}ms" else "--"
+
+        val mesh = shell.app.meshManager
+        b.tvAudioQualitySub.text = if (mesh.activeCodecOption == com.syncwave.app.model.AudioCodecOption.OPUS) {
+            "High Quality • Opus ${mesh.activeOpusBitrateBps / 1000} kbps"
+        } else {
+            "Standard (Ultra-Low CPU)"
+        }
+        b.tvSpatialRoleSub.text = "Active role: ${mesh.localZoneRole.label}"
 
         if (!dbExecutor.isShutdown) {
             dbExecutor.execute {

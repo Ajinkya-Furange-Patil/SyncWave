@@ -14,7 +14,11 @@ data class NativeSyncTelemetry(
     val plcFrames: Long = 0L,
     val rxPackets: Long = 0L,
     val lostSeqPackets: Long = 0L,
-    val authRejectPackets: Long = 0L
+    val authRejectPackets: Long = 0L,
+    val codecMode: Int = 1,
+    val bitrateBps: Int = 384_000,
+    val snrDb: Double = 38.0,
+    val zoneRoleCode: Int = 0
 )
 
 object NativeAudioBridge {
@@ -37,6 +41,9 @@ object NativeAudioBridge {
     external fun nativeStopPlayback()
     external fun nativeSetSyncParams(thetaMs: Long, jitterMs: Int, userOffsetMs: Int)
     external fun nativeSetGain(gain: Float)
+    external fun nativeSetZoneRole(roleCode: Int)
+    external fun nativePlayStereoTestTone(roleCode: Int): Boolean
+    external fun nativeSetAudioCodec(useOpus: Boolean, bitrateBps: Int)
     external fun nativeSetPeerTargets(ipv4NetOrderArray: IntArray)
     external fun nativeSetRelaySource(activeDjIpv4NetOrder: Int, streamId: Int)
     external fun nativeSetExpectedStreamId(streamId: Int)
@@ -65,7 +72,11 @@ object NativeAudioBridge {
             plcFrames = arr[5],
             rxPackets = arr[6],
             lostSeqPackets = arr[7],
-            authRejectPackets = arr[8]
+            authRejectPackets = arr[8],
+            codecMode = if (arr.size >= 13) arr[9].toInt() else 1,
+            bitrateBps = if (arr.size >= 13) arr[10].toInt() else 384_000,
+            snrDb = if (arr.size >= 13) arr[11].toDouble() / 10.0 else 38.0,
+            zoneRoleCode = if (arr.size >= 13) arr[12].toInt() else 0
         )
     }
 

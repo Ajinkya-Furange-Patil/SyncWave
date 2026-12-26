@@ -9,7 +9,21 @@ constexpr uint16_t kMagicSw = 0x5357;
 constexpr uint8_t kCodecPingPong = 0;
 constexpr uint8_t kCodecImaAdpcm = 1;
 constexpr uint8_t kCodecPcm16 = 2;
+constexpr uint8_t kCodecOpus = 3;
 constexpr uint8_t kVerCodecV3Adpcm = (3U << 4) | kCodecImaAdpcm;
+constexpr uint8_t kVerCodecV3Opus = (3U << 4) | kCodecOpus;
+constexpr size_t kOpusPlainHeaderBytes = 12;
+constexpr size_t kMaxOpusPayloadBytes = 512;
+
+#pragma pack(push, 1)
+struct UdpOpusPayloadHeader {
+    int64_t captureTsHostMs;    // 0..7
+    uint16_t peakRms;           // 8..9
+    uint16_t opusPayloadBytes;  // 10..11
+};
+#pragma pack(pop)
+
+static_assert(sizeof(UdpOpusPayloadHeader) == kOpusPlainHeaderBytes, "UdpOpusPayloadHeader must be 12 bytes");
 
 constexpr uint8_t kFlagStreamStart = 0x01;
 constexpr uint8_t kFlagSilence = 0x02;

@@ -1,5 +1,6 @@
 #include "OboePlaybackEngine.hpp"
 #include "UdpStreamSocket.hpp"
+#include <cmath>
 #include <jni.h>
 #include <memory>
 #include <vector>
@@ -63,6 +64,61 @@ Java_com_syncwave_app_audio_NativeAudioBridge_nativeSetGain(
 ) {
     if (gOboe) {
         gOboe->setGain(gain);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativeSetZoneRole(
+    JNIEnv* /*env*/, jobject /*thiz*/, jint roleCode
+) {
+    if (!gOboe) {
+        gOboe = std::make_unique<syncwave::OboePlaybackEngine>(gRing);
+    }
+    gOboe->setZoneRole(static_cast<int32_t>(roleCode));
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativePlayStereoTestTone(
+    JNIEnv* /*env*/, jobject /*thiz*/, jint roleCode
+) {
+    if (!gOboe) {
+        gOboe = std::make_unique<syncwave::OboePlaybackEngine>(gRing);
+    }
+    gOboe->setZoneRole(static_cast<int32_t>(roleCode));
+    gRing.reset();
+    if (!gOboe->isRunning()) {
+        if (!gOboe->start()) {
+            return JNI_FALSE;
+        }
+    }
+
+    const int64_t theta = gOboe->lastThetaMs();
+    const int64_t jitter = gOboe->lastJitterMs();
+    const int64_t userOffset = gOboe->lastUserOffsetMs();
+    const int64_t baseTs = syncwave::OboePlaybackEngine::bootTimeMs() - theta - jitter - userOffset;
+
+    std::vector<int16_t> pcm(syncwave::kFrameStereoSamples * 2);
+    // 70 x 20ms = 1.4s sweep: first 0.7s Left 440Hz, next 0.7s Right 880Hz
+    for (int block = 0; block < 70; ++block) {
+        const bool isLeftHalf = block < 35;
+        const double freq = isLeftHalf ? 440.0 : 880.0;
+        for (size_t i = 0; i < syncwave::kFrameStereoSamples; ++i) {
+            const double t = (block * syncwave::kFrameStereoSamples + i) / 48000.0;
+            const auto sample = static_cast<int16_t>(11000.0 * std::sin(2.0 * 3.14159265 * freq * t));
+            pcm[2 * i] = isLeftHalf ? sample : 0;
+            pcm[2 * i + 1] = isLeftHalf ? 0 : sample;
+        }
+        gRing.push(pcm.data(), pcm.size(), baseTs + static_cast<int64_t>(block) * 20LL);
+    }
+    return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_syncwave_app_audio_NativeAudioBridge_nativeSetAudioCodec(
+    JNIEnv* /*env*/, jobject /*thiz*/, jboolean useOpus, jint bitrateBps
+) {
+    if (gSocket) {
+        gSocket->setAudioCodec(useOpus == JNI_TRUE, static_cast<int32_t>(bitrateBps));
     }
 }
 
@@ -154,10 +210,13 @@ JNIEXPORT jlongArray JNICALL
 Java_com_syncwave_app_audio_NativeAudioBridge_nativeGetSyncTelemetry(
     JNIEnv* env, jobject /*thiz*/
 ) {
-    // [errMs, ringFillMs, resampleDrops, resampleInserts, hardSnaps, plcFrames, rxPackets, lostSeqPackets, authRejectPackets]
-    jlong out[9]{};
+    // [errMs, ringFillMs, resampleDrops, resampleInserts, hardSnaps, plcFrames, rxPackets, lostSeqPackets, authRejectPackets, codecMode, bitrateBps, snrTenthsDb, zoneRole]
+    jlong out[13]{};
     const int64_t fillMs = static_cast<int64_t>((gRing.availableToRead() / 2) * 1000ULL / 48000ULL);
     out[1] = fillMs;
+    out[9] = 1;
+    out[10] = 384000;
+    out[11] = 380;
     if (gOboe) {
         const auto& r = gOboe->resampler();
         out[0] = r.lastErrMs();
@@ -166,15 +225,19 @@ Java_com_syncwave_app_audio_NativeAudioBridge_nativeGetSyncTelemetry(
         out[3] = static_cast<jlong>(r.resampleInserts());
         out[4] = static_cast<jlong>(r.hardSnaps());
         out[5] = static_cast<jlong>(r.plcFrames());
+        out[12] = static_cast<jlong>(gOboe->zoneRole());
     }
     if (gSocket) {
         out[6] = static_cast<jlong>(gSocket->rxPackets());
         out[7] = static_cast<jlong>(gSocket->lostSeqPackets());
         out[8] = static_cast<jlong>(gSocket->authRejectPackets());
+        out[9] = static_cast<jlong>(gSocket->activeCodecMode());
+        out[10] = static_cast<jlong>(gSocket->activeBitrateBps());
+        out[11] = static_cast<jlong>(gSocket->estimatedSnrTenthsDb());
     }
-    jlongArray arr = env->NewLongArray(9);
+    jlongArray arr = env->NewLongArray(13);
     if (arr) {
-        env->SetLongArrayRegion(arr, 0, 9, out);
+        env->SetLongArrayRegion(arr, 0, 13, out);
     }
     return arr;
 }

@@ -1,10 +1,12 @@
 package com.syncwave.app.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -29,6 +31,7 @@ import com.syncwave.app.mesh.PendingJoinRequest
 import com.syncwave.app.mesh.SyncWaveMeshManager
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
+import com.syncwave.app.model.SpatialZoneRole
 import com.syncwave.app.model.TrackMetadata
 import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.service.SyncWaveCoreService
@@ -185,6 +188,22 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     ) { uri: Uri? ->
         if (uri != null) {
             handlePickedAudioFile(uri)
+        }
+    }
+
+    private var micUseAssignedStreamOnGrant = false
+    private val micPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val assigned = micUseAssignedStreamOnGrant
+        micUseAssignedStreamOnGrant = false
+        if (granted) {
+            startPassTheMicHost(useAssignedStream = assigned)
+        } else {
+            WaveyDialogs.showToast(this, "Microphone permission is needed for Pass the Mic")
+            if (!app.meshManager.isHost && app.meshManager.isLocalActiveDj()) {
+                yieldDjControlToHost()
+            }
         }
     }
 
@@ -414,6 +433,49 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         }.onFailure {
             djUseAssignedStreamOnNextCapture = false
             WaveyDialogs.showToast(this, "Unable to open audio capture prompt")
+        }
+    }
+
+    fun startPassTheMicHost(useAssignedStream: Boolean = false) {
+        if (app.meshManager.currentTeamCode.isEmpty()) {
+            if (!startHostSession()) return
+        } else if (!app.meshManager.isLocalActiveDj()) {
+            WaveyDialogs.showToast(this, "Tap 'Take Turn Playing' first")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            micUseAssignedStreamOnGrant = useAssignedStream
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+            .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+        val streamId = if (useAssignedStream) {
+            app.meshManager.djTokenManager.activeStreamId
+        } else {
+            app.meshManager.nextStreamIdForRestart()
+        }
+        coreService?.stopLocalPlaybackOnly()
+        val ok = coreService?.startMicBroadcastAsDj(
+            streamId = streamId,
+            isAnchor = app.meshManager.isHost,
+            jitterMs = jitter
+        ) == true
+        if (ok) {
+            isCaptureBlocked = false
+            captureBlockedDurationMs = 0L
+            currentShareMode = ShareMode.LIVE_MIC
+            hasSelectedAudio = true
+            activeDjLabel = app.meshManager.currentDjDisplayLabel()
+            activeSourceLabel = getString(R.string.mic_source_label)
+            activeTrackTitle = getString(R.string.mic_source_label)
+            app.meshManager.broadcastStreamStart(streamId, jitter, activeSourceLabel)
+            switchTab(R.id.nav_studio)
+        } else {
+            WaveyDialogs.showToast(this, "Could not start Microphone sharing")
+            if (!app.meshManager.isHost && app.meshManager.isLocalActiveDj()) {
+                yieldDjControlToHost()
+            }
         }
     }
 
@@ -692,6 +754,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 canCaptureAppSound = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
                 onPickAppSound = { startLiveAnyAppHost(useAssignedStream = true) },
                 onPickMusicFile = { launchAudioPicker() },
+                onPickPassMic = { startPassTheMicHost(useAssignedStream = true) },
                 onCancel = { yieldDjControlToHost() }
             )
         } else if (!approved) {
@@ -803,6 +866,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         if (visible is TeamFragment || visible is StudioFragment) {
             (visible as? RefreshableTab)?.refreshUi()
         }
+    }
+
+    override fun onZoneRoleUpdated(role: SpatialZoneRole) {
+        coreService?.localPlayer?.setSpatialZoneRole(role)
+        WaveyDialogs.showToast(this, "Speaker role set: ${role.label}")
+        refreshVisibleFragment()
     }
 
     @androidx.annotation.VisibleForTesting

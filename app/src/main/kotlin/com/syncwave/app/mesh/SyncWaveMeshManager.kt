@@ -10,10 +10,12 @@ import android.os.SystemClock
 import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.data.SessionDao
 import com.syncwave.app.data.TrackCacheManager
+import com.syncwave.app.model.AudioCodecOption
 import com.syncwave.app.model.AudioOutputType
 import com.syncwave.app.model.ControlPacket
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
+import com.syncwave.app.model.SpatialZoneRole
 import com.syncwave.app.model.TrackMetadata
 import com.syncwave.app.security.AuthKind
 import com.syncwave.app.security.ChaCha20Poly1305
@@ -79,6 +81,7 @@ class SyncWaveMeshManager(
         ) {}
         fun onReconnectedToRoom(roomCode: String, isLiveMode: Boolean, effectiveJitterMs: Int) {}
         fun onConnectionStabilityUpdated(snapshot: NetworkStabilitySnapshot) {}
+        fun onZoneRoleUpdated(role: SpatialZoneRole) {}
     }
 
     private data class HostChallengeState(
@@ -179,6 +182,25 @@ class SyncWaveMeshManager(
     var nativeUdpSocketReady: Boolean = false
         private set
     var localOutputType: AudioOutputType = AudioOutputType.SPEAKER
+
+    @Volatile
+    var localZoneRole: SpatialZoneRole = SpatialZoneRole.fromNameOrDefault(
+        context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(Constants.PREF_SPATIAL_ROLE, SpatialZoneRole.BOOST.name)
+    )
+        private set
+
+    @Volatile
+    var activeCodecOption: AudioCodecOption = AudioCodecOption.fromNameOrDefault(
+        context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(Constants.PREF_AUDIO_CODEC, AudioCodecOption.ADPCM.name)
+    )
+        private set
+
+    @Volatile
+    var activeOpusBitrateBps: Int = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        .getInt(Constants.PREF_OPUS_BITRATE_BPS, Constants.DEFAULT_OPUS_BITRATE_BPS)
+        private set
 
     // Phase 9: Reliability telemetry, walk-out auto-rejoin & dynamic jitter state
     @Volatile
@@ -583,10 +605,70 @@ class SyncWaveMeshManager(
             NativeAudioBridge.nativeStartSocket(Constants.UDP_AUDIO_PORT, isAnchor = isAnchor)
         }.getOrDefault(false)
         nativeUdpSocketReady = started
-        if (!started) {
+        if (started) {
+            applyCodecToNative()
+            runCatching { NativeAudioBridge.nativeSetZoneRole(localZoneRole.code) }
+        } else {
             mainHandler.post {
                 listener?.onError("Unable to open local UDP audio socket (port ${Constants.UDP_AUDIO_PORT})")
             }
+        }
+    }
+
+    fun applyCodecToNative() {
+        if (!NativeAudioBridge.isLoaded) return
+        runCatching {
+            NativeAudioBridge.nativeSetAudioCodec(
+                useOpus = activeCodecOption == AudioCodecOption.OPUS,
+                bitrateBps = activeOpusBitrateBps
+            )
+        }
+    }
+
+    fun setAudioQualityConfig(codec: AudioCodecOption, bitrateBps: Int) {
+        activeCodecOption = codec
+        activeOpusBitrateBps = bitrateBps
+        context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(Constants.PREF_AUDIO_CODEC, codec.name)
+            .putInt(Constants.PREF_OPUS_BITRATE_BPS, bitrateBps)
+            .apply()
+        applyCodecToNative()
+    }
+
+    fun setLocalZoneRole(role: SpatialZoneRole, persist: Boolean = true) {
+        localZoneRole = role
+        if (persist) {
+            context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(Constants.PREF_SPATIAL_ROLE, role.name)
+                .apply()
+        }
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeSetZoneRole(role.code) }
+        }
+        mainHandler.post { listener?.onZoneRoleUpdated(role) }
+    }
+
+    fun assignPeerZoneRole(endpointId: String, role: SpatialZoneRole) {
+        if (!isHost || currentTeamCode.isBlank()) return
+        if (endpointId == localMemberEndpointId || endpointId == DjTokenManager.ANCHOR_ID) {
+            setLocalZoneRole(role, persist = true)
+            broadcastRoomRoster()
+            notifyPeers()
+            return
+        }
+        verifiedPeers[endpointId]?.let { existing ->
+            verifiedPeers[endpointId] = existing.copy(zoneRole = role)
+            val pkt = buildPacket(
+                ControlPacket.TYPE_ZONE_ROLE,
+                JSONObject()
+                    .put("peer_id", endpointId)
+                    .put("zone_role", role.name)
+            )
+            transport.sendControlPacket(endpointId, pkt.toUtf8Bytes())
+            broadcastRoomRoster()
+            notifyPeers()
         }
     }
 
@@ -816,7 +898,8 @@ class SyncWaveMeshManager(
                 put("dj_id", djTokenManager.activeDjId)
                 put("sample_rate", Constants.SAMPLE_RATE_HZ)
                 put("channels", 2)
-                put("codec", "IMA_ADPCM")
+                put("codec", if (activeCodecOption == AudioCodecOption.OPUS) "OPUS" else "IMA_ADPCM")
+                put("bitrate_bps", activeOpusBitrateBps)
                 put("frame_ms", 20)
                 put("jitter_ms", jitterMs)
                 put("source_app", sourceApp)
@@ -1199,6 +1282,13 @@ class SyncWaveMeshManager(
                 mainHandler.post { listener?.onActiveDjUpdated(djId, streamId) }
             }
             ControlPacket.TYPE_ROOM_ROSTER -> handleRoomRoster(packet.payload)
+            ControlPacket.TYPE_ZONE_ROLE -> {
+                if (!isHost) {
+                    val role = SpatialZoneRole.fromNameOrDefault(packet.payload.optString("zone_role"))
+                    setLocalZoneRole(role, persist = true)
+                    notifyPeers()
+                }
+            }
             ControlPacket.TYPE_SESSION_ENDED -> {
                 val reason = packet.payload.optString("reason", "HOST_CLOSED")
                 stopSession(broadcastEnd = false)
@@ -1773,6 +1863,7 @@ class SyncWaveMeshManager(
                     put("rtt_ms", peer.syncRttMs)
                     put("sync_quality", peer.syncQuality.name)
                     put("is_dj", peer.isActiveDj)
+                    put("zone_role", peer.zoneRole.name)
                 }
             )
         }
@@ -1782,6 +1873,7 @@ class SyncWaveMeshManager(
                 put("host_name", hostDisplayName.ifBlank { localDisplayName() })
                 put("host_output_type", localOutputType.name)
                 put("host_output_label", if (localOutputType == AudioOutputType.HEADSET) "Headset" else "Speaker")
+                put("host_zone_role", localZoneRole.name)
                 put("active_dj_id", djTokenManager.activeDjId)
                 put("active_dj_name", rawActiveDjName(djTokenManager.activeDjId))
                 put("active_stream_id", activeLiveStreamId)
@@ -1799,6 +1891,7 @@ class SyncWaveMeshManager(
             AudioOutputType.valueOf(payload.optString("host_output_type", "SPEAKER"))
         }.getOrDefault(AudioOutputType.SPEAKER)
         val hOutLabel = payload.optString("host_output_label", "Speaker").ifBlank { "Speaker" }
+        val hZoneRole = SpatialZoneRole.fromNameOrDefault(payload.optString("host_zone_role"))
         val djId = payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
         val djName = payload.optString("active_dj_name", hName).ifBlank { hName }
         val streamId = payload.optInt("active_stream_id", activeLiveStreamId)
@@ -1823,7 +1916,8 @@ class SyncWaveMeshManager(
             syncRttMs = hostRtt,
             syncQuality = hostQual,
             isActiveDj = (djId == DjTokenManager.ANCHOR_ID),
-            isHostDevice = true
+            isHostDevice = true,
+            zoneRole = hZoneRole
         )
         verifiedPeers[anchorEndpointId] = updatedHost
 
@@ -1853,7 +1947,8 @@ class SyncWaveMeshManager(
                         syncRttMs = obj.optLong("rtt_ms", 0L),
                         syncQuality = pQual,
                         isActiveDj = obj.optBoolean("is_dj", false) || id == djId,
-                        isHostDevice = false
+                        isHostDevice = false,
+                        zoneRole = SpatialZoneRole.fromNameOrDefault(obj.optString("zone_role"))
                     )
                 )
             }

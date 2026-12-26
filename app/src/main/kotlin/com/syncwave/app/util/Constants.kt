@@ -83,4 +83,11 @@ object Constants {
     const val ADAPTIVE_JITTER_STEP_UP_MS = 15
     const val ADAPTIVE_JITTER_STEP_DOWN_MS = 5
     const val ADAPTIVE_STABILITY_INTERVAL_MS = 2_000L
+
+    // Phase 10: Opus Codec, Spatial Zone Roles & Pass-the-Mic
+    const val PREF_AUDIO_CODEC = "audio_codec"
+    const val PREF_OPUS_BITRATE_BPS = "opus_bitrate_bps"
+    const val PREF_SPATIAL_ROLE = "spatial_zone_role"
+    const val DEFAULT_OPUS_BITRATE_BPS = 128_000
+    val OPUS_BITRATE_OPTIONS = intArrayOf(64_000, 96_000, 128_000, 160_000)
 }

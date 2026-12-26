@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.syncwave.app.model.SpatialZoneRole
 import com.syncwave.app.sync.ClockSyncProtocol
 import com.syncwave.app.sync.DriftAction
 import com.syncwave.app.util.Constants
@@ -59,6 +60,8 @@ class LocalPlayerController(
     private var mediaPlayer: MediaPlayer? = null
     private var isPrepared = false
     private var userOffsetMs = 0
+    private var spatialZoneRole: SpatialZoneRole = SpatialZoneRole.BOOST
+    private var masterGain: Float = 1.0f
 
     @Volatile
     var lastScheduleErrorMs: Long = 0L
@@ -107,6 +110,7 @@ class LocalPlayerController(
             bindSource()
             mp.setOnPreparedListener {
                 isPrepared = true
+                applyEffectiveVolume(mp)
                 onPreparedCallback?.invoke(it.duration)
             }
             mp.setOnCompletionListener { onCompletionCallback?.invoke() }
@@ -282,7 +286,22 @@ class LocalPlayerController(
     }
 
     fun setVolume(gain: Float) {
-        runCatching { mediaPlayer?.setVolume(gain, gain) }
+        masterGain = gain.coerceIn(0.0f, 1.0f)
+        mediaPlayer?.let { applyEffectiveVolume(it) }
+    }
+
+    fun setSpatialZoneRole(role: SpatialZoneRole) {
+        spatialZoneRole = role
+        mediaPlayer?.let { applyEffectiveVolume(it) }
+    }
+
+    private fun applyEffectiveVolume(mp: MediaPlayer) {
+        val (lMul, rMul) = when (spatialZoneRole) {
+            SpatialZoneRole.LEFT -> 1.0f to 0.12f
+            SpatialZoneRole.RIGHT -> 0.12f to 1.0f
+            SpatialZoneRole.BOOST, SpatialZoneRole.MONO -> 1.0f to 1.0f
+        }
+        runCatching { mp.setVolume(masterGain * lMul, masterGain * rMul) }
     }
 
     fun currentPositionMs(): Int = if (isPrepared) runCatching { mediaPlayer?.currentPosition ?: 0 }.getOrDefault(0) else 0

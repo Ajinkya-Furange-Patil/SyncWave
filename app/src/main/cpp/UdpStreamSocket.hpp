@@ -3,8 +3,10 @@
 #include "ChaCha20Poly1305.hpp"
 #include "ImaAdpcmCodec.hpp"
 #include "LockFreeRingBuffer.hpp"
+#include "OpusCodec.hpp"
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -23,6 +25,7 @@ public:
     void setRelaySource(uint32_t activeDjIpv4NetOrder, uint32_t activeStreamId) noexcept;
     void setExpectedStreamId(uint32_t streamId) noexcept;
     void setAudioKey(const uint8_t* keyBytes, size_t keyLen, uint8_t senderSlot) noexcept;
+    void setAudioCodec(bool useOpus, int32_t bitrateBps) noexcept;
 
     bool sendAudioFrame(
         const int16_t* pcmStereo,
@@ -49,12 +52,35 @@ public:
         return authRejectPackets_.load(std::memory_order_relaxed);
     }
 
+    uint8_t activeCodecMode() const noexcept {
+        return activeCodecMode_.load(std::memory_order_relaxed);
+    }
+
+    int32_t activeBitrateBps() const noexcept {
+        return activeBitrateBps_.load(std::memory_order_relaxed);
+    }
+
+    int32_t estimatedSnrTenthsDb() const noexcept {
+        return estimatedSnrTenthsDb_.load(std::memory_order_relaxed);
+    }
+
 private:
     void rxLoop() noexcept;
     bool acceptReplayWindow(uint32_t streamId, uint8_t senderSlot, uint32_t seq) noexcept;
+    static OpusCodec::BitrateMode toOpusBitrateMode(int32_t bitrateBps) noexcept;
 
     LockFreeRingBuffer& ring_;
     ImaAdpcmCodec encoder_;
+    std::mutex codecMutex_;
+    std::unique_ptr<OpusCodec::Encoder> opusEncoder_;
+    std::unique_ptr<OpusCodec::Decoder> opusProbeDecoder_;
+    std::unique_ptr<OpusCodec::Decoder> opusRxDecoder_;
+    std::atomic<bool> useOpus_{false};
+    std::atomic<int32_t> opusBitrateBps_{128000};
+    std::atomic<uint8_t> activeCodecMode_{kCodecImaAdpcm};
+    std::atomic<int32_t> activeBitrateBps_{384000};
+    std::atomic<int32_t> estimatedSnrTenthsDb_{380};
+
     int sockFd_ = -1;
     uint16_t port_ = 45454;
     std::atomic<bool> running_{false};
@@ -76,6 +102,10 @@ private:
     uint64_t replayMask_ = 0;
     uint64_t streamRxCount_ = 0;
     uint64_t accumulatedLost_ = 0;
+
+    uint32_t lastOpusStreamId_ = 0;
+    uint32_t lastOpusSeq_ = 0;
+    int64_t lastOpusTsMs_ = 0;
 
     std::atomic<uint64_t> rxPackets_{0};
     std::atomic<uint64_t> lostSeqPackets_{0};

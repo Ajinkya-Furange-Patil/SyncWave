@@ -7,12 +7,37 @@ enum class AudioOutputType {
 
 enum class ShareMode {
     LIVE_ANY_APP,
-    LOCAL_FILE
+    LOCAL_FILE,
+    LIVE_MIC
 }
 
 enum class SyncQuality {
     GOOD,
     DEGRADED
+}
+
+enum class SpatialZoneRole(val code: Int, val shortBadge: String, val label: String) {
+    BOOST(0, "STEREO", "Full Stereo"),
+    LEFT(1, "L", "Left Speaker"),
+    RIGHT(2, "R", "Right Speaker"),
+    MONO(3, "M", "Center Mono");
+
+    companion object {
+        fun fromCode(code: Int): SpatialZoneRole = entries.firstOrNull { it.code == code } ?: BOOST
+        fun fromNameOrDefault(raw: String?): SpatialZoneRole =
+            runCatching { valueOf(raw.orEmpty()) }.getOrDefault(BOOST)
+    }
+}
+
+enum class AudioCodecOption(val code: Int, val shortLabel: String, val displayName: String) {
+    ADPCM(1, "ADPCM", "Standard (Ultra-Low CPU)"),
+    OPUS(3, "Opus", "High Quality (Opus)");
+
+    companion object {
+        fun fromCode(code: Int): AudioCodecOption = entries.firstOrNull { it.code == code } ?: ADPCM
+        fun fromNameOrDefault(raw: String?): AudioCodecOption =
+            runCatching { valueOf(raw.orEmpty()) }.getOrDefault(ADPCM)
+    }
 }
 
 data class PeerDevice(
@@ -26,7 +51,8 @@ data class PeerDevice(
     val syncQuality: SyncQuality = SyncQuality.GOOD,
     val isActiveDj: Boolean = false,
     val isHostDevice: Boolean = false,
-    val isSelf: Boolean = false
+    val isSelf: Boolean = false,
+    val zoneRole: SpatialZoneRole = SpatialZoneRole.BOOST
 )
 
 data class TrackMetadata(
