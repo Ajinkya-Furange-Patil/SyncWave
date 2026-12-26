@@ -226,7 +226,7 @@ class IssueFixesRegressionTest {
         assertFalse(lp.pausedLocallyOnly)
 
         // Host receives TYPE_PAUSE_ALL_REQUEST and exposes pendingPauseAllRequest banner
-        app.meshManager.setMemberSessionForTest("6183", "ep_1", "Host")
+        app.meshManager.setMemberSessionForTest("6183", "ep_1", "Host", "ep_anchor")
         // Verify TYPE_PAUSE_ALL_DECISION packet triggers onGlobalPauseRequested cleanly
         var globalPausedBy = ""
         app.meshManager.listener = object : com.syncwave.app.mesh.SyncWaveMeshManager.MeshEventListener {

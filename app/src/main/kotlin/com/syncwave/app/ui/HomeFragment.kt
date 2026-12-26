@@ -1,14 +1,11 @@
 package com.syncwave.app.ui
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncwave.app.R
@@ -36,44 +33,6 @@ class HomeFragment : Fragment(), RefreshableTab {
     private var bannerManager: ReliabilityBannerManager? = null
     private var allHistoryRows: List<SessionWithTracks> = emptyList()
     private var currentHistoryPage = 0
-
-    private val savedLogsLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val shell = activity as? MainShellActivity ?: return@registerForActivityResult
-        val data = result.data
-        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
-            shell.endActiveSessionKeepingTab()
-        }
-        if (result.resultCode == Activity.RESULT_OK && data != null) {
-            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
-            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
-            if (teamId.isNotBlank()) {
-                shell.openSavedRoom(teamId, role)
-                return@registerForActivityResult
-            }
-        }
-        refreshUi()
-    }
-
-    private val setupLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val shell = activity as? MainShellActivity ?: return@registerForActivityResult
-        val data = result.data
-        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
-            shell.endActiveSessionKeepingTab()
-        }
-        if (result.resultCode == Activity.RESULT_OK && data != null) {
-            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
-            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
-            if (teamId.isNotBlank()) {
-                shell.openSavedRoom(teamId, role)
-                return@registerForActivityResult
-            }
-        }
-        refreshUi()
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -117,7 +76,7 @@ class HomeFragment : Fragment(), RefreshableTab {
         bannerManager = ReliabilityBannerManager(requireContext(), binding.bannerContainerHome)
 
         binding.btnBellSetup.setOnClickListener {
-            setupLauncher.launch(Intent(requireContext(), SetupActivity::class.java))
+            shell.launchSetup()
         }
         binding.ivHomeAvatar.setOnClickListener {
             shell.switchTab(R.id.nav_profile)
@@ -173,7 +132,7 @@ class HomeFragment : Fragment(), RefreshableTab {
     }
 
     private fun openSavedLogsPage() {
-        savedLogsLauncher.launch(Intent(requireContext(), SavedLogsActivity::class.java))
+        (activity as? MainShellActivity)?.launchSavedLogs()
     }
 
     override fun onResume() {

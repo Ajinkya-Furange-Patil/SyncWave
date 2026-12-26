@@ -1,6 +1,5 @@
 package com.syncwave.app.ui
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -9,8 +8,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import com.syncwave.app.BuildConfig
 import com.syncwave.app.R
@@ -28,42 +25,6 @@ class ProfileFragment : Fragment(), RefreshableTab {
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private var activeEditorSession: WaveyDialogs.ProfileEditorSession? = null
     private var suppressSilentDiscoSwitch = false
-
-    private val savedLogsLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val shell = activity as? MainShellActivity ?: return@registerForActivityResult
-        val data = result.data
-        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
-            shell.endActiveSessionKeepingTab()
-        }
-        if (result.resultCode == Activity.RESULT_OK && data != null) {
-            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
-            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
-            if (teamId.isNotBlank()) {
-                shell.openSavedRoom(teamId, role)
-                return@registerForActivityResult
-            }
-        }
-        refreshUi()
-    }
-
-    private val pickGalleryPhotoLauncher = registerForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val ctx = context ?: return@registerForActivityResult
-        dbExecutor.execute {
-            val saved = ProfileAvatarHelper.saveGalleryPhoto(ctx, uri)
-            activity?.runOnUiThread {
-                if (saved) {
-                    activeEditorSession?.selectAvatar(ProfileAvatarHelper.AVATAR_GALLERY, ctx)
-                } else {
-                    Toast.makeText(ctx, "Unable to load selected photo", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -88,12 +49,13 @@ class ProfileFragment : Fragment(), RefreshableTab {
                 currentAvatarId = currentAvatar,
                 onPickGalleryClicked = { session ->
                     activeEditorSession = session
-                    runCatching {
-                        pickGalleryPhotoLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }.onFailure {
-                        Toast.makeText(requireContext(), "Photo picker unavailable", Toast.LENGTH_SHORT).show()
+                    shell.launchProfilePhotoPicker { saved ->
+                        val ctx = context ?: return@launchProfilePhotoPicker
+                        if (saved) {
+                            activeEditorSession?.selectAvatar(ProfileAvatarHelper.AVATAR_GALLERY, ctx)
+                        } else {
+                            Toast.makeText(ctx, "Unable to load selected photo", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 onSave = { newName, newAvatarId ->
@@ -108,7 +70,7 @@ class ProfileFragment : Fragment(), RefreshableTab {
         binding.cardProfileAvatar.setOnClickListener { openProfileEditor() }
         binding.rowEditProfile.setOnClickListener { openProfileEditor() }
         binding.cardStatSessions.setOnClickListener {
-            savedLogsLauncher.launch(Intent(requireContext(), SavedLogsActivity::class.java))
+            shell.launchSavedLogs()
         }
 
         binding.rowMeshSettings.setOnClickListener {

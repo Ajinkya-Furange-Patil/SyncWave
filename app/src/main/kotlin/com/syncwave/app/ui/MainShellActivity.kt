@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -41,6 +42,7 @@ import com.syncwave.app.service.SyncWaveCoreService
 import com.syncwave.app.sync.AcousticCalibrationEngine
 import com.syncwave.app.sync.CalibrationOutcome
 import com.syncwave.app.sync.NetworkStabilitySnapshot
+import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
@@ -237,6 +239,57 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 message = "Microphone permission required to hear the calibration pulse"
             )
             cb?.invoke(blocked) ?: WaveyDialogs.showToast(this, blocked.message)
+        }
+    }
+
+    private val roomHistoryLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (data?.getBooleanExtra(SavedLogsActivity.EXTRA_DELETED_ACTIVE, false) == true) {
+            endActiveSessionKeepingTab()
+        }
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val teamId = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_TEAM_ID).orEmpty()
+            val role = data.getStringExtra(SavedLogsActivity.EXTRA_OPEN_ROLE) ?: "HOST"
+            if (teamId.isNotBlank()) {
+                openSavedRoom(teamId, role)
+                return@registerForActivityResult
+            }
+        }
+        refreshVisibleFragment()
+    }
+
+    private var profilePhotoCallback: ((Boolean) -> Unit)? = null
+    private val profilePhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val cb = profilePhotoCallback
+        profilePhotoCallback = null
+        if (uri == null) return@registerForActivityResult
+        bgExecutor.execute {
+            val saved = ProfileAvatarHelper.saveGalleryPhoto(this, uri)
+            runOnUiThread { cb?.invoke(saved) }
+        }
+    }
+
+    fun launchSavedLogs() {
+        roomHistoryLauncher.launch(Intent(this, SavedLogsActivity::class.java))
+    }
+
+    fun launchSetup() {
+        roomHistoryLauncher.launch(Intent(this, SetupActivity::class.java))
+    }
+
+    fun launchProfilePhotoPicker(onPicked: (Boolean) -> Unit) {
+        profilePhotoCallback = onPicked
+        runCatching {
+            profilePhotoLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }.onFailure {
+            profilePhotoCallback = null
+            WaveyDialogs.showToast(this, "Photo picker unavailable")
         }
     }
 
