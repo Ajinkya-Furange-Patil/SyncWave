@@ -33,9 +33,11 @@ import com.syncwave.app.model.ShareMode
 import com.syncwave.app.model.TrackMetadata
 import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.service.SyncWaveCoreService
+import com.syncwave.app.sync.NetworkStabilitySnapshot
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
+import com.syncwave.app.util.OemBatteryHelper
 import com.syncwave.app.util.RadioCheckHelper
 import java.io.File
 import java.util.UUID
@@ -69,6 +71,19 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         private set
     var currentShareMode: ShareMode = ShareMode.LOCAL_FILE
         private set
+    var isCaptureBlocked: Boolean = false
+        private set
+    var captureBlockedDurationMs: Long = 0L
+        private set
+    var isReconnecting: Boolean = false
+        private set
+    var reconnectingAttempt: Int = 0
+        private set
+    var reconnectingMaxAttempts: Int = Constants.AUTO_REJOIN_MAX_ATTEMPTS
+        private set
+    var reconnectingMessage: String = ""
+        private set
+        private set
     var currentBufferPct: Int = 0
         private set
 
@@ -92,8 +107,18 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                     if (currentShareMode != ShareMode.LIVE_ANY_APP) return
                     activeSourceLabel = sourceLabel
                     if (isActive) {
+                        isCaptureBlocked = false
+                        captureBlockedDurationMs = 0L
                         activeTrackTitle = sourceLabel
                     }
+                    refreshVisibleFragment()
+                }
+
+                override fun onLiveCaptureBlockedByOsPolicy(durationMs: Long, reason: String) {
+                    if (currentShareMode != ShareMode.LIVE_ANY_APP) return
+                    isCaptureBlocked = true
+                    captureBlockedDurationMs = durationMs
+                    activeSourceLabel = reason
                     refreshVisibleFragment()
                 }
             }
@@ -213,6 +238,9 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     private fun syncStateFromMeshManager() {
         val mesh = app.meshManager
+        isReconnecting = mesh.isReconnecting
+        reconnectingAttempt = mesh.reconnectAttempt
+        reconnectingMessage = mesh.lastReconnectStateMessage
         val snap = mesh.getRoomRosterOrPeers()
         if (snap.isNotEmpty()) {
             latestPeers = snap
@@ -491,6 +519,11 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         activeTrackTitle = ""
         pendingPeersReset()
         hasSelectedAudio = false
+        isCaptureBlocked = false
+        captureBlockedDurationMs = 0L
+        isReconnecting = false
+        reconnectingAttempt = 0
+        reconnectingMessage = ""
         currentBufferPct = 0
         djUseAssignedStreamOnNextCapture = false
         lastHandledDjKey = ""
@@ -554,6 +587,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                     coreService?.stopLiveCaptureOnly()
                 }
                 coreService?.stopListeningBeforeDjBroadcast()
+                isCaptureBlocked = false
+                captureBlockedDurationMs = 0L
                 currentShareMode = ShareMode.LOCAL_FILE
                 hasSelectedAudio = true
                 activeDjLabel = app.meshManager.currentDjDisplayLabel()
@@ -579,17 +614,17 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     private fun promptBatteryExemptionIfNeeded() {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+        val status = OemBatteryHelper.getBatteryOptimizationStatus(this)
+        if (!status.isIgnoringBatteryOptimizations || status.requiresManualSetup) {
             WaveyDialogs.showAction(
                 context = this,
-                title = "Background Streaming Reliability",
-                message = "Allow unrestricted background battery for SyncWave in Device settings so Android does not pause Wi-Fi audio when screen turns off.",
+                title = getString(R.string.device_settings),
+                message = OemBatteryHelper.getPreflightWarningMessage(this),
                 positiveLabel = "Open Settings",
                 negativeLabel = "Later"
             ) {
-                runCatching {
-                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                if (!OemBatteryHelper.openAppBatterySettings(this)) {
+                    OemBatteryHelper.requestIgnoreBatteryOptimizations(this)
                 }
             }
         }
@@ -734,6 +769,55 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onRoomQrUpdated(qrPayload: String) {
+        refreshVisibleFragment()
+    }
+
+    override fun onReconnectingStateChanged(
+        isReconnecting: Boolean,
+        attempt: Int,
+        maxAttempts: Int,
+        message: String
+    ) {
+        this.isReconnecting = isReconnecting
+        reconnectingAttempt = attempt
+        reconnectingMaxAttempts = maxAttempts
+        reconnectingMessage = message
+        if (isReconnecting) {
+            coreService?.pauseForReconnect(message)
+        }
+        refreshVisibleFragment()
+    }
+
+    override fun onReconnectedToRoom(roomCode: String, isLiveMode: Boolean, effectiveJitterMs: Int) {
+        isReconnecting = false
+        reconnectingAttempt = 0
+        reconnectingMessage = ""
+        WaveyDialogs.showToast(this, "Reconnected to Room $roomCode")
+        if (isLiveMode && !app.meshManager.isHost) {
+            coreService?.startMemberLiveListening(effectiveJitterMs)
+        }
+        refreshVisibleFragment()
+    }
+
+    override fun onConnectionStabilityUpdated(snapshot: NetworkStabilitySnapshot) {
+        val visible = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+        if (visible is TeamFragment || visible is StudioFragment) {
+            (visible as? RefreshableTab)?.refreshUi()
+        }
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun setLiveCaptureBlockedForTest(blocked: Boolean, durationMs: Long = 2_000L) {
+        currentShareMode = ShareMode.LIVE_ANY_APP
+        hasSelectedAudio = true
+        isCaptureBlocked = blocked
+        captureBlockedDurationMs = if (blocked) durationMs else 0L
+        if (blocked) {
+            app.meshManager.recordCaptureBlocked(durationMs)
+            activeSourceLabel = getString(R.string.capture_blocked_os)
+        } else {
+            activeSourceLabel = "Live App Sound"
+        }
         refreshVisibleFragment()
     }
 

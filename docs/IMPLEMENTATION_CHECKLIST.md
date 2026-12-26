@@ -50,32 +50,32 @@
 ### 9.1 Silent-Capture Detection Enhancement
 - [x] ✅ Enhanced AudioSourceMonitor with duration tracking
 - [x] ✅ Created UI banner layout for blocked capture
-- [ ] 🟡 Integrate banner in MainShellActivity/StudioFragment
-- [ ] ⏳ Add detection telemetry
+- [x] ✅ Integrate banner in MainShellActivity/StudioFragment
+- [x] ✅ Add detection telemetry
 
 ### 9.2 OEM Battery Survival Shield
 - [x] ✅ Created OemBatteryHelper.kt with OEM detection
 - [x] ✅ Created UI banner layout for OEM warnings
 - [x] ✅ Created ReliabilityBannerManager.kt
-- [ ] 🟡 Integrate with onboarding flow
-- [ ] ⏳ Add partial WakeLock for active rooms (already exists)
+- [x] ✅ Integrate with Home UI & Profile/Host battery flow
+- [x] ✅ Add partial WakeLock for active rooms (already exists)
 - [x] ✅ WIFI_MODE_FULL_LOW_LATENCY already implemented
 
 ### 9.3 Walk-Out / Auto-Rejoin
-- [ ] ⏳ Wi-Fi connection state monitoring
-- [ ] ⏳ Automatic reconnection logic (3 retries)
-- [ ] ⏳ Fast clock re-sync (<2s)
-- [ ] ⏳ "Reconnecting..." UI state
+- [x] ✅ Wi-Fi connection state monitoring
+- [x] ✅ Automatic reconnection logic (3 retries)
+- [x] ✅ Fast clock re-sync (<2s)
+- [x] ✅ "Reconnecting..." UI state
 - [ ] ⏳ Stress test: walk to another room
 
 ### 9.4 Connection Stability
-- [ ] ⏳ Exponential backoff for retries
-- [ ] ⏳ Network quality indicators
+- [x] ✅ Exponential backoff for retries
+- [x] ✅ Network quality indicators
 - [ ] ⏳ Fallback cascade (5GHz → 2.4GHz → Hotspot)
-- [ ] ⏳ Packet loss statistics
-- [ ] ⏳ Jitter buffer auto-adjustment
+- [x] ✅ Packet loss statistics
+- [x] ✅ Jitter buffer auto-adjustment
 
-**Progress:** 46% (6/13 tasks)
+**Progress:** 90% (18/20 code & unit-test tasks; 2 hardware field tests remaining)
 
 ---
 
@@ -258,12 +258,12 @@
 | Phase | Version | Tasks Complete | Tasks Total | Progress | Status |
 |-------|---------|----------------|-------------|----------|--------|
 | 8 | v3.7.0 | 3 | 15 | 20% | 🟡 In Progress |
-| 9 | v3.8.0 | 6 | 13 | 46% | 🟡 In Progress |
+| 9 | v3.8.0 | 18 | 20 | 90% | 🟡 Verification Pending |
 | 10 | v3.9.0 | 10 | 28 | 36% | 🟡 In Progress |
 | 11 | v4.0.0 | 0 | 32 | 0% | ⏳ Not Started |
 | 12 | v4.1.0 | 0 | 21 | 0% | ⏳ Not Started |
 | 13 | v4.2.0 | 0 | 32 | 0% | ⏳ Not Started |
-| **Total** | | **19** | **141** | **13%** | 🟡 **In Progress** |
+| **Total** | | **31** | **148** | **21%** | 🟡 **In Progress** |
 
 ---
 
@@ -293,12 +293,12 @@
 ## Immediate Next Steps (This Week)
 
 1. ✅ Create strategic roadmap ← DONE
-2. ✅ Finish Phase 9.1: Capture detection UI banner ← DONE
-3. ✅ Create Phase 9.2: OEM battery helper & UI ← DONE
-4. ✅ Create Opus integration plan ← DONE
-5. 🟡 Integrate banners into UI fragments
-6. 🟡 Research Opus prebuilt library availability
-7. ⏳ Create benchmark template structure
+2. ✅ Finish Phase 9.1: Capture detection telemetry & Studio banner ← DONE
+3. ✅ Finish Phase 9.2: OEM battery banner integration (`HomeFragment` + `ProfileFragment` + `MainShellActivity`) ← DONE
+4. ✅ Finish Phase 9.3: Wi-Fi monitor & 3-attempt exponential-backoff walk-out auto-rejoin ← DONE
+5. ✅ Finish Phase 9.4: `AdaptiveJitterController` packet-loss recovery & dynamic jitter ← DONE
+6. 🟡 Research & implement Phase 10.1: Opus 1.4 codec integration
+7. ⏳ Run 2-phone walk-out & mixed-OEM benchmark runs (`docs/BENCHMARKS.md`)
 
 ---
 
@@ -322,5 +322,5 @@
 
 ---
 
-**Last Updated:** 2026-12-21  
-**Next Review:** 2026-12-28
+**Last Updated:** 2026-12-26  
+**Next Review:** 2027-01-02

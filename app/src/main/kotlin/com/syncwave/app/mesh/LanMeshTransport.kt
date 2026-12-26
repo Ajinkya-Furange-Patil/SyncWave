@@ -233,6 +233,8 @@ class LanMeshTransport(
         mainHandler.post { callback?.onHostInfoUpdated(qr) }
     }
 
+    fun getHostAnchorIp(): String? = clientSockets[DjTokenManager.ANCHOR_ID]?.address?.hostAddress
+
     override fun startJoining(teamCode: String, localDeviceName: String, callback: MeshCallback) {
         startJoiningInternal(
             RoomQrCodec.RoomQrPayload(teamCode, emptyList(), "", "", ""),
@@ -254,10 +256,35 @@ class LanMeshTransport(
         startJoiningInternal(parsed, localDeviceName, callback)
     }
 
+    fun startJoiningFastReconnect(
+        teamCode: String,
+        qrPayload: String?,
+        hintIps: List<String>,
+        localDeviceName: String,
+        callback: MeshCallback
+    ) {
+        val parsed = qrPayload?.takeIf { it.isNotBlank() }?.let { RoomQrCodec.parse(it) }
+        val mergedIps = (hintIps + (parsed?.lanIps ?: emptyList())).filter { it.isNotBlank() }.distinct()
+        val payload = RoomQrCodec.RoomQrPayload(
+            roomCode = parsed?.roomCode ?: teamCode,
+            lanIps = mergedIps,
+            p2pSsid = parsed?.p2pSsid.orEmpty(),
+            p2pPassphrase = parsed?.p2pPassphrase.orEmpty(),
+            roomSecret = parsed?.roomSecret.orEmpty()
+        )
+        startJoiningInternal(
+            target = payload,
+            localDeviceName = localDeviceName,
+            callback = callback,
+            discoveryTimeoutMs = Constants.AUTO_REJOIN_DISCOVERY_TIMEOUT_MS
+        )
+    }
+
     private fun startJoiningInternal(
         target: RoomQrCodec.RoomQrPayload,
         localDeviceName: String,
-        callback: MeshCallback
+        callback: MeshCallback,
+        discoveryTimeoutMs: Long = Constants.DISCOVERY_TIMEOUT_MS
     ) {
         stopAll()
         this.callback = callback
@@ -312,12 +339,12 @@ class LanMeshTransport(
 
         val timeout = Runnable {
             if (running.get() && !handshakeVerified.get()) {
-                lastTransportNote = "Discovery timed out after ${Constants.DISCOVERY_TIMEOUT_MS / 1000}s"
+                lastTransportNote = "Discovery timed out after ${discoveryTimeoutMs / 1000}s"
                 callback.onDiscoveryTimedOut()
             }
         }
         discoveryTimeoutRunnable = timeout
-        mainHandler.postDelayed(timeout, Constants.DISCOVERY_TIMEOUT_MS)
+        mainHandler.postDelayed(timeout, discoveryTimeoutMs)
     }
 
     private fun probePriorityTargets(qrIps: List<String>, gatewayIps: List<String>) {

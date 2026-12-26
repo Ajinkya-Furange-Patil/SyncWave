@@ -5,9 +5,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.cardview.widget.CardView
-import com.google.android.material.button.MaterialButton
-import com.syncwave.app.R
 import com.syncwave.app.databinding.BannerCaptureBlockedBinding
 import com.syncwave.app.databinding.BannerOemBatteryWarningBinding
 import com.syncwave.app.util.OemBatteryHelper
@@ -54,6 +51,11 @@ class ReliabilityBannerManager(
             return false
         }
 
+        if (oemBannerView?.parent === parentView) {
+            syncParentVisibility()
+            return true
+        }
+
         // Remove existing banner if any
         oemBannerView?.let { parentView.removeView(it) }
 
@@ -89,6 +91,7 @@ class ReliabilityBannerManager(
         binding.cardOemWarning.visibility = View.VISIBLE
         parentView.addView(binding.root, 0) // Add at top
         oemBannerView = binding.root
+        syncParentVisibility()
 
         return true
     }
@@ -101,6 +104,7 @@ class ReliabilityBannerManager(
             parentView.removeView(it)
             oemBannerView = null
         }
+        syncParentVisibility()
 
         if (permanent) {
             prefs.edit()
@@ -116,6 +120,11 @@ class ReliabilityBannerManager(
         // Check if user already dismissed
         if (prefs.getBoolean(PREF_CAPTURE_BLOCKED_DISMISSED, false)) {
             return false
+        }
+
+        if (captureBlockedView?.parent === parentView) {
+            syncParentVisibility()
+            return true
         }
 
         // Remove existing banner if any
@@ -138,6 +147,7 @@ class ReliabilityBannerManager(
         val insertIndex = if (oemBannerView != null) 1 else 0
         parentView.addView(binding.root, insertIndex)
         captureBlockedView = binding.root
+        syncParentVisibility()
 
         return true
     }
@@ -150,6 +160,7 @@ class ReliabilityBannerManager(
             parentView.removeView(it)
             captureBlockedView = null
         }
+        syncParentVisibility()
 
         if (permanent) {
             prefs.edit()
@@ -183,5 +194,10 @@ class ReliabilityBannerManager(
         captureBlockedView?.let { parentView.removeView(it) }
         oemBannerView = null
         captureBlockedView = null
+        syncParentVisibility()
+    }
+
+    private fun syncParentVisibility() {
+        parentView.visibility = if (parentView.childCount > 0) View.VISIBLE else View.GONE
     }
 }

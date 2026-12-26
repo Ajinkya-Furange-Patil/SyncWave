@@ -15,6 +15,7 @@ import com.syncwave.app.R
 import com.syncwave.app.data.SessionWithTracks
 import com.syncwave.app.databinding.FragmentHomeBinding
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
+import com.syncwave.app.ui.widget.ReliabilityBannerManager
 import com.syncwave.app.ui.widget.SessionHistoryAdapter
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
@@ -32,6 +33,7 @@ class HomeFragment : Fragment(), RefreshableTab {
     private val binding get() = _binding!!
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private lateinit var historyAdapter: SessionHistoryAdapter
+    private var bannerManager: ReliabilityBannerManager? = null
     private var allHistoryRows: List<SessionWithTracks> = emptyList()
     private var currentHistoryPage = 0
 
@@ -91,6 +93,7 @@ class HomeFragment : Fragment(), RefreshableTab {
             itemAnimator = null
             adapter = historyAdapter
         }
+        bannerManager = ReliabilityBannerManager(requireContext(), binding.bannerContainerHome)
 
         binding.btnBellSetup.setOnClickListener {
             startActivity(Intent(requireContext(), SetupActivity::class.java))
@@ -205,6 +208,10 @@ class HomeFragment : Fragment(), RefreshableTab {
                 "Ready to connect phones nearby (Wi-Fi / Hotspot)"
         }
 
+        bannerManager?.showOemBatteryWarningIfNeeded()
+        b.bannerContainerHome.visibility =
+            if (b.bannerContainerHome.childCount > 0) View.VISIBLE else View.GONE
+
         loadHistory()
     }
 
@@ -257,6 +264,8 @@ class HomeFragment : Fragment(), RefreshableTab {
     }
 
     override fun onDestroyView() {
+        bannerManager?.cleanup()
+        bannerManager = null
         _binding = null
         super.onDestroyView()
     }

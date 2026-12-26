@@ -17,6 +17,7 @@ import com.syncwave.app.databinding.FragmentProfileBinding
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
+import com.syncwave.app.util.OemBatteryHelper
 import java.util.concurrent.Executors
 
 class ProfileFragment : Fragment(), RefreshableTab {
@@ -104,10 +105,22 @@ class ProfileFragment : Fragment(), RefreshableTab {
         }
 
         binding.rowDeviceSettings.setOnClickListener {
-            runCatching {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }.onFailure {
-                Toast.makeText(requireContext(), "Battery settings unavailable", Toast.LENGTH_SHORT).show()
+            val ctx = requireContext()
+            val status = OemBatteryHelper.getBatteryOptimizationStatus(ctx)
+            if (status.requiresManualSetup) {
+                WaveyDialogs.showAction(
+                    context = ctx,
+                    title = getString(R.string.device_settings),
+                    message = OemBatteryHelper.getPreflightWarningMessage(ctx),
+                    positiveLabel = "Open Settings",
+                    negativeLabel = getString(R.string.cancel)
+                ) {
+                    if (!OemBatteryHelper.openAppBatterySettings(ctx)) {
+                        OemBatteryHelper.requestIgnoreBatteryOptimizations(ctx)
+                    }
+                }
+            } else if (!OemBatteryHelper.openAppBatterySettings(ctx)) {
+                Toast.makeText(ctx, "Battery settings unavailable", Toast.LENGTH_SHORT).show()
             }
         }
 

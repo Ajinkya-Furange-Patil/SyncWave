@@ -174,9 +174,16 @@ class SyncBenchmarkActivity : AppCompatActivity() {
 
         val jitter = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+        val effectiveJitter = mesh.activeJitterMs
+        val bufferText = if (effectiveJitter != jitter) {
+            "${effectiveJitter} ms (Auto)"
+        } else {
+            "$jitter ms"
+        }
         val rttText = if (s.rttMs > 0L) "${s.rttMs} ms" else "-- ms"
+        val signalText = mesh.latestStabilitySnapshot.formatSummaryLabel()
         binding.tvBenchClockSummary.text =
-            "Sync Delay: $rttText • Smoothness Buffer: ${jitter} ms"
+            "Sync Delay: $rttText • Smoothness Buffer: $bufferText • $signalText"
 
         binding.tvLiveErrValue.text = "${s.liveErrMs} ms"
         binding.tvRingFillValue.text = "Buffer: ${s.ringFillMs} ms"
@@ -190,8 +197,12 @@ class SyncBenchmarkActivity : AppCompatActivity() {
             s.pssMb
         )
 
+        val extraHealth = buildString {
+            if (mesh.captureBlockedCount > 0) append(" • Protected blocks: ${mesh.captureBlockedCount}")
+            if (mesh.rejoinSuccessCount > 0) append(" • Auto-rejoins: ${mesh.rejoinSuccessCount}")
+        }
         binding.tvResamplerDetails.text =
-            "Micro-adjustments: ${s.resampleDrops + s.resampleInserts} • Resyncs: ${s.hardSnaps} • Gaps filled: ${s.plcFrames}"
+            "Micro-adjustments: ${s.resampleDrops + s.resampleInserts} • Resyncs: ${s.hardSnaps} • Gaps filled: ${s.plcFrames}$extraHealth"
         binding.tvUdpPacketDetails.text =
             "Audio frames received: ${s.rxPackets} • Missed: ${s.lostPackets} • Blocked: ${s.authRejectPackets}"
     }

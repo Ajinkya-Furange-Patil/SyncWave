@@ -73,4 +73,14 @@ object Constants {
     const val PREF_REQUIRE_DJ_APPROVAL = "require_dj_approval"
     const val PREF_ROOM_ADMISSION_MODE = "room_admission_mode"
     const val PREF_JITTER_MS = "jitter_ms"
+
+    // Phase 9: Walk-Out Auto-Rejoin & Adaptive Connection Stability
+    const val AUTO_REJOIN_MAX_ATTEMPTS = 3
+    const val AUTO_REJOIN_DISCOVERY_TIMEOUT_MS = 6_000L
+    val AUTO_REJOIN_BACKOFF_MS = longArrayOf(1_000L, 3_000L, 7_000L)
+    const val ADAPTIVE_JITTER_MIN_MS = 35
+    const val ADAPTIVE_JITTER_MAX_MS = 120
+    const val ADAPTIVE_JITTER_STEP_UP_MS = 15
+    const val ADAPTIVE_JITTER_STEP_DOWN_MS = 5
+    const val ADAPTIVE_STABILITY_INTERVAL_MS = 2_000L
 }

@@ -206,6 +206,12 @@
     <string name="open_room_action">Open Room</string>
     <string name="active_room_badge">Active</string>
     <string name="capture_blocked_os">This app or call audio is protected by Android</string>
+    <string name="member_reconnecting_badge">Reconnecting…</string>
+    <string name="member_reconnecting_progress_fmt">Reconnecting to Room %1$s (%2$d/%3$d)…</string>
+    <string name="studio_reconnecting_fmt">Reconnecting to Room %1$s (%2$d/%3$d)…</string>
+    <string name="signal_strong">Strong Signal</string>
+    <string name="signal_good">Good Signal</string>
+    <string name="signal_weak_auto_fmt">Weak Signal • Extra Smoothness (%1$d ms)</string>
 
     <!-- Live Sync Speed Check -->
     <string name="sync_lab_title">Sync Speed Check</string>

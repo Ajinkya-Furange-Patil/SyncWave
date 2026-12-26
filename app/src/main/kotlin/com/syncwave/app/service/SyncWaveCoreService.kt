@@ -40,6 +40,7 @@ class SyncWaveCoreService : Service() {
 
     interface LiveCaptureUiListener {
         fun onLiveCaptureStateChanged(isActive: Boolean, sourceLabel: String)
+        fun onLiveCaptureBlockedByOsPolicy(durationMs: Long, reason: String) {}
     }
 
     inner class LocalBinder : Binder() {
@@ -140,8 +141,12 @@ class SyncWaveCoreService : Service() {
 
             override fun onCaptureBlockedByOsPolicy(durationMs: Long) {
                 val msg = getString(R.string.capture_blocked_os)
+                app.meshManager.recordCaptureBlocked(durationMs)
                 updateNotification(msg)
-                mainHandler.post { liveUiListener?.onLiveCaptureStateChanged(false, msg) }
+                mainHandler.post {
+                    liveUiListener?.onLiveCaptureBlockedByOsPolicy(durationMs, msg)
+                    liveUiListener?.onLiveCaptureStateChanged(false, msg)
+                }
             }
         })
 
@@ -315,6 +320,20 @@ class SyncWaveCoreService : Service() {
             runCatching { NativeAudioBridge.nativeStopPlayback() }
         }
         syncRoomNotification()
+    }
+
+    fun pauseForReconnect(statusText: String) {
+        stopLocalHeartbeatLoop()
+        localPlayer.releasePlayer()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            captureEngine?.stopCapture()
+        }
+        sourceMonitor.stop()
+        abandonPlaybackAudioFocus()
+        if (NativeAudioBridge.isLoaded) {
+            runCatching { NativeAudioBridge.nativeStopPlayback() }
+        }
+        updateNotification(statusText)
     }
 
     fun stopLiveCaptureOnly() {

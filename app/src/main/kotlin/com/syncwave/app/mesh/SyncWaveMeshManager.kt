@@ -1,6 +1,7 @@
 package com.syncwave.app.mesh
 
 import android.content.Context
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -20,8 +21,10 @@ import com.syncwave.app.security.RoomAdmissionMode
 import com.syncwave.app.security.RoomCrypto
 import com.syncwave.app.security.RoomCrypto.toHex
 import com.syncwave.app.service.SyncWaveTileService
+import com.syncwave.app.sync.AdaptiveJitterController
 import com.syncwave.app.sync.ClockSample
 import com.syncwave.app.sync.ClockSyncProtocol
+import com.syncwave.app.sync.NetworkStabilitySnapshot
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
 import com.syncwave.app.widget.SyncWaveWidgetProvider
@@ -67,6 +70,14 @@ class SyncWaveMeshManager(
         fun onRoomQrUpdated(qrPayload: String) {}
         fun onJoinApprovalPrompt(request: PendingJoinRequest) {}
         fun onKeyRequiredForRoom(roomCode: String) {}
+        fun onReconnectingStateChanged(
+            isReconnecting: Boolean,
+            attempt: Int,
+            maxAttempts: Int,
+            message: String
+        ) {}
+        fun onReconnectedToRoom(roomCode: String, isLiveMode: Boolean, effectiveJitterMs: Int) {}
+        fun onConnectionStabilityUpdated(snapshot: NetworkStabilitySnapshot) {}
     }
 
     private data class HostChallengeState(
@@ -134,7 +145,7 @@ class SyncWaveMeshManager(
     private val latestRoomRoster = CopyOnWriteArrayList<PeerDevice>()
 
     val isRoomConnected: Boolean
-        get() = currentTeamCode.isNotBlank() && (verifiedPeers.isNotEmpty() || latestRoomRoster.isNotEmpty())
+        get() = !isReconnecting && currentTeamCode.isNotBlank() && (verifiedPeers.isNotEmpty() || latestRoomRoster.isNotEmpty())
 
     @Volatile
     var admissionMode: RoomAdmissionMode = RoomAdmissionMode.ASK_HOST
@@ -168,6 +179,45 @@ class SyncWaveMeshManager(
         private set
     var localOutputType: AudioOutputType = AudioOutputType.SPEAKER
 
+    // Phase 9: Reliability telemetry, walk-out auto-rejoin & dynamic jitter state
+    @Volatile
+    var captureBlockedCount: Int = 0
+        private set
+    @Volatile
+    var lastCaptureBlockedDurationMs: Long = 0L
+        private set
+    @Volatile
+    var isReconnecting: Boolean = false
+        private set
+    @Volatile
+    var reconnectAttempt: Int = 0
+        private set
+    @Volatile
+    var rejoinAttemptTotal: Int = 0
+        private set
+    @Volatile
+    var rejoinSuccessCount: Int = 0
+        private set
+    @Volatile
+    var lastReconnectStateMessage: String = ""
+        private set
+    val stabilityController = AdaptiveJitterController()
+    @Volatile
+    var latestStabilitySnapshot: NetworkStabilitySnapshot = NetworkStabilitySnapshot()
+        private set
+
+    private var savedRejoinRoomCode: String = ""
+    private var savedRejoinQrPayload: String = ""
+    private var savedRejoinPasscode: String = ""
+    private var savedRejoinDeviceName: String = ""
+    private var savedLastHostIp: String = ""
+    @Volatile
+    private var suppressAutoRejoin: Boolean = false
+    @Volatile
+    private var awaitingWifiReturn: Boolean = false
+    private var pendingRejoinRunnable: Runnable? = null
+    private var stabilityCheckRunnable: Runnable? = null
+
     val isInstantHotspotActive: Boolean
         get() = transport.networkHelper.isInstantHotspotActive
     val instantHotspotSsid: String
@@ -176,6 +226,23 @@ class SyncWaveMeshManager(
         get() = transport.networkHelper.instantHotspotPassphrase
 
     private var recalibrateRunnable: Runnable? = null
+
+    private val wifiObserver = object : LocalNetworkHelper.WifiStateObserver {
+        override fun onWifiAvailable(network: Network) {
+            if (isReconnecting && awaitingWifiReturn && !isHost && currentTeamCode.isNotBlank()) {
+                awaitingWifiReturn = false
+                pendingRejoinRunnable?.let { mainHandler.removeCallbacks(it) }
+                pendingRejoinRunnable = null
+                executeAutoRejoinAttempt()
+            }
+        }
+
+        override fun onWifiLost() {
+            if (!isHost && currentTeamCode.isNotBlank() && !suppressAutoRejoin) {
+                awaitingWifiReturn = true
+            }
+        }
+    }
 
     private val transportCallback = object : MeshCallback {
         override fun onEndpointConnected(endpointId: String, remoteIp: InetAddress?) {
@@ -236,6 +303,10 @@ class SyncWaveMeshManager(
         }
 
         override fun onDiscoveryTimedOut() {
+            if (isReconnecting && !isHost && currentTeamCode.isNotBlank() && !suppressAutoRejoin) {
+                handleReconnectAttemptFailed()
+                return
+            }
             if (verifiedPeers.isEmpty()) {
                 mainHandler.post { listener?.onDiscoveryTimedOut() }
             }
@@ -334,6 +405,7 @@ class SyncWaveMeshManager(
         }
         transport.startHosting(teamCode, deviceName, transportCallback)
         schedulePeriodicRecalibration(Constants.SYNC_RECALIBRATE_LIVE_MS)
+        scheduleStabilityMonitoring()
     }
 
     fun startInstantHotspot(onResult: (Boolean, String?) -> Unit) {
@@ -443,13 +515,23 @@ class SyncWaveMeshManager(
         }
     }
 
+    fun recordCaptureBlocked(durationMs: Long) {
+        captureBlockedCount += 1
+        lastCaptureBlockedDurationMs = durationMs
+    }
+
     fun startJoining(teamCode: String, deviceName: String = localDisplayName(), passcode: String = "") {
         require(Constants.TEAM_CODE_REGEX.matches(teamCode)) { "Room ID must be 4 digits" }
         stopSession(broadcastEnd = false)
+        suppressAutoRejoin = false
         isHost = false
         currentTeamCode = teamCode
         joinQrSecret = ""
         joinPasscode = passcode.trim()
+        savedRejoinRoomCode = teamCode
+        savedRejoinQrPayload = ""
+        savedRejoinPasscode = joinPasscode
+        savedRejoinDeviceName = deviceName
         localMemberEndpointId = ""
         hostDisplayName = ""
         activeDjDisplayName = ""
@@ -458,16 +540,23 @@ class SyncWaveMeshManager(
         clockSync.reset()
 
         startNativeUdpSocket(isAnchor = false)
+        transport.networkHelper.startWifiMonitor(wifiObserver)
         transport.startJoining(teamCode, deviceName, transportCallback)
+        scheduleStabilityMonitoring()
     }
 
     fun startJoiningFromQr(qrPayload: String, deviceName: String = localDisplayName()): String? {
         val parsed = RoomQrCodec.parse(qrPayload) ?: return null
         stopSession(broadcastEnd = false)
+        suppressAutoRejoin = false
         isHost = false
         currentTeamCode = parsed.roomCode
         joinQrSecret = parsed.roomSecret
         joinPasscode = ""
+        savedRejoinRoomCode = parsed.roomCode
+        savedRejoinQrPayload = qrPayload
+        savedRejoinPasscode = ""
+        savedRejoinDeviceName = deviceName
         localMemberEndpointId = ""
         hostDisplayName = ""
         activeDjDisplayName = ""
@@ -476,7 +565,9 @@ class SyncWaveMeshManager(
         clockSync.reset()
 
         startNativeUdpSocket(isAnchor = false)
+        transport.networkHelper.startWifiMonitor(wifiObserver)
         transport.startJoiningWithQr(qrPayload, deviceName, transportCallback)
+        scheduleStabilityMonitoring()
         return parsed.roomCode
     }
 
@@ -497,6 +588,15 @@ class SyncWaveMeshManager(
     }
 
     fun stopSession(broadcastEnd: Boolean = true) {
+        suppressAutoRejoin = true
+        awaitingWifiReturn = false
+        isReconnecting = false
+        reconnectAttempt = 0
+        lastReconnectStateMessage = ""
+        pendingRejoinRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingRejoinRunnable = null
+        stabilityCheckRunnable?.let { mainHandler.removeCallbacks(it) }
+        stabilityCheckRunnable = null
         recalibrateRunnable?.let { mainHandler.removeCallbacks(it) }
         recalibrateRunnable = null
         pendingAuthTimers.values.forEach { mainHandler.removeCallbacks(it) }
@@ -516,6 +616,7 @@ class SyncWaveMeshManager(
             transport.broadcastControlPacketAndFlush(verifiedPeers.keys.toList(), packet.toUtf8Bytes())
         }
 
+        transport.networkHelper.stopWifiMonitor()
         transport.stopAll()
         transport.setActiveRoomSecret("")
 
@@ -533,6 +634,23 @@ class SyncWaveMeshManager(
         roomSecret = ""
         joinQrSecret = ""
         joinPasscode = ""
+        savedRejoinRoomCode = ""
+        savedRejoinQrPayload = ""
+        savedRejoinPasscode = ""
+        savedRejoinDeviceName = ""
+        savedLastHostIp = ""
+        captureBlockedCount = 0
+        lastCaptureBlockedDurationMs = 0L
+        rejoinAttemptTotal = 0
+        rejoinSuccessCount = 0
+        val baseJitter = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+        activeJitterMs = baseJitter
+        stabilityController.reset(baseJitter)
+        latestStabilitySnapshot = NetworkStabilitySnapshot(
+            baselineJitterMs = baseJitter,
+            effectiveJitterMs = baseJitter
+        )
         verifiedPeers.clear()
         latestRoomRoster.clear()
         pingSamples.clear()
@@ -812,6 +930,10 @@ class SyncWaveMeshManager(
             if (!wasVerified && currentTeamCode.isNotEmpty()) {
                 wipeMemberPendingCrypto()
                 transport.resetWrongRoomCandidate(endpointId)
+                return
+            }
+            if (!suppressAutoRejoin && currentTeamCode.isNotEmpty() && savedRejoinRoomCode.isNotEmpty()) {
+                beginAutoRejoin()
                 return
             }
             StopSessionOnAnchorExit {
@@ -1398,9 +1520,24 @@ class SyncWaveMeshManager(
         }
         roomAudioKey = audioKey
         wipeMemberPendingCrypto()
+        savedLastHostIp = transport.getHostAnchorIp().orEmpty().ifBlank { savedLastHostIp }
+        if (savedRejoinRoomCode.isBlank()) {
+            savedRejoinRoomCode = currentTeamCode
+        }
 
         pendingAuthTimers.remove(endpointId)?.let { mainHandler.removeCallbacks(it) }
         transport.markHandshakeVerified()
+
+        val wasReconnecting = isReconnecting
+        if (wasReconnecting) {
+            pendingRejoinRunnable?.let { mainHandler.removeCallbacks(it) }
+            pendingRejoinRunnable = null
+            isReconnecting = false
+            reconnectAttempt = 0
+            awaitingWifiReturn = false
+            lastReconnectStateMessage = ""
+            rejoinSuccessCount += 1
+        }
 
         val devName = payload.optString("device_name", "Host").ifBlank { "Host" }
         val assignedId = payload.optString("assigned_endpoint_id", "")
@@ -1414,7 +1551,15 @@ class SyncWaveMeshManager(
         hostDisplayName = devName
         activeDjDisplayName = initDjName
         activeLiveStreamId = maxOf(activeLiveStreamId, initStreamId)
-        activeJitterMs = initJitter
+        activeJitterMs = maxOf(initJitter, stabilityController.evaluate(
+            baselineJitterMs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+                .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS),
+            rttMs = clockSync.lastRttMs,
+            rxPackets = 0L,
+            lostPackets = 0L,
+            plcFrames = 0L,
+            hardSnaps = 0L
+        ).effectiveJitterMs)
         if (initSource.isNotBlank()) {
             activeLiveSourceLabel = initSource
         }
@@ -1433,6 +1578,18 @@ class SyncWaveMeshManager(
         latestRoomRoster.add(hostPeer)
         updateNativePeerTargets()
         notifyPeers()
+
+        if (wasReconnecting) {
+            mainHandler.post {
+                listener?.onReconnectingStateChanged(
+                    isReconnecting = false,
+                    attempt = 0,
+                    maxAttempts = Constants.AUTO_REJOIN_MAX_ATTEMPTS,
+                    message = ""
+                )
+                listener?.onReconnectedToRoom(currentTeamCode, initSource.isNotBlank(), activeJitterMs)
+            }
+        }
 
         dbExecutor.execute {
             currentSessionId = sessionDao.openOrTouchSession(currentTeamCode, "MEMBER")
@@ -1712,6 +1869,126 @@ class SyncWaveMeshManager(
         }
     }
 
+    @Synchronized
+    private fun beginAutoRejoin() {
+        if (isHost || suppressAutoRejoin || currentTeamCode.isBlank()) return
+        if (isReconnecting) return
+
+        isReconnecting = true
+        reconnectAttempt = 0
+        pendingRejoinRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingRejoinRunnable = null
+
+        transport.stopAll()
+        wipeMemberPendingCrypto()
+        roomAudioKey?.fill(0)
+        roomAudioKey = null
+        if (NativeAudioBridge.isLoaded) {
+            runCatching {
+                NativeAudioBridge.nativeSetAudioKey(null, 0)
+                NativeAudioBridge.nativeStopPlayback()
+            }
+        }
+        verifiedPeers.clear()
+        transport.networkHelper.startWifiMonitor(wifiObserver)
+        scheduleNextAutoRejoinAttempt(attempt = 1)
+    }
+
+    private fun scheduleNextAutoRejoinAttempt(attempt: Int) {
+        if (suppressAutoRejoin || isHost || currentTeamCode.isBlank()) return
+        reconnectAttempt = attempt
+        rejoinAttemptTotal += 1
+        val delayIdx = (attempt - 1).coerceIn(0, Constants.AUTO_REJOIN_BACKOFF_MS.lastIndex)
+        val delayMs = Constants.AUTO_REJOIN_BACKOFF_MS[delayIdx]
+        val msg = "Reconnecting to Room $currentTeamCode ($attempt/${Constants.AUTO_REJOIN_MAX_ATTEMPTS})…"
+        lastReconnectStateMessage = msg
+
+        mainHandler.post {
+            listener?.onReconnectingStateChanged(
+                isReconnecting = true,
+                attempt = attempt,
+                maxAttempts = Constants.AUTO_REJOIN_MAX_ATTEMPTS,
+                message = msg
+            )
+        }
+        notifyPeers()
+
+        val task = Runnable {
+            pendingRejoinRunnable = null
+            executeAutoRejoinAttempt()
+        }
+        pendingRejoinRunnable = task
+        mainHandler.postDelayed(task, delayMs)
+    }
+
+    private fun executeAutoRejoinAttempt() {
+        if (!isReconnecting || suppressAutoRejoin || isHost || currentTeamCode.isBlank()) return
+        val qr = savedRejoinQrPayload
+        joinQrSecret = if (qr.isNotBlank()) RoomQrCodec.parse(qr)?.roomSecret.orEmpty() else ""
+        joinPasscode = savedRejoinPasscode
+        val devName = savedRejoinDeviceName.ifBlank { localDisplayName() }
+        val hints = listOfNotNull(savedLastHostIp.takeIf { it.isNotBlank() })
+        transport.startJoiningFastReconnect(
+            teamCode = currentTeamCode,
+            qrPayload = qr,
+            hintIps = hints,
+            localDeviceName = devName,
+            callback = transportCallback
+        )
+    }
+
+    private fun handleReconnectAttemptFailed() {
+        if (!isReconnecting || suppressAutoRejoin || isHost) return
+        if (reconnectAttempt < Constants.AUTO_REJOIN_MAX_ATTEMPTS) {
+            scheduleNextAutoRejoinAttempt(reconnectAttempt + 1)
+        } else {
+            StopSessionOnAnchorExit {
+                stopSession(broadcastEnd = false)
+                mainHandler.post { listener?.onSessionEnded("ANCHOR_DISCONNECTED") }
+            }.onAnchorDisconnected()
+        }
+    }
+
+    private fun scheduleStabilityMonitoring() {
+        stabilityCheckRunnable?.let { mainHandler.removeCallbacks(it) }
+        val base = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+        stabilityController.reset(base)
+        activeJitterMs = base
+
+        val tick = object : Runnable {
+            override fun run() {
+                if (currentTeamCode.isBlank()) return
+                val prefBase = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getInt(Constants.PREF_JITTER_MS, Constants.DEFAULT_JITTER_MS)
+                val telemetry = NativeAudioBridge.getSyncTelemetry()
+                val rtt = verifiedPeers.values.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+                    ?: clockSync.lastRttMs
+                val snap = stabilityController.evaluate(
+                    baselineJitterMs = prefBase,
+                    rttMs = rtt,
+                    rxPackets = telemetry.rxPackets,
+                    lostPackets = telemetry.lostSeqPackets,
+                    plcFrames = telemetry.plcFrames,
+                    hardSnaps = telemetry.hardSnaps
+                )
+                latestStabilitySnapshot = snap
+                if (!isHost && isRoomConnected && !isReconnecting && activeJitterMs != snap.effectiveJitterMs) {
+                    activeJitterMs = snap.effectiveJitterMs
+                    if (NativeAudioBridge.isLoaded) {
+                        runCatching {
+                            NativeAudioBridge.nativeSetSyncParams(clockSync.thetaMs, snap.effectiveJitterMs, userOffsetMs)
+                        }
+                    }
+                }
+                mainHandler.post { listener?.onConnectionStabilityUpdated(snap) }
+                mainHandler.postDelayed(this, Constants.ADAPTIVE_STABILITY_INTERVAL_MS)
+            }
+        }
+        stabilityCheckRunnable = tick
+        mainHandler.postDelayed(tick, Constants.ADAPTIVE_STABILITY_INTERVAL_MS)
+    }
+
     @androidx.annotation.VisibleForTesting
     internal fun setMemberSessionForTest(
         teamCode: String,
@@ -1719,8 +1996,12 @@ class SyncWaveMeshManager(
         hostName: String,
         anchorId: String = DjTokenManager.ANCHOR_ID
     ) {
+        suppressAutoRejoin = false
+        isReconnecting = false
+        reconnectAttempt = 0
         isHost = false
         currentTeamCode = teamCode
+        savedRejoinRoomCode = teamCode
         localMemberEndpointId = assignedId
         hostDisplayName = hostName
         anchorEndpointId = anchorId
@@ -1732,6 +2013,22 @@ class SyncWaveMeshManager(
             isActiveDj = true,
             isHostDevice = true
         )
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun simulateAnchorDropForTest() {
+        handleEndpointDisconnected(anchorEndpointId)
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun simulateReconnectTimeoutForTest() {
+        handleReconnectAttemptFailed()
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun simulateWifiReturnForTest(network: Network) {
+        awaitingWifiReturn = true
+        wifiObserver.onWifiAvailable(network)
     }
 
     @androidx.annotation.VisibleForTesting

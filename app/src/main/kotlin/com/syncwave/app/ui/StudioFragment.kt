@@ -7,11 +7,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.syncwave.app.R
 import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.databinding.FragmentStudioBinding
 import com.syncwave.app.model.ShareMode
+import com.syncwave.app.ui.widget.ReliabilityBannerManager
 import com.syncwave.app.util.Constants
 
 class StudioFragment : Fragment(), RefreshableTab {
@@ -19,6 +21,7 @@ class StudioFragment : Fragment(), RefreshableTab {
     private var _binding: FragmentStudioBinding? = null
     private val binding get() = _binding!!
     private val uiHandler = Handler(Looper.getMainLooper())
+    private var bannerManager: ReliabilityBannerManager? = null
     private var maxOffsetMs = Constants.MAX_USER_OFFSET_MS
     private var pendingStaticPeaks: FloatArray? = null
     private var timingDrawerExpanded = false
@@ -62,6 +65,7 @@ class StudioFragment : Fragment(), RefreshableTab {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val shell = requireActivity() as MainShellActivity
+        bannerManager = ReliabilityBannerManager(requireContext(), binding.bannerContainerStudio)
         pendingStaticPeaks?.let { binding.waveformView.setStaticPeaks(it) }
 
         val openSyncLab = View.OnClickListener {
@@ -194,19 +198,42 @@ class StudioFragment : Fragment(), RefreshableTab {
         val peerCount = peers.size
         val inSession = teamCode.isNotBlank()
 
-        b.tvStudioDelayBanner.text = when {
-            !inSession -> getString(R.string.studio_no_session)
-            peerCount == 0 -> getString(R.string.studio_waiting_peers_fmt, teamCode)
-            else -> {
-                val measuredRtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
-                    ?: shell.app.meshManager.clockSync.lastRttMs
-                if (measuredRtt > 0L) {
-                    getString(R.string.studio_status_fmt, peerCount + 1, measuredRtt)
-                } else {
-                    getString(R.string.studio_measuring_fmt, peerCount + 1)
+        if (shell.isReconnecting && inSession) {
+            b.tvStudioDelayBanner.setBackgroundColor(
+                ContextCompat.getColor(requireContext(), R.color.sw_status_warning)
+            )
+            b.tvStudioDelayBanner.text = getString(
+                R.string.studio_reconnecting_fmt,
+                teamCode,
+                shell.reconnectingAttempt.coerceAtLeast(1),
+                shell.reconnectingMaxAttempts
+            )
+        } else {
+            b.tvStudioDelayBanner.setBackgroundColor(
+                ContextCompat.getColor(requireContext(), R.color.sw_coral_primary)
+            )
+            b.tvStudioDelayBanner.text = when {
+                !inSession -> getString(R.string.studio_no_session)
+                peerCount == 0 -> getString(R.string.studio_waiting_peers_fmt, teamCode)
+                else -> {
+                    val measuredRtt = peers.map { it.syncRttMs }.filter { it > 0L }.maxOrNull()
+                        ?: shell.app.meshManager.clockSync.lastRttMs
+                    if (measuredRtt > 0L) {
+                        getString(R.string.studio_status_fmt, peerCount + 1, measuredRtt)
+                    } else {
+                        getString(R.string.studio_measuring_fmt, peerCount + 1)
+                    }
                 }
             }
         }
+
+        if (shell.isCaptureBlocked && shell.currentShareMode == ShareMode.LIVE_ANY_APP) {
+            bannerManager?.showCaptureBlockedBanner()
+        } else {
+            bannerManager?.hideCaptureBlockedBanner(permanent = false)
+        }
+        b.bannerContainerStudio.visibility =
+            if (b.bannerContainerStudio.childCount > 0) View.VISIBLE else View.GONE
 
         b.tvActiveDjSource.text = when {
             !inSession && !shell.hasSelectedAudio -> getString(R.string.studio_idle_source)
@@ -275,6 +302,8 @@ class StudioFragment : Fragment(), RefreshableTab {
     }
 
     override fun onDestroyView() {
+        bannerManager?.cleanup()
+        bannerManager = null
         _binding = null
         super.onDestroyView()
     }

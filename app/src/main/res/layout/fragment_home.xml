@@ -82,6 +82,15 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Phase 9: OEM Battery Survival Banner Container -->
+        <LinearLayout
+            android:id="@+id/bannerContainerHome"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
         <!-- 2x2 Eye-Styled Pastel Action Grid -->
         <GridLayout
             android:layout_width="match_parent"

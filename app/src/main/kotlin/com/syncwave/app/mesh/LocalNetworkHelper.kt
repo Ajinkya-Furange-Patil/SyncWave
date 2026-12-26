@@ -33,8 +33,15 @@ class LocalNetworkHelper(context: Context) {
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
+    interface WifiStateObserver {
+        fun onWifiAvailable(network: Network)
+        fun onWifiLost()
+    }
+
     private var hotspotReservation: WifiManager.LocalOnlyHotspotReservation? = null
     private var requestedNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var wifiMonitorCallback: ConnectivityManager.NetworkCallback? = null
+    private val trackedWifiNetworks = java.util.Collections.synchronizedSet(HashSet<Network>())
 
     @Volatile
     var boundWifiNetwork: Network? = null
@@ -323,6 +330,41 @@ class LocalNetworkHelper(context: Context) {
     fun releaseHotspotNetwork() {
         val cb = requestedNetworkCallback ?: return
         requestedNetworkCallback = null
+        runCatching { connectivityManager?.unregisterNetworkCallback(cb) }
+    }
+
+    fun startWifiMonitor(observer: WifiStateObserver) {
+        val cm = connectivityManager ?: return
+        stopWifiMonitor()
+        trackedWifiNetworks.clear()
+        findActiveWifiNetwork()?.let { trackedWifiNetworks.add(it) }
+        val req = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                trackedWifiNetworks.add(network)
+                mainHandler.post { observer.onWifiAvailable(network) }
+            }
+
+            override fun onLost(network: Network) {
+                trackedWifiNetworks.remove(network)
+                if (trackedWifiNetworks.isEmpty()) {
+                    mainHandler.post { observer.onWifiLost() }
+                }
+            }
+        }
+        wifiMonitorCallback = cb
+        runCatching { cm.registerNetworkCallback(req, cb) }.onFailure {
+            wifiMonitorCallback = null
+        }
+    }
+
+    fun stopWifiMonitor() {
+        val cb = wifiMonitorCallback ?: return
+        wifiMonitorCallback = null
+        trackedWifiNetworks.clear()
         runCatching { connectivityManager?.unregisterNetworkCallback(cb) }
     }
 

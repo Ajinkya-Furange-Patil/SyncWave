@@ -255,9 +255,16 @@ class TeamFragment : Fragment(), RefreshableTab {
         if (inSession && !isHost) {
             b.cardMemberRoomStatus.visibility = View.VISIBLE
             val connected = mesh.isRoomConnected
+            val reconnecting = mesh.isReconnecting
             val peerList = mesh.getRoomRosterOrPeers()
             val ctx = requireContext()
-            if (connected) {
+            if (reconnecting) {
+                b.cardMemberRoomStatus.setCardBackgroundColor(
+                    ContextCompat.getColor(ctx, R.color.wavey_warning_bg)
+                )
+                b.tvMemberStatusBadge.setText(R.string.member_reconnecting_badge)
+                b.tvMemberStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.wavey_warning_text))
+            } else if (connected) {
                 b.cardMemberRoomStatus.setCardBackgroundColor(
                     ContextCompat.getColor(ctx, R.color.sw_pastel_mint)
                 )
@@ -272,21 +279,29 @@ class TeamFragment : Fragment(), RefreshableTab {
             }
             val measuredRtt = peerList.firstOrNull { it.isHostDevice && it.syncRttMs > 0L }?.syncRttMs
                 ?: mesh.clockSync.lastRttMs
+            val stability = mesh.latestStabilitySnapshot
             b.tvMemberSyncSpeed.text = when {
+                reconnecting -> "${mesh.reconnectAttempt.coerceAtLeast(1)}/${Constants.AUTO_REJOIN_MAX_ATTEMPTS}"
                 !connected -> "Searching Wi-Fi / Hotspot…"
-                measuredRtt > 0L -> "Sync: ${measuredRtt} ms"
+                measuredRtt > 0L -> "Sync: ${measuredRtt} ms • ${stability.formatSummaryLabel()}"
                 else -> "Sync target: < 20 ms"
             }
             val hostName = mesh.hostDisplayName.ifBlank {
                 peerList.firstOrNull { it.isHostDevice }?.deviceName ?: "Host"
             }
             val deviceTotal = if (connected) peerList.size + 1 else 1
-            b.tvMemberHostInfo.text = if (connected) {
-                "Host: $hostName • $deviceTotal phone${if (deviceTotal == 1) "" else "s"} in room"
-            } else {
-                "Joining Room $code…"
+            b.tvMemberHostInfo.text = when {
+                reconnecting -> getString(
+                    R.string.member_reconnecting_progress_fmt,
+                    code,
+                    mesh.reconnectAttempt.coerceAtLeast(1),
+                    Constants.AUTO_REJOIN_MAX_ATTEMPTS
+                )
+                connected -> "Host: $hostName • $deviceTotal phone${if (deviceTotal == 1) "" else "s"} in room"
+                else -> "Joining Room $code…"
             }
             b.tvMemberNowPlaying.text = when {
+                reconnecting -> "Back on Wi-Fi or Hotspot? SyncWave will rejoin automatically."
                 !connected -> "Stay on the same Wi-Fi or Host Hotspot"
                 shell.hasSelectedAudio -> {
                     val dj = shell.activeDjLabel.ifBlank { mesh.currentDjDisplayLabel() }
