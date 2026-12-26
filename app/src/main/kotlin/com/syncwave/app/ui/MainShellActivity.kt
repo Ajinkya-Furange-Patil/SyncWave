@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -82,7 +81,6 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     var reconnectingMaxAttempts: Int = Constants.AUTO_REJOIN_MAX_ATTEMPTS
         private set
     var reconnectingMessage: String = ""
-        private set
         private set
     var currentBufferPct: Int = 0
         private set
@@ -619,7 +617,8 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             WaveyDialogs.showAction(
                 context = this,
                 title = getString(R.string.device_settings),
-                message = OemBatteryHelper.getPreflightWarningMessage(this),
+                message = OemBatteryHelper.getPreflightWarningMessage(this)
+                    ?: "Allow unrestricted background battery for SyncWave in Device settings so Android does not pause Wi-Fi audio when screen turns off.",
                 positiveLabel = "Open Settings",
                 negativeLabel = "Later"
             ) {

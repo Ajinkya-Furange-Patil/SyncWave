@@ -111,7 +111,8 @@ class ProfileFragment : Fragment(), RefreshableTab {
                 WaveyDialogs.showAction(
                     context = ctx,
                     title = getString(R.string.device_settings),
-                    message = OemBatteryHelper.getPreflightWarningMessage(ctx),
+                    message = OemBatteryHelper.getPreflightWarningMessage(ctx)
+                        ?: "Allow unrestricted background battery for SyncWave so Android does not pause audio with screen off.",
                     positiveLabel = "Open Settings",
                     negativeLabel = getString(R.string.cancel)
                 ) {
