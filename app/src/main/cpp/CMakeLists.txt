@@ -27,6 +27,7 @@ else()
         JitterClockResampler.cpp
         OboePlaybackEngine.cpp
         UdpStreamSocket.cpp
+        OpusCodec.cpp
         native_bridge.cpp
     )
 

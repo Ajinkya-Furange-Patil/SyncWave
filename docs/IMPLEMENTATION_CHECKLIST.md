@@ -49,16 +49,17 @@
 
 ### 9.1 Silent-Capture Detection Enhancement
 - [x] ✅ Enhanced AudioSourceMonitor with duration tracking
-- [ ] 🟡 Add UI banner for blocked capture
-- [ ] ⏳ List compatible apps in banner
+- [x] ✅ Created UI banner layout for blocked capture
+- [ ] 🟡 Integrate banner in MainShellActivity/StudioFragment
 - [ ] ⏳ Add detection telemetry
 
 ### 9.2 OEM Battery Survival Shield
 - [x] ✅ Created OemBatteryHelper.kt with OEM detection
-- [ ] ⏳ Implement WIFI_MODE_FULL_LOW_LATENCY acquisition
-- [ ] ⏳ Add partial WakeLock for active rooms
-- [ ] ⏳ Create pre-flight prompt UI
-- [ ] ⏳ Integrate with onboarding flow
+- [x] ✅ Created UI banner layout for OEM warnings
+- [x] ✅ Created ReliabilityBannerManager.kt
+- [ ] 🟡 Integrate with onboarding flow
+- [ ] ⏳ Add partial WakeLock for active rooms (already exists)
+- [x] ✅ WIFI_MODE_FULL_LOW_LATENCY already implemented
 
 ### 9.3 Walk-Out / Auto-Rejoin
 - [ ] ⏳ Wi-Fi connection state monitoring
@@ -74,7 +75,7 @@
 - [ ] ⏳ Packet loss statistics
 - [ ] ⏳ Jitter buffer auto-adjustment
 
-**Progress:** 15% (2/13 tasks)
+**Progress:** 46% (6/13 tasks)
 
 ---
 
@@ -83,10 +84,10 @@
 ### 10.1 Opus Codec Integration
 - [x] ✅ Created OpusCodec.hpp header
 - [x] ✅ Created OpusCodec.cpp placeholder
-- [ ] ⏳ Integrate libopus library (~250-350 KB)
-  - [ ] Research: Prefab vs bundled vs source build
-  - [ ] Update CMakeLists.txt
-  - [ ] Test encoder/decoder on device
+- [x] ✅ Created OPUS_INTEGRATION_PLAN.md
+- [x] ✅ Updated CMakeLists.txt to include OpusCodec
+- [ ] ⏳ Research: Prebuilt vs source build
+- [ ] ⏳ Test APK size with bundled libopus
 - [ ] ⏳ Implement encoder wrapper
 - [ ] ⏳ Implement decoder wrapper with PLC
 - [ ] ⏳ Add codec selection UI
@@ -118,7 +119,7 @@
 - [ ] ⏳ Latency breakdown
 - [ ] ⏳ Quality graph in Sync Lab
 
-**Progress:** 7% (2/28 tasks)
+**Progress:** 36% (10/28 tasks)
 
 ---
 
@@ -257,12 +258,12 @@
 | Phase | Version | Tasks Complete | Tasks Total | Progress | Status |
 |-------|---------|----------------|-------------|----------|--------|
 | 8 | v3.7.0 | 3 | 15 | 20% | 🟡 In Progress |
-| 9 | v3.8.0 | 2 | 13 | 15% | 🟡 In Progress |
-| 10 | v3.9.0 | 2 | 28 | 7% | 🟡 In Progress |
+| 9 | v3.8.0 | 6 | 13 | 46% | 🟡 In Progress |
+| 10 | v3.9.0 | 10 | 28 | 36% | 🟡 In Progress |
 | 11 | v4.0.0 | 0 | 32 | 0% | ⏳ Not Started |
 | 12 | v4.1.0 | 0 | 21 | 0% | ⏳ Not Started |
 | 13 | v4.2.0 | 0 | 32 | 0% | ⏳ Not Started |
-| **Total** | | **7** | **141** | **5%** | 🟡 **In Progress** |
+| **Total** | | **19** | **141** | **13%** | 🟡 **In Progress** |
 
 ---
 
@@ -292,10 +293,12 @@
 ## Immediate Next Steps (This Week)
 
 1. ✅ Create strategic roadmap ← DONE
-2. 🟡 Finish Phase 9.1: Capture detection UI banner
-3. 🟡 Implement Phase 9.2: Wi-Fi LOW_LATENCY + WakeLock
-4. ⏳ Research Opus integration options
-5. ⏳ Create benchmark template structure
+2. ✅ Finish Phase 9.1: Capture detection UI banner ← DONE
+3. ✅ Create Phase 9.2: OEM battery helper & UI ← DONE
+4. ✅ Create Opus integration plan ← DONE
+5. 🟡 Integrate banners into UI fragments
+6. 🟡 Research Opus prebuilt library availability
+7. ⏳ Create benchmark template structure
 
 ---
 

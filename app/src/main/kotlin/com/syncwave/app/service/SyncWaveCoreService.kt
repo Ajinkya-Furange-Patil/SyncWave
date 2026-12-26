@@ -138,7 +138,7 @@ class SyncWaveCoreService : Service() {
                 }
             }
 
-            override fun onCaptureBlockedByOsPolicy() {
+            override fun onCaptureBlockedByOsPolicy(durationMs: Long) {
                 val msg = getString(R.string.capture_blocked_os)
                 updateNotification(msg)
                 mainHandler.post { liveUiListener?.onLiveCaptureStateChanged(false, msg) }

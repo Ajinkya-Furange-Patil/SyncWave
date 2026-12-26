@@ -22,4 +22,10 @@
     <color name="sw_status_ready">#2E9E5B</color>
     <color name="sw_status_warning">#F5A623</color>
     <color name="sw_nav_inactive">#8C857B</color>
+
+    <!-- Banner Colors (Phase 9: Reliability Enhancements) -->
+    <color name="wavey_warning_bg">#FFF3CD</color>
+    <color name="wavey_warning_text">#856404</color>
+    <color name="wavey_info_bg">#D1ECF1</color>
+    <color name="wavey_info_text">#0C5460</color>
 </resources>
