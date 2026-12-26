@@ -809,9 +809,6 @@ class SyncWaveMeshManager(
             setLocalZoneRole(role, persist = true)
             broadcastRoomRoster()
             notifyPeers()
-            if (viaInvite) {
-                recordInviteReferralAccepted(deviceName)
-            }
             return
         }
         verifiedPeers[endpointId]?.let { existing ->
@@ -825,13 +822,11 @@ class SyncWaveMeshManager(
             transport.sendControlPacket(endpointId, pkt.toUtf8Bytes())
             broadcastRoomRoster()
             notifyPeers()
-            if (viaInvite) {
-                recordInviteReferralAccepted(deviceName)
-            }
         }
     }
 
     fun stopSession(broadcastEnd: Boolean = true) {
+        friendsJoinedViaInvite = 0
         suppressAutoRejoin = true
         awaitingWifiReturn = false
         isReconnecting = false
