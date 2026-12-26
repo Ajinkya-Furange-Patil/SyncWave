@@ -95,4 +95,11 @@ object Constants {
     const val PREF_SILENT_DISCO = "silent_disco_mode"
     const val PREF_AUTO_CALIBRATE_JOIN = "auto_calibrate_first_join"
     const val CALIBRATION_MIN_CONFIDENCE = 4.5f
+
+    // Phase 12: Offline Virality (/get APK Self-Hosting & Invite Deep-Linking)
+    const val PREF_APKS_EXTRACTED_VERSION = "apks_extracted_version"
+    const val PREF_JOINED_VIA_INVITE = "joined_via_invite"
+    const val PREF_TOTAL_INVITE_JOINS = "total_invite_joins"
+    const val GITHUB_LATEST_RELEASE_URL =
+        "https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest"
 }

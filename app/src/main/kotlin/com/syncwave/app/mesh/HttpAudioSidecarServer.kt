@@ -1,10 +1,13 @@
 package com.syncwave.app.mesh
 
 import com.syncwave.app.util.Constants
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -17,6 +20,8 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Opt-in unencrypted HTTP LAN Audio Sidecar (:45457).
@@ -28,17 +33,57 @@ import java.util.concurrent.atomic.AtomicBoolean
 class HttpAudioSidecarServer(
     private val requestedPort: Int = Constants.HTTP_SIDECAR_PORT
 ) {
+    data class ApkDownloadProgress(
+        val activeDownloads: Int,
+        val completedDownloads: Int,
+        val bytesSent: Long,
+        val totalBytes: Long,
+        val percent: Int,
+        val abiLabel: String,
+        val remoteHost: String
+    )
+
+    private data class ParsedHttpRequest(
+        val method: String,
+        val path: String,
+        val queryParams: Map<String, String>,
+        val userAgent: String,
+        val rangeHeader: String
+    )
+
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
     private var clientExecutor: ExecutorService? = null
     private val clients = CopyOnWriteArrayList<ClientSession>()
+    private val apkDownloadsActive = AtomicInteger(0)
+    private val apkDownloadsCompleted = AtomicInteger(0)
+    private val apkBytesServed = AtomicLong(0L)
+    private val apkLastTotalBytes = AtomicLong(0L)
+    private val apkLastPercent = AtomicInteger(0)
+    @Volatile
+    private var apkLastAbiLabel: String = ""
 
     @Volatile
     var roomCode: String = ""
 
     @Volatile
     var sourceLabel: String = "System Audio"
+
+    @Volatile
+    var hostJoinIp: String = ""
+
+    @Volatile
+    var audioStreamEnabled: Boolean = true
+
+    @Volatile
+    var apkShareEnabled: Boolean = true
+
+    @Volatile
+    var apkProvider: ((abiHint: String?, userAgent: String?) -> ApkShareManager.ApkCandidate?)? = null
+
+    @Volatile
+    var onApkDownloadProgress: ((ApkDownloadProgress) -> Unit)? = null
 
     var boundPort: Int = 0
         private set
@@ -127,16 +172,26 @@ class HttpAudioSidecarServer(
         }
     }
 
+    fun snapshotDownloadProgress(): ApkDownloadProgress {
+        return ApkDownloadProgress(
+            activeDownloads = apkDownloadsActive.get(),
+            completedDownloads = apkDownloadsCompleted.get(),
+            bytesSent = apkBytesServed.get(),
+            totalBytes = apkLastTotalBytes.get(),
+            percent = apkLastPercent.get(),
+            abiLabel = apkLastAbiLabel,
+            remoteHost = ""
+        )
+    }
+
     private fun handleClient(socket: Socket) {
         try {
-            socket.soTimeout = 4_000
+            socket.soTimeout = 6_000
             socket.tcpNoDelay = true
             val input = BufferedInputStream(socket.getInputStream())
-            val out = BufferedOutputStream(socket.getOutputStream(), 8192)
-            val requestLine = readHttpRequestLine(input)
-            val parts = requestLine.trim().split(' ')
-            val method = parts.getOrNull(0).orEmpty().uppercase()
-            val rawPath = parts.getOrNull(1).orEmpty().substringBefore('?')
+            val out = BufferedOutputStream(socket.getOutputStream(), 16 * 1024)
+            val req = readHttpRequest(input)
+            val method = req.method
 
             if (method != "GET" && method != "HEAD") {
                 writeTextResponse(out, "405 Method Not Allowed", "text/plain", "Method Not Allowed")
@@ -144,13 +199,36 @@ class HttpAudioSidecarServer(
                 return
             }
 
-            when (rawPath) {
+            when (req.path) {
                 "/", "/index.html" -> {
+                    if (!audioStreamEnabled) {
+                        if (apkShareEnabled) {
+                            val html = buildInviteHtmlPage(
+                                roomCode = roomCode,
+                                hostJoinIp = hostJoinIp,
+                                candidate = resolveApk(req),
+                                requestedAbi = ApkShareManager.detectRequestedAbi(
+                                    req.queryParams["abi"],
+                                    req.userAgent
+                                )
+                            )
+                            writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
+                        } else {
+                            writeTextResponse(out, "403 Forbidden", "text/plain", "Browser Audio Stream is disabled")
+                        }
+                        socket.close()
+                        return
+                    }
                     val html = buildHtmlPage(roomCode, sourceLabel)
                     writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
                     socket.close()
                 }
                 "/stream.wav" -> {
+                    if (!audioStreamEnabled) {
+                        writeTextResponse(out, "403 Forbidden", "text/plain", "Browser Audio Stream is disabled")
+                        socket.close()
+                        return
+                    }
                     if (method == "HEAD") {
                         val hdr = ("HTTP/1.1 200 OK\r\n" +
                             "Content-Type: audio/wav\r\n" +
@@ -163,6 +241,67 @@ class HttpAudioSidecarServer(
                     }
                     streamWavToClient(socket, out)
                 }
+                "/get", "/get/" -> {
+                    if (!apkShareEnabled) {
+                        writeTextResponse(out, "403 Forbidden", "text/plain", "Offline APK invite server is disabled")
+                        socket.close()
+                        return
+                    }
+                    val html = buildInviteHtmlPage(
+                        roomCode = roomCode,
+                        hostJoinIp = hostJoinIp,
+                        candidate = resolveApk(req),
+                        requestedAbi = ApkShareManager.detectRequestedAbi(
+                            req.queryParams["abi"],
+                            req.userAgent
+                        )
+                    )
+                    writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
+                    socket.close()
+                }
+                "/get/sha256" -> {
+                    if (!apkShareEnabled) {
+                        writeTextResponse(out, "403 Forbidden", "text/plain", "Offline APK invite server is disabled")
+                        socket.close()
+                        return
+                    }
+                    val cand = resolveApk(req)
+                    if (cand == null) {
+                        writeTextResponse(out, "404 Not Found", "application/json", """{"error":"apk_unavailable"}""")
+                    } else {
+                        val json = JSONObject().apply {
+                            put("sha256", cand.sha256)
+                            put("abi", cand.abiLabel)
+                            put("size_bytes", cand.sizeBytes)
+                            put("room_code", roomCode)
+                            put("source_kind", cand.sourceKind)
+                            put("supported_abis", JSONArray(cand.supportedAbis.toList()))
+                        }.toString()
+                        writeTextResponse(out, "200 OK", "application/json; charset=utf-8", json)
+                    }
+                    socket.close()
+                }
+                "/get/status.json" -> {
+                    val snap = snapshotDownloadProgress()
+                    val json = JSONObject().apply {
+                        put("active", snap.activeDownloads)
+                        put("completed", snap.completedDownloads)
+                        put("bytes_sent", snap.bytesSent)
+                        put("total_bytes", snap.totalBytes)
+                        put("percent", snap.percent)
+                        put("abi", snap.abiLabel)
+                    }.toString()
+                    writeTextResponse(out, "200 OK", "application/json; charset=utf-8", json)
+                    socket.close()
+                }
+                "/get/apk" -> {
+                    if (!apkShareEnabled) {
+                        writeTextResponse(out, "403 Forbidden", "text/plain", "Offline APK invite server is disabled")
+                        socket.close()
+                        return
+                    }
+                    serveApkToClient(socket, out, req)
+                }
                 else -> {
                     writeTextResponse(out, "404 Not Found", "text/plain", "Not Found")
                     socket.close()
@@ -171,6 +310,166 @@ class HttpAudioSidecarServer(
         } catch (_: Exception) {
             runCatching { socket.close() }
         }
+    }
+
+    private fun resolveApk(req: ParsedHttpRequest): ApkShareManager.ApkCandidate? {
+        return runCatching {
+            apkProvider?.invoke(req.queryParams["abi"], req.userAgent)
+        }.getOrNull()
+    }
+
+    private fun serveApkToClient(
+        socket: Socket,
+        out: BufferedOutputStream,
+        req: ParsedHttpRequest
+    ) {
+        val cand = resolveApk(req)
+        if (cand == null || !cand.file.isFile || !cand.file.canRead()) {
+            writeTextResponse(
+                out,
+                "503 Service Unavailable",
+                "text/plain; charset=utf-8",
+                "APK unavailable offline. Try GitHub Releases: ${Constants.GITHUB_LATEST_RELEASE_URL}"
+            )
+            socket.close()
+            return
+        }
+
+        val totalLen = cand.sizeBytes
+        val safeAbi = cand.abiLabel.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val fileName = "SyncWave-$safeAbi.apk"
+        var startByte = 0L
+        var endByte = (totalLen - 1L).coerceAtLeast(0L)
+        var isRange = false
+
+        val rawRange = req.rangeHeader.trim()
+        if (rawRange.startsWith("bytes=", ignoreCase = true) && totalLen > 0L) {
+            val spec = rawRange.substringAfter("=", "").substringBefore(",").trim()
+            val dash = spec.indexOf('-')
+            if (dash >= 0) {
+                val sPart = spec.substring(0, dash).trim().toLongOrNull()
+                val ePart = spec.substring(dash + 1).trim().toLongOrNull()
+                if (sPart != null && sPart in 0 until totalLen) {
+                    startByte = sPart
+                    endByte = (ePart ?: (totalLen - 1L)).coerceIn(startByte, totalLen - 1L)
+                    isRange = true
+                }
+            }
+        }
+
+        val contentLen = if (totalLen == 0L) 0L else (endByte - startByte + 1L)
+        val statusLine = if (isRange) "HTTP/1.1 206 Partial Content" else "HTTP/1.1 200 OK"
+        val headerBuilder = StringBuilder().apply {
+            append(statusLine).append("\r\n")
+            append("Content-Type: application/vnd.android.package-archive\r\n")
+            append("Content-Disposition: attachment; filename=\"").append(fileName).append("\"\r\n")
+            append("Accept-Ranges: bytes\r\n")
+            append("Content-Length: ").append(contentLen).append("\r\n")
+            if (isRange) {
+                append("Content-Range: bytes ").append(startByte).append("-").append(endByte)
+                    .append("/").append(totalLen).append("\r\n")
+            }
+            append("ETag: \"").append(cand.sha256).append("\"\r\n")
+            append("X-SyncWave-Sha256: ").append(cand.sha256).append("\r\n")
+            append("X-SyncWave-Abi: ").append(cand.abiLabel).append("\r\n")
+            append("Cache-Control: no-store\r\n")
+            append("Connection: close\r\n\r\n")
+        }
+        out.write(headerBuilder.toString().toByteArray(Charsets.US_ASCII))
+        out.flush()
+
+        if (req.method == "HEAD") {
+            socket.close()
+            return
+        }
+
+        val remoteHost = socket.inetAddress?.hostAddress.orEmpty()
+        apkLastTotalBytes.set(totalLen)
+        apkLastAbiLabel = cand.abiLabel
+        apkLastPercent.set(0)
+        val activeNow = apkDownloadsActive.incrementAndGet()
+        notifyApkProgress(activeNow, apkDownloadsCompleted.get(), 0L, totalLen, 0, cand.abiLabel, remoteHost)
+
+        var sentThisRequest = 0L
+        var completedCleanly = false
+        try {
+            socket.soTimeout = 30_000
+            RandomAccessFile(cand.file, "r").use { raf ->
+                if (startByte > 0L) raf.seek(startByte)
+                val buf = ByteArray(32 * 1024)
+                var remaining = contentLen
+                var lastReportedPct = -1
+                while (running.get() && remaining > 0L) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val n = raf.read(buf, 0, toRead)
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                    remaining -= n
+                    sentThisRequest += n
+                    apkBytesServed.addAndGet(n.toLong())
+                    val pct = if (contentLen > 0L) {
+                        ((sentThisRequest * 100L) / contentLen).toInt().coerceIn(0, 100)
+                    } else 100
+                    apkLastPercent.set(pct)
+                    if (pct >= lastReportedPct + 5 || pct == 100) {
+                        lastReportedPct = pct
+                        notifyApkProgress(
+                            activeDownloads = apkDownloadsActive.get(),
+                            completedDownloads = apkDownloadsCompleted.get(),
+                            bytesSent = sentThisRequest,
+                            totalBytes = contentLen,
+                            percent = pct,
+                            abiLabel = cand.abiLabel,
+                            remoteHost = remoteHost
+                        )
+                    }
+                }
+                out.flush()
+                completedCleanly = (remaining == 0L)
+            }
+        } catch (_: Exception) {
+            // Client aborted transfer cleanly
+        } finally {
+            val activeAfter = apkDownloadsActive.decrementAndGet().coerceAtLeast(0)
+            val completedNow = if (completedCleanly) {
+                apkLastPercent.set(100)
+                apkDownloadsCompleted.incrementAndGet()
+            } else {
+                apkDownloadsCompleted.get()
+            }
+            notifyApkProgress(
+                activeDownloads = activeAfter,
+                completedDownloads = completedNow,
+                bytesSent = sentThisRequest,
+                totalBytes = contentLen,
+                percent = if (completedCleanly) 100 else apkLastPercent.get(),
+                abiLabel = cand.abiLabel,
+                remoteHost = remoteHost
+            )
+            runCatching { socket.close() }
+        }
+    }
+
+    private fun notifyApkProgress(
+        activeDownloads: Int,
+        completedDownloads: Int,
+        bytesSent: Long,
+        totalBytes: Long,
+        percent: Int,
+        abiLabel: String,
+        remoteHost: String
+    ) {
+        onApkDownloadProgress?.invoke(
+            ApkDownloadProgress(
+                activeDownloads = activeDownloads,
+                completedDownloads = completedDownloads,
+                bytesSent = bytesSent,
+                totalBytes = totalBytes,
+                percent = percent,
+                abiLabel = abiLabel,
+                remoteHost = remoteHost
+            )
+        )
     }
 
     private fun streamWavToClient(socket: Socket, out: BufferedOutputStream) {
@@ -237,28 +536,55 @@ class HttpAudioSidecarServer(
         out.flush()
     }
 
-    private fun readHttpRequestLine(input: BufferedInputStream): String {
-        val buf = ByteArrayOutputStream(256)
-        while (buf.size() < 2048) {
+    private fun readHttpRequest(input: BufferedInputStream): ParsedHttpRequest {
+        val lineBuf = ByteArrayOutputStream(256)
+        while (lineBuf.size() < 2048) {
             val b = input.read()
             if (b == -1 || b == '\n'.code) break
-            if (b != '\r'.code) buf.write(b)
+            if (b != '\r'.code) lineBuf.write(b)
         }
-        // Drain rest of request headers up to empty line
-        var prevCrLf = 0
-        var scanned = 0
-        while (scanned < 8192) {
-            val b = input.read()
-            if (b == -1) break
-            scanned++
-            if (b == '\n'.code) {
-                if (prevCrLf == 0) break
-                prevCrLf = 0
-            } else if (b != '\r'.code) {
-                prevCrLf++
+        val requestLine = lineBuf.toString(Charsets.UTF_8.name())
+        val parts = requestLine.trim().split(' ')
+        val method = parts.getOrNull(0).orEmpty().uppercase()
+        val rawTarget = parts.getOrNull(1).orEmpty()
+        val path = rawTarget.substringBefore('?').ifBlank { "/" }
+        val query = rawTarget.substringAfter('?', "")
+        val queryParams = linkedMapOf<String, String>()
+        if (query.isNotBlank()) {
+            query.split('&').forEach { pair ->
+                val eq = pair.indexOf('=')
+                if (eq > 0) {
+                    val k = pair.substring(0, eq)
+                    val v = pair.substring(eq + 1)
+                    queryParams[k] = v
+                }
             }
         }
-        return buf.toString(Charsets.UTF_8.name())
+
+        var userAgent = ""
+        var rangeHeader = ""
+        var headerCount = 0
+        while (headerCount < 48) {
+            val hdrBuf = ByteArrayOutputStream(256)
+            while (hdrBuf.size() < 2048) {
+                val b = input.read()
+                if (b == -1 || b == '\n'.code) break
+                if (b != '\r'.code) hdrBuf.write(b)
+            }
+            val line = hdrBuf.toString(Charsets.UTF_8.name())
+            if (line.isBlank()) break
+            headerCount++
+            val colon = line.indexOf(':')
+            if (colon > 0) {
+                val key = line.substring(0, colon).trim().lowercase()
+                val value = line.substring(colon + 1).trim()
+                when (key) {
+                    "user-agent" -> userAgent = value
+                    "range" -> rangeHeader = value
+                }
+            }
+        }
+        return ParsedHttpRequest(method, path, queryParams, userAgent, rangeHeader)
     }
 
     companion object {
@@ -296,6 +622,110 @@ class HttpAudioSidecarServer(
                     <audio controls autoplay preload="none" src="/stream.wav"></audio>
                     <p style="margin-top:14px;font-size:12.5px">Direct VLC / player URL: <a href="/stream.wav">/stream.wav</a></p>
                   </div>
+                </body>
+                </html>
+            """.trimIndent()
+        }
+
+        fun buildInviteHtmlPage(
+            roomCode: String,
+            hostJoinIp: String,
+            candidate: ApkShareManager.ApkCandidate?,
+            requestedAbi: String
+        ): String {
+            val cleanCode = roomCode.ifBlank { "" }
+            val escapedRoom = escapeHtml(cleanCode.ifBlank { "Party" })
+            val sizeLabel = candidate?.sizeMbLabel ?: "Unavailable offline"
+            val abiLabel = escapeHtml(candidate?.abiLabel ?: requestedAbi)
+            val fullSha = escapeHtml(candidate?.sha256 ?: "Not available")
+            val shortSha = escapeHtml(candidate?.shortSha256 ?: "--")
+            val abiCompatible = candidate == null || ApkShareManager.isAbiCompatible(candidate, requestedAbi)
+            val abiNotice = if (abiCompatible) {
+                "Verified package ready for this Android phone ($abiLabel)."
+            } else {
+                "Note: Host is sharing $abiLabel while your browser reported $requestedAbi. Install should still prompt if compatible, or use the GitHub link below."
+            }
+            val deepLinkUrl = if (cleanCode.isNotBlank()) {
+                val base = "syncwave://join?code=${escapeHtml(cleanCode)}"
+                val withHost = if (hostJoinIp.isNotBlank()) "$base&host=${escapeHtml(hostJoinIp)}&port=${Constants.TCP_CONTROL_PORT}" else base
+                "$withHost&ref=qr_invite"
+            } else {
+                "syncwave://join"
+            }
+            val downloadHref = if (requestedAbi != "universal") {
+                "/get/apk?abi=${escapeHtml(requestedAbi)}"
+            } else {
+                "/get/apk"
+            }
+            val githubUrl = escapeHtml(Constants.GITHUB_LATEST_RELEASE_URL)
+
+            return """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                  <meta charset="utf-8" />
+                  <meta name="viewport" content="width=device-width,initial-scale=1" />
+                  <title>Join SyncWave Room $escapedRoom</title>
+                  <style>
+                    body{font-family:system-ui,-apple-system,sans-serif;background:#FAF5EC;color:#1F1F1F;margin:0;padding:20px;display:flex;justify-content:center}
+                    .card{max-width:460px;width:100%;background:#FFFFFF;border-radius:22px;padding:22px;box-shadow:0 8px 26px rgba(0,0,0,0.07);border:1px solid #EDE3D5}
+                    .badge{display:inline-block;background:#EB5A47;color:#FFF;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700}
+                    h1{margin:12px 0 6px;font-size:22px}
+                    .meta{color:#6B6660;font-size:13.5px;line-height:1.45;margin:0 0 14px}
+                    .btn{display:block;width:100%;box-sizing:border-box;text-align:center;padding:14px 16px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;margin-top:10px}
+                    .btn-primary{background:#EB5A47;color:#FFFFFF}
+                    .btn-open{background:#BBE5C8;color:#175C34}
+                    .btn-alt{background:#FAF5EC;color:#1F1F1F;border:1px solid #E6DFD3;font-size:13px}
+                    .steps{background:#FAF5EC;border-radius:14px;padding:12px 14px;margin-top:14px;font-size:13px;line-height:1.5}
+                    .steps ol{margin:6px 0 0 18px;padding:0}
+                    .prog-wrap{display:none;margin-top:10px;background:#EDE3D5;border-radius:999px;height:8px;overflow:hidden}
+                    .prog-bar{height:100%;width:0%;background:#2E9E5B;transition:width .25s ease}
+                    .status-txt{font-size:12px;color:#2E9E5B;font-weight:600;margin-top:6px}
+                    .sha{margin-top:12px;font-size:11.5px;color:#6B6660;word-break:break-all;background:#F6F1E9;padding:8px 10px;border-radius:10px}
+                  </style>
+                </head>
+                <body>
+                  <div class="card">
+                    <span class="badge">Zero-Internet Offline Invite • ROOM-$escapedRoom</span>
+                    <h1>Get SyncWave on This Phone</h1>
+                    <p class="meta">Size: <strong>$sizeLabel</strong> • Build: <strong>$abiLabel</strong><br/>$abiNotice</p>
+                    <a id="dlBtn" class="btn btn-primary" href="$downloadHref" download="SyncWave.apk" onclick="startPoll()">Download SyncWave APK ($sizeLabel)</a>
+                    <div id="progWrap" class="prog-wrap"><div id="progBar" class="prog-bar"></div></div>
+                    <div id="statusTxt" class="status-txt"></div>
+                    <a class="btn btn-open" href="$deepLinkUrl">Downloaded? Open SyncWave</a>
+                    <div class="steps">
+                      <strong>Quick 3-Step Offline Install:</strong>
+                      <ol>
+                        <li>Tap <strong>Download SyncWave APK</strong> above.</li>
+                        <li>Open the downloaded file (if Android asks, allow <em>Install unknown apps</em> for this browser once).</li>
+                        <li>Tap <strong>Install</strong>, then tap <strong>Downloaded? Open SyncWave</strong> above to join Room $escapedRoom automatically.</li>
+                      </ol>
+                    </div>
+                    <div class="sha">
+                      <strong>SHA-256 ($shortSha):</strong><br/><code>$fullSha</code>
+                    </div>
+                    <a class="btn btn-alt" href="$githubUrl">Have mobile data? Download all ABIs from GitHub Releases</a>
+                  </div>
+                  <script>
+                    var pollTimer = null;
+                    function startPoll() {
+                      document.getElementById('progWrap').style.display = 'block';
+                      document.getElementById('statusTxt').textContent = 'Starting transfer over Wi-Fi/Hotspot...';
+                      if (pollTimer) clearInterval(pollTimer);
+                      pollTimer = setInterval(function() {
+                        fetch('/get/status.json').then(function(r){ return r.json(); }).then(function(d){
+                          var pct = d.percent || 0;
+                          document.getElementById('progBar').style.width = pct + '%';
+                          if (d.completed > 0 && d.active === 0 && pct >= 99) {
+                            document.getElementById('statusTxt').textContent = 'Download complete! Open SyncWave.apk to install, then tap Open SyncWave.';
+                            clearInterval(pollTimer);
+                          } else if (d.active > 0) {
+                            document.getElementById('statusTxt').textContent = 'Receiving APK: ' + pct + '%';
+                          }
+                        }).catch(function(){});
+                      }, 350);
+                    }
+                  </script>
                 </body>
                 </html>
             """.trimIndent()

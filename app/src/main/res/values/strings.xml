@@ -260,6 +260,18 @@
     <string name="widget_open">Open</string>
     <string name="widget_stop">Stop</string>
 
+    <!-- Offline Virality (Phase 12) -->
+    <string name="invite_friends_btn">Invite Friend (No App Needed)</string>
+    <string name="invite_dialog_badge">No Internet Needed • Local Wi-Fi / Hotspot</string>
+    <string name="invite_dialog_title">Share SyncWave Offline</string>
+    <string name="invite_dialog_sub">Ask your friend to scan with their Camera app on the same Wi-Fi or Hotspot</string>
+    <string name="invite_url_copied">Invite link copied to clipboard</string>
+    <string name="invite_waiting_scan">Waiting for friend to scan or open /get…</string>
+    <string name="invite_counter_fmt">Friends joined via invite: %1$d (Total: %2$d)</string>
+    <string name="invite_celebrate_fmt">🎉 %1$s installed SyncWave &amp; joined via invite!</string>
+    <string name="invite_share_link">Share Link / GitHub Backup</string>
+    <string name="invite_done">Done</string>
+
     <!-- Accessibility Descriptions -->
     <string name="cd_prev_track">Restart Song</string>
     <string name="cd_play_pause_track">Play or Pause Song</string>

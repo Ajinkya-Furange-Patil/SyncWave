@@ -215,38 +215,39 @@ flowchart TD
 ### Tasks
 
 #### 12.1 APK Self-Hosting Server
-- [ ] Extend `HttpAudioSidecarServer` with `/get` endpoint
-- [ ] Serve embedded universal APK file
-- [ ] Handle ABI-specific APK selection
-- [ ] Implement download progress tracking
-- [ ] Add APK integrity verification (SHA-256)
-- [ ] Test browser-based APK download flow
+- [x] Extend `HttpAudioSidecarServer` with `/get` endpoint (`/get`, `/get/apk`, `/get/sha256`, `/get/status.json`)
+- [x] Serve embedded universal/bundled or live-installed APK (`ApkShareManager`)
+- [x] Handle ABI-specific APK selection (`User-Agent` & `?abi=` matching `arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`)
+- [x] Implement download progress tracking (`ApkDownloadProgress` live bar + `/get/status.json` + HTTP `206 Range`)
+- [x] Add APK integrity verification (SHA-256 checksum header `X-SyncWave-Sha256` & `/get/sha256`)
+- [x] Verify browser-based APK download flow (`Phase12OfflineViralityTest`)
 
 #### 12.2 Invite Friend QR Code
-- [ ] Create "Invite Friend (No Internet)" QR code
-- [ ] Encode: `http://<host-ip>:45457/get`
-- [ ] Generate distinct QR from room join QR
-- [ ] Add download landing page HTML
-- [ ] Create installation instructions page
-- [ ] Add "Downloaded? Open SyncWave" button
+- [x] Create "Invite Friend (No Internet)" QR code
+- [x] Encode: `http://<host-ip>:45457/get` (`RoomQrCodec.encodeInviteUrl`)
+- [x] Generate distinct Coral-ink QR (`RoomQrCodec.generateInviteQrBitmap`) from dark Room Join QR
+- [x] Add self-contained offline download landing page HTML (`buildInviteHtmlPage`)
+- [x] Create clear 3-step Android installation instructions card
+- [x] Add `"Downloaded? Open SyncWave"` button (`syncwave://join?...` deep link in `SplashActivity` & `MemberJoinActivity`)
 
 #### 12.3 APK Embedding & Build
-- [ ] Add universal APK to `assets/` folder
-- [ ] Implement APK extraction on first run
-- [ ] Handle multi-ABI APK scenarios
-- [ ] Add fallback to GitHub release URL
-- [ ] Keep APK size under 5MB total
-- [ ] Update build process to include APK
+- [x] Support optional companion/universal APKs in `assets/apks/` (`stageOfflineShareApk` Gradle task)
+- [x] Implement first-run extraction (`ApkShareManager.extractBundledApksIfNeeded`) with live `applicationInfo.sourceDir` zero-bloat fallback
+- [x] Handle multi-ABI APK inspection (`ZipFile` `lib/<abi>/` inspection + compatibility banner)
+- [x] Add online fallback button to GitHub Releases (`Constants.GITHUB_LATEST_RELEASE_URL`)
+- [x] Keep default `arm64-v8a` release APK strictly under 5 MB total
+- [x] Update Gradle build process with opt-in `stageOfflineShareApk` kiosk helper
 
 #### 12.4 Viral Loop UX
-- [ ] Add prominent "Invite Friends" button in room
-- [ ] Show download progress for joining friends
-- [ ] Create celebration animation on successful install
-- [ ] Add "Friends who joined via invite" counter
-- [ ] Implement referral tracking (privacy-safe)
+- [x] Add prominent `"Invite Friend (No App Needed)"` button in Host Room card (`TeamFragment`)
+- [x] Show live download progress bar for joining friends (`WaveyDialogs.showInviteFriendDialog`)
+- [x] Create celebration spring animation when invited friend joins (`onInviteFriendJoined`)
+- [x] Add `"Friends joined via invite"` session & device counters (`friendsJoinedViaInvite`)
+- [x] Implement privacy-safe boolean referral flag (`via_invite` in `TYPE_HANDSHAKE_AUTH`, zero PII)
+- [ ] Physical two-phone real Chrome browser APK sideload & `<30s` stopwatch check
 
 **Traces To:** Strategic Move #2 (Offline APK Sharing)  
-**Exit Gate:** Complete offline install flow working in <30s, zero internet required
+**Exit Gate:** Code & Robolectric/socket tests complete; physical zero-internet two-phone sideload stopwatch check scheduled alongside Phase 13 hardware matrix
 
 ---
 

@@ -346,6 +346,32 @@
                         app:backgroundTint="@color/sw_coral_primary"
                         app:cornerRadius="20dp" />
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnInviteFriends"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/invite_friends_btn"
+                    android:textAllCaps="false"
+                    android:textColor="@color/sw_text_primary"
+                    android:textSize="12.5sp"
+                    app:backgroundTint="@color/sw_pastel_mint"
+                    app:cornerRadius="20dp" />
+
+                <TextView
+                    android:id="@+id/tvInviteBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_custom_input_box"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="4dp"
+                    android:textColor="@color/sw_status_ready"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

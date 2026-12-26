@@ -24,9 +24,16 @@ import java.io.File
 
 class MemberJoinActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_DIRECT_HOST_IP = "direct_host_ip"
+        const val EXTRA_VIA_INVITE = "via_invite"
+        const val EXTRA_AUTO_CONNECT = "auto_connect"
+    }
+
     private lateinit var binding: ActivityMemberJoinBinding
     private lateinit var app: SyncWaveApplication
     private var joinedSuccessfully = false
+    private var directHostIp: String = ""
 
     private val qrScanLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -49,8 +56,19 @@ class MemberJoinActivity : AppCompatActivity() {
 
         app = application as SyncWaveApplication
 
-        intent.getStringExtra("team_code")?.let { prefill ->
-            binding.etTeamCode.setText(prefill)
+        val deepLink = RoomQrCodec.parseJoinDeepLink(intent.data)
+        val prefillCode = deepLink?.roomCode ?: intent.getStringExtra("team_code").orEmpty()
+        directHostIp = deepLink?.hostIp?.ifBlank { null }
+            ?: intent.getStringExtra(EXTRA_DIRECT_HOST_IP).orEmpty()
+        val viaInvite = deepLink != null || intent.getBooleanExtra(EXTRA_VIA_INVITE, false)
+        if (viaInvite) {
+            getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean(Constants.PREF_JOINED_VIA_INVITE, true)
+                .apply()
+        }
+        if (prefillCode.isNotBlank()) {
+            binding.etTeamCode.setText(prefillCode)
         }
 
         binding.btnConnectMesh.isEnabled = Constants.TEAM_CODE_REGEX.matches(binding.etTeamCode.text.toString())
@@ -69,7 +87,10 @@ class MemberJoinActivity : AppCompatActivity() {
         binding.btnConnectMesh.setOnClickListener {
             val code = binding.etTeamCode.text.toString().trim()
             if (!Constants.TEAM_CODE_REGEX.matches(code)) return@setOnClickListener
-            connectWithPayload(qrPayload = null, manualCode = code)
+            val syntheticQr = if (directHostIp.isNotBlank()) {
+                RoomQrCodec.encode(code, listOf(directHostIp))
+            } else null
+            connectWithPayload(qrPayload = syntheticQr, manualCode = code)
         }
 
         binding.tvToggleRoomKey.setOnClickListener {
@@ -84,6 +105,16 @@ class MemberJoinActivity : AppCompatActivity() {
 
         binding.tvJoinDiagnostics.setOnClickListener {
             WaveyDialogs.showDiagnostics(this, app.meshManager.getDiagnosticsReport())
+        }
+
+        val shouldAutoConnect = intent.getBooleanExtra(EXTRA_AUTO_CONNECT, false) &&
+            Constants.TEAM_CODE_REGEX.matches(prefillCode) &&
+            directHostIp.isNotBlank()
+        if (shouldAutoConnect) {
+            connectWithPayload(
+                qrPayload = RoomQrCodec.encode(prefillCode, listOf(directHostIp)),
+                manualCode = prefillCode
+            )
         }
     }
 
@@ -146,11 +177,11 @@ class MemberJoinActivity : AppCompatActivity() {
             override fun onSessionEnded(reason: String) = Unit
         }
 
+        val enteredPasscode = binding.etRoomPasscode.text?.toString().orEmpty().trim()
         if (qrPayload != null) {
-            app.meshManager.startJoiningFromQr(qrPayload)
+            app.meshManager.startJoiningFromQr(qrPayload, passcode = enteredPasscode)
         } else {
-            val passcode = binding.etRoomPasscode.text?.toString().orEmpty().trim()
-            app.meshManager.startJoining(manualCode, passcode = passcode)
+            app.meshManager.startJoining(manualCode, passcode = enteredPasscode)
         }
     }
 

@@ -947,6 +947,12 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         refreshVisibleFragment()
     }
 
+    override fun onInviteFriendJoined(peerName: String, sessionInviteCount: Int, totalInviteCount: Int) {
+        WaveyDialogs.showToast(this, getString(R.string.invite_celebrate_fmt, peerName))
+        teamFragment.onFriendJoinedViaInvite(peerName, sessionInviteCount, totalInviteCount)
+        refreshVisibleFragment()
+    }
+
     fun openCalibrationManager() {
         bgExecutor.execute {
             val profiles = app.sessionDao.getAllDeviceProfiles()

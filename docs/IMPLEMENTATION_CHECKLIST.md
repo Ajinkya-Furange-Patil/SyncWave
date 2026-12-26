@@ -159,36 +159,37 @@
 ## Phase 12: v4.1.0 — Offline Virality
 
 ### 12.1 APK Self-Hosting Server
-- [ ] ⏳ Extend HttpAudioSidecarServer with /get endpoint
-- [ ] ⏳ Serve embedded universal APK
-- [ ] ⏳ ABI-specific selection
-- [ ] ⏳ Download progress tracking
-- [ ] ⏳ SHA-256 integrity verification
-- [ ] ⏳ Test browser download flow
+- [x] ✅ Extend `HttpAudioSidecarServer` with `/get`, `/get/apk`, `/get/sha256`, `/get/status.json`
+- [x] ✅ Serve extracted `assets/apks/` or live Host installed APK (`ApkShareManager`)
+- [x] ✅ ABI-specific selection (`User-Agent` & `?abi=`) + HTTP `206 Range`
+- [x] ✅ Real-time download progress tracking (`ApkDownloadProgress`)
+- [x] ✅ SHA-256 integrity verification (`X-SyncWave-Sha256` & HTML card)
+- [x] ✅ Loopback browser APK download verification (`Phase12OfflineViralityTest`)
 
 ### 12.2 Invite Friend QR Code
-- [ ] ⏳ "Invite Friend (No Internet)" QR
-- [ ] ⏳ Encode http://<host>:45457/get
-- [ ] ⏳ Download landing page HTML
-- [ ] ⏳ Installation instructions
-- [ ] ⏳ "Downloaded? Open SyncWave" button
+- [x] ✅ Distinct Coral-ink "Invite Friend (No App Needed)" QR (`generateInviteQrBitmap`)
+- [x] ✅ Encode `http://<host-ip>:45457/get`
+- [x] ✅ Self-contained offline landing page HTML (`buildInviteHtmlPage`)
+- [x] ✅ 3-step Android unknown-apps installation guide
+- [x] ✅ `"Downloaded? Open SyncWave"` button (`syncwave://join` deep link in `SplashActivity` + `MemberJoinActivity`)
 
 ### 12.3 APK Embedding & Build
-- [ ] ⏳ Add universal APK to assets/
-- [ ] ⏳ APK extraction on first run
-- [ ] ⏳ Handle multi-ABI scenarios
-- [ ] ⏳ Fallback to GitHub URL
-- [ ] ⏳ Keep total size <5MB
-- [ ] ⏳ Update build process
+- [x] ✅ Opt-in `assets/apks/` bundle & Gradle `stageOfflineShareApk` task
+- [x] ✅ First-run extraction (`extractBundledApksIfNeeded`) + live installed APK zero-bloat fallback
+- [x] ✅ Multi-ABI inspection (`inspectApkAbis`)
+- [x] ✅ Online fallback to GitHub Releases (`GITHUB_LATEST_RELEASE_URL`)
+- [x] ✅ Keep default `arm64-v8a` release APK strictly `< 5 MB`
+- [x] ✅ Build process updated (`app/build.gradle.kts`)
 
 ### 12.4 Viral Loop UX
-- [ ] ⏳ "Invite Friends" button in room
-- [ ] ⏳ Download progress for joining friends
-- [ ] ⏳ Celebration animation
-- [ ] ⏳ "Friends joined via invite" counter
-- [ ] ⏳ Privacy-safe referral tracking
+- [x] ✅ Prominent `"Invite Friend (No App Needed)"` button in Room card (`TeamFragment`)
+- [x] ✅ Live download progress bar in `WaveyDialogs.showInviteFriendDialog`
+- [x] ✅ Celebration spring animation when invited friend joins (`onInviteFriendJoined`)
+- [x] ✅ `"Friends joined via invite"` session & device counters (`friendsJoinedViaInvite`)
+- [x] ✅ Privacy-safe `via_invite` referral flag (`TYPE_HANDSHAKE_AUTH`, zero PII)
+- [ ] ⏳ Physical 2-phone Chrome sideload `< 30s` stopwatch verification
 
-**Progress:** 0% (0/21 tasks)
+**Progress:** 96% (23/24 tasks — only physical 2-phone Chrome sideload field test remaining)
 
 ---
 

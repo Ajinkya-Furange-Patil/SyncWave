@@ -162,3 +162,23 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
+
+// Opt-in helper to stage companion/universal APKs into assets/apks/ for offline kiosk builds.
+// Default CI/F-Droid release builds keep assets/apks/ empty so arm64-v8a stays < 5.0 MB and
+// hosts share their live installed APK from applicationInfo.sourceDir automatically.
+tasks.register<Copy>("stageOfflineShareApk") {
+    group = "distribution"
+    description = "Copies built release APKs into app/src/main/assets/apks for multi-ABI offline kiosk bundles"
+    from(layout.buildDirectory.dir("outputs/apk/release")) {
+        include("*universal*-release.apk", "*arm64-v8a*-release.apk", "*armeabi-v7a*-release.apk")
+        rename { name ->
+            when {
+                name.contains("universal") -> "syncwave-universal.apk"
+                name.contains("arm64-v8a") -> "syncwave-arm64-v8a.apk"
+                name.contains("armeabi-v7a") -> "syncwave-armeabi-v7a.apk"
+                else -> name
+            }
+        }
+    }
+    into(file("src/main/assets/apks"))
+}

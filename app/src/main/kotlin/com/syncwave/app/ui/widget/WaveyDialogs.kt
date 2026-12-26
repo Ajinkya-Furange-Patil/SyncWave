@@ -4,6 +4,8 @@ import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.widget.ProgressBar
 import android.widget.Toast
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -16,6 +18,7 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
@@ -26,6 +29,8 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.syncwave.app.R
+import com.syncwave.app.mesh.ApkShareManager
+import com.syncwave.app.mesh.HttpAudioSidecarServer
 import com.syncwave.app.model.AudioCodecOption
 import com.syncwave.app.model.DetailedOutputType
 import com.syncwave.app.model.DeviceAudioProfile
@@ -820,6 +825,99 @@ object WaveyDialogs {
         dialog.show()
         animateEntrance(view, fromBottom = true)
         return session
+    }
+
+    class InviteDialogHandle(
+        private val dialog: Dialog,
+        private val pbDownload: ProgressBar,
+        private val tvDownloadStatus: TextView,
+        private val cardCounter: MaterialCardView,
+        private val tvCounter: TextView
+    ) {
+        val isShowing: Boolean
+            get() = dialog.isShowing
+
+        fun updateProgress(prog: HttpAudioSidecarServer.ApkDownloadProgress) {
+            if (!dialog.isShowing) return
+            pbDownload.progress = prog.percent.coerceIn(0, 100)
+            tvDownloadStatus.text = when {
+                prog.activeDownloads > 0 ->
+                    "Sending SyncWave (${prog.abiLabel}) • ${prog.percent}%"
+                prog.completedDownloads > 0 ->
+                    "APK sent (${prog.completedDownloads}x)! Waiting for friend to tap Open SyncWave…"
+                else ->
+                    dialog.context.getString(R.string.invite_waiting_scan)
+            }
+        }
+
+        fun onFriendJoinedCelebration(peerName: String, sessionCount: Int, totalCount: Int) {
+            if (!dialog.isShowing) return
+            tvDownloadStatus.text = dialog.context.getString(R.string.invite_celebrate_fmt, peerName)
+            tvCounter.text = dialog.context.getString(R.string.invite_counter_fmt, sessionCount, totalCount)
+            cardCounter.scaleX = 0.90f
+            cardCounter.scaleY = 0.90f
+            cardCounter.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(420L)
+                .setInterpolator(OvershootInterpolator(2.2f))
+                .start()
+        }
+
+        fun dismiss() {
+            if (dialog.isShowing) dialog.dismiss()
+        }
+    }
+
+    fun showInviteFriendDialog(
+        context: Context,
+        inviteUrl: String,
+        qrBitmap: Bitmap?,
+        apkCandidate: ApkShareManager.ApkCandidate?,
+        initialProgress: HttpAudioSidecarServer.ApkDownloadProgress?,
+        sessionInviteJoins: Int,
+        totalInviteJoins: Int,
+        onShareLink: () -> Unit,
+        onClosed: () -> Unit
+    ): InviteDialogHandle {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_invite_friend, null)
+        val ivQr = view.findViewById<ImageView>(R.id.ivInviteQr)
+        val tvUrl = view.findViewById<TextView>(R.id.tvInviteUrl)
+        val tvApkInfo = view.findViewById<TextView>(R.id.tvInviteApkInfo)
+        val pbDownload = view.findViewById<ProgressBar>(R.id.pbInviteDownload)
+        val tvDownloadStatus = view.findViewById<TextView>(R.id.tvInviteDownloadStatus)
+        val cardCounter = view.findViewById<MaterialCardView>(R.id.cardInviteCounter)
+        val tvCounter = view.findViewById<TextView>(R.id.tvInviteJoinCount)
+        val btnShare = view.findViewById<MaterialButton>(R.id.btnInviteShare)
+        val btnClose = view.findViewById<MaterialButton>(R.id.btnInviteClose)
+
+        if (qrBitmap != null) {
+            ivQr.setImageBitmap(qrBitmap)
+        }
+        tvUrl.text = "$inviteUrl  (Tap to copy)"
+        tvUrl.setOnClickListener {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cb?.setPrimaryClip(ClipData.newPlainText("SyncWave Invite Link", inviteUrl))
+            showToast(context, R.string.invite_url_copied)
+        }
+        tvApkInfo.text = if (apkCandidate != null) {
+            "Ready: ${apkCandidate.abiLabel} • ${apkCandidate.sizeMbLabel} • SHA-256 ${apkCandidate.shortSha256}"
+        } else {
+            "Offline APK missing — use GitHub fallback link"
+        }
+        tvCounter.text = context.getString(R.string.invite_counter_fmt, sessionInviteJoins, totalInviteJoins)
+
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        dialog.setOnDismissListener { onClosed() }
+        val handle = InviteDialogHandle(dialog, pbDownload, tvDownloadStatus, cardCounter, tvCounter)
+        if (initialProgress != null) {
+            handle.updateProgress(initialProgress)
+        }
+        btnShare.setOnClickListener { onShareLink() }
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+        return handle
     }
 
     private fun buildCustomDialog(context: Context, view: View, bottomAligned: Boolean): Dialog {

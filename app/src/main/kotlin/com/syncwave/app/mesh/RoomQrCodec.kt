@@ -2,6 +2,7 @@ package com.syncwave.app.mesh
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -11,11 +12,20 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 
 /**
- * Encodes, parses, and renders SyncWave Room QR payloads:
- * - v3: `SW3|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>|<128bitSecretB64>`
- * - v2 (legacy): `SW2|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>`
+ * Encodes, parses, and renders SyncWave Room QR payloads and Offline Invite links:
+ * - v3 Room Join: `SW3|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>|<128bitSecretB64>`
+ * - v2 Room Join: `SW2|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>`
+ * - Invite Friend HTTP: `http://<host-ip>:45457/get`
+ * - Post-Install Deep Link: `syncwave://join?code=XXXX&host=<host-ip>&port=45455&ref=qr_invite`
  */
 object RoomQrCodec {
+
+    data class InviteJoinLink(
+        val roomCode: String,
+        val hostIp: String,
+        val port: Int,
+        val ref: String
+    )
 
     data class RoomQrPayload(
         val roomCode: String,
@@ -158,12 +168,54 @@ object RoomQrCodec {
         return runCatching { InetAddress.getByAddress(bBytes) }.getOrNull()
     }
 
+    fun encodeInviteUrl(hostIp: String, port: Int = Constants.HTTP_SIDECAR_PORT): String {
+        val cleanIp = hostIp.trim()
+        return "http://$cleanIp:$port/get"
+    }
+
+    fun encodeJoinDeepLink(
+        roomCode: String,
+        hostIp: String = "",
+        port: Int = Constants.TCP_CONTROL_PORT,
+        ref: String = "qr_invite"
+    ): String {
+        val builder = Uri.Builder()
+            .scheme("syncwave")
+            .authority("join")
+            .appendQueryParameter("code", roomCode.trim())
+        if (hostIp.isNotBlank()) {
+            builder.appendQueryParameter("host", hostIp.trim())
+            builder.appendQueryParameter("port", port.toString())
+        }
+        if (ref.isNotBlank()) {
+            builder.appendQueryParameter("ref", ref.trim())
+        }
+        return builder.build().toString()
+    }
+
+    fun parseJoinDeepLink(uri: Uri?): InviteJoinLink? {
+        if (uri == null || uri.scheme != "syncwave" || uri.host != "join") return null
+        val code = uri.getQueryParameter("code")?.trim().orEmpty()
+        if (!Constants.TEAM_CODE_REGEX.matches(code)) return null
+        val host = uri.getQueryParameter("host")?.trim().orEmpty()
+        val port = uri.getQueryParameter("port")?.toIntOrNull() ?: Constants.TCP_CONTROL_PORT
+        val ref = uri.getQueryParameter("ref")?.trim().orEmpty()
+        return InviteJoinLink(roomCode = code, hostIp = host, port = port, ref = ref)
+    }
+
     fun generateQrBitmap(payload: String, sizePx: Int = 512): Bitmap? {
+        return renderQrBitmap(payload, sizePx, Color.parseColor("#1F1F1F"))
+    }
+
+    fun generateInviteQrBitmap(inviteUrl: String, sizePx: Int = 512): Bitmap? {
+        return renderQrBitmap(inviteUrl, sizePx, Color.parseColor("#D94836"))
+    }
+
+    private fun renderQrBitmap(payload: String, sizePx: Int, darkInk: Int): Bitmap? {
         return runCatching {
             val hints = mapOf(EncodeHintType.MARGIN to 1)
             val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
             val pixels = IntArray(sizePx * sizePx)
-            val darkInk = Color.parseColor("#1F1F1F")
             val bg = Color.parseColor("#FFFFFF")
             for (y in 0 until sizePx) {
                 val offset = y * sizePx

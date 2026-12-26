@@ -72,14 +72,17 @@
 **Pending Physical Hardware Verification:**
 - ⏳ Dual-phone physical speaker-to-mic acoustic test (< 5 ms field confirmation)
 
-### ⏳ Phase 12: v4.1.0 — Offline Virality (0% complete)
+### 🟢 Phase 12: v4.1.0 — Offline Virality (96% complete — Code Complete, Physical Sideload Stopwatch Check Pending)
 **Goal:** Effortless offline installation
 
-**Key Features:**
-- APK self-hosting on :45457 server
-- "Invite Friend (No Internet)" QR code
-- <30s complete offline install flow
-- Viral loop celebration UX
+**Completed:**
+- ✅ `ApkShareManager` & extended `:45457/get` server (`/get`, `/get/apk` with `206 Range` + ABI matching + SHA-256, `/get/sha256`, `/get/status.json`, 403 audio isolation when invite-only)
+- ✅ Distinct Coral-ink `"Invite Friend (No App Needed)"` QR, offline landing HTML & `"Downloaded? Open SyncWave"` (`syncwave://join`) deep link
+- ✅ Opt-in `assets/apks/` extraction + `stageOfflineShareApk` Gradle task alongside 0-bloat `sourceDir` self-hosting (`arm64-v8a` stays `< 5 MB`)
+- ✅ Live Host transfer progress bar, spring celebration animation & privacy-safe `via_invite` counter
+
+**Pending Physical Hardware Verification:**
+- ⏳ Live 2-phone Chrome APK sideload & `<30s` stopwatch verification
 
 ### ⏳ Phase 13: v4.2.0 — Category Leadership (0% complete)
 **Goal:** Public launch & community building
@@ -101,7 +104,7 @@ Network clock sync alone isn't enough. Real hardware delays vary 20-250ms. We so
 - Output-type awareness
 - <5ms acoustic alignment target
 
-**Status:** ⏳ Design phase
+**Status:** 🟢 Code & DSP complete (hardware field verification pending)
 
 ### 2. Offline APK Sharing (Phase 12) — Viral Growth 🔥
 Every offline app dies at "wait, I need internet to download it." We fix this:
@@ -109,14 +112,14 @@ Every offline app dies at "wait, I need internet to download it." We fix this:
 - QR code → browser download → install
 - <30s friend onboarding, zero internet
 
-**Status:** ⏳ Planning
+**Status:** 🟢 Code & loopback HTTP/QR/deep-link verified (field Chrome sideload test pending)
 
 ### 3. Audio Quality & Spatial (Phase 10) — Premium Experience 🎵
 - Opus codec option (64-160 kbps vs current ~48 kbps ADPCM)
 - Stereo zone roles (turn 4 phones into proper stereo)
 - Pass the Mic mode (reuse DJ_TOKEN for voice)
 
-**Status:** 🟡 Opus foundation laid, integration pending
+**Status:** 🟢 Opus, Stereo Roles & Pass the Mic implemented & verified on CI
 
 ### 4. Multi-Brand Reliability (Phase 9) — Zero Dropouts 💪
 Apps die when they stop working after 2 minutes:
@@ -125,7 +128,7 @@ Apps die when they stop working after 2 minutes:
 - One-tap deep-link to fix settings
 - Walk-out/rejoin auto-catch-up
 
-**Status:** 🟡 OEM detection done, integration pending
+**Status:** 🟢 Implemented & verified on CI
 
 ### 5. Proof & Distribution (Phase 8 & 13) — Credibility 📈
 - Real 5-device mixed-OEM benchmarks

@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.syncwave.app.R
 import com.syncwave.app.databinding.ActivitySplashBinding
+import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.PermissionHelper
 
@@ -23,6 +24,7 @@ class SplashActivity : AppCompatActivity() {
     private var launchedTourThisSession = false
     private var waitingForSettingsReturn = false
     private var navigatingAway = false
+    private var pendingInviteLink: RoomQrCodec.InviteJoinLink? = null
 
     private val initialEvalRunnable = Runnable { evaluatePermissions() }
 
@@ -45,6 +47,7 @@ class SplashActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySplashBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        captureDeepLink(intent)
 
         binding.btnGrantPermissions.setOnClickListener {
             mainHandler.removeCallbacks(initialEvalRunnable)
@@ -66,8 +69,13 @@ class SplashActivity : AppCompatActivity() {
         binding.btnOnboardNext.setOnClickListener {
             val code = binding.etOnboardTeamId.text.toString().trim()
             markOnboarded()
+            val invite = pendingInviteLink
             if (Constants.TEAM_CODE_REGEX.matches(code)) {
-                startActivity(Intent(this, MemberJoinActivity::class.java).putExtra("team_code", code))
+                launchMemberJoinFromInviteOrCode(
+                    code = code,
+                    hostIp = if (invite?.roomCode == code) invite.hostIp else "",
+                    viaInvite = invite != null
+                )
             } else {
                 startActivity(Intent(this, MainShellActivity::class.java))
             }
@@ -76,11 +84,41 @@ class SplashActivity : AppCompatActivity() {
 
         binding.tvSkipOnboarding.setOnClickListener {
             markOnboarded()
-            startActivity(Intent(this, MainShellActivity::class.java))
+            val invite = pendingInviteLink
+            if (invite != null) {
+                launchMemberJoinFromInviteOrCode(invite.roomCode, invite.hostIp, viaInvite = true)
+            } else {
+                startActivity(Intent(this, MainShellActivity::class.java))
+            }
             finish()
         }
 
         mainHandler.postDelayed(initialEvalRunnable, 550L)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureDeepLink(intent)
+    }
+
+    private fun captureDeepLink(launchIntent: Intent?) {
+        val parsed = RoomQrCodec.parseJoinDeepLink(launchIntent?.data) ?: return
+        pendingInviteLink = parsed
+        getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(Constants.PREF_JOINED_VIA_INVITE, true)
+            .apply()
+    }
+
+    private fun launchMemberJoinFromInviteOrCode(code: String, hostIp: String, viaInvite: Boolean) {
+        startActivity(
+            Intent(this, MemberJoinActivity::class.java)
+                .putExtra("team_code", code)
+                .putExtra(MemberJoinActivity.EXTRA_DIRECT_HOST_IP, hostIp)
+                .putExtra(MemberJoinActivity.EXTRA_VIA_INVITE, viaInvite)
+                .putExtra(MemberJoinActivity.EXTRA_AUTO_CONNECT, hostIp.isNotBlank())
+        )
     }
 
     override fun onResume() {
@@ -129,11 +167,19 @@ class SplashActivity : AppCompatActivity() {
     private fun showWelcomeOrMain() {
         if (navigatingAway || isFinishing || isDestroyed) return
         val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
+        val invite = pendingInviteLink
         if (!prefs.getBoolean(Constants.PREF_ONBOARDED, false)) {
+            if (invite != null) {
+                binding.etOnboardTeamId.setText(invite.roomCode)
+            }
             binding.onboardingOverlay.visibility = View.VISIBLE
         } else {
             navigatingAway = true
-            startActivity(Intent(this, MainShellActivity::class.java))
+            if (invite != null) {
+                launchMemberJoinFromInviteOrCode(invite.roomCode, invite.hostIp, viaInvite = true)
+            } else {
+                startActivity(Intent(this, MainShellActivity::class.java))
+            }
             finish()
         }
     }

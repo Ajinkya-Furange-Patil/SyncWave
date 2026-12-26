@@ -11,6 +11,7 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -18,6 +19,8 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncwave.app.R
 import com.syncwave.app.databinding.FragmentTeamBinding
+import com.syncwave.app.mesh.ApkShareManager
+import com.syncwave.app.mesh.HttpAudioSidecarServer
 import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.model.PeerDevice
 import com.syncwave.app.model.ShareMode
@@ -42,6 +45,7 @@ class TeamFragment : Fragment(), RefreshableTab {
     private var qrGeneratedAtMs = 0L
     private var suppressSidecarToggle = false
     private var hostSettingsExpanded = false
+    private var activeInviteDialog: WaveyDialogs.InviteDialogHandle? = null
 
     private val qrFreshnessTicker = object : Runnable {
         override fun run() {
@@ -180,6 +184,9 @@ class TeamFragment : Fragment(), RefreshableTab {
             shell.app.meshManager.regenerateHostQr()
             refreshUi()
             Toast.makeText(requireContext(), R.string.qr_regenerated_toast, Toast.LENGTH_SHORT).show()
+        }
+        binding.btnInviteFriends.setOnClickListener {
+            openInviteFriendsModal(shell)
         }
         binding.tvHostNetworkInfo.setOnClickListener {
             showDiagnosticsDialog(shell)
@@ -398,6 +405,18 @@ class TeamFragment : Fragment(), RefreshableTab {
                 val qrBmp = RoomQrCodec.generateQrBitmap(payload, 440)
                 b.ivHostRoomQr.setImageBitmap(qrBmp)
             }
+            val sessionInvites = mesh.friendsJoinedViaInvite
+            val completedApk = shell.coreService?.latestApkDownloadProgress()?.completedDownloads ?: 0
+            if (sessionInvites > 0 || completedApk > 0) {
+                b.tvInviteBadge.visibility = View.VISIBLE
+                b.tvInviteBadge.text = if (sessionInvites > 0) {
+                    "🎉 $sessionInvites friend${if (sessionInvites == 1) "" else "s"} joined via invite"
+                } else {
+                    "APK shared $completedApk time${if (completedApk == 1) "" else "s"} offline"
+                }
+            } else {
+                b.tvInviteBadge.visibility = View.GONE
+            }
             updateQrFreshnessText()
         } else {
             b.cardHostRoomQr.visibility = View.GONE
@@ -519,6 +538,79 @@ class TeamFragment : Fragment(), RefreshableTab {
         }
     }
 
+    private fun openInviteFriendsModal(shell: MainShellActivity) {
+        val ctx = context ?: return
+        val localIp = RoomQrCodec.getLocalIpv4Addresses().firstOrNull()
+        if (localIp.isNullOrBlank()) {
+            WaveyDialogs.showAction(
+                context = ctx,
+                title = "Start Wi-Fi or Hotspot First",
+                message = "Connect both phones to the same Wi-Fi, or tap Instant Hotspot first so your friend can download SyncWave offline.",
+                positiveLabel = getString(R.string.ok_label),
+                negativeLabel = null
+            )
+            return
+        }
+        val svc = shell.coreService
+        if (svc == null) {
+            Toast.makeText(ctx, "Starting server… try again", Toast.LENGTH_SHORT).show()
+            return
+        }
+        svc.apkProgressListener = { prog ->
+            activeInviteDialog?.updateProgress(prog)
+            refreshUi()
+        }
+        svc.setInviteApkServerEnabled(true) { started ->
+            if (!started || _binding == null) {
+                Toast.makeText(ctx, "Could not start offline invite server (:45457)", Toast.LENGTH_SHORT).show()
+                return@setInviteApkServerEnabled
+            }
+            val url = svc.inviteFriendUrl() ?: RoomQrCodec.encodeInviteUrl(localIp)
+            val qrBmp = RoomQrCodec.generateInviteQrBitmap(url, 460)
+            val apkCandidate = ApkShareManager.resolveApkCandidate(ctx.applicationContext)
+            activeInviteDialog?.dismiss()
+            activeInviteDialog = WaveyDialogs.showInviteFriendDialog(
+                context = ctx,
+                inviteUrl = url,
+                qrBitmap = qrBmp,
+                apkCandidate = apkCandidate,
+                initialProgress = svc.latestApkDownloadProgress(),
+                sessionInviteJoins = shell.app.meshManager.friendsJoinedViaInvite,
+                totalInviteJoins = shell.app.meshManager.totalFriendsJoinedViaInvite(),
+                onShareLink = {
+                    val shareText = buildString {
+                        append("Join my SyncWave Room ${shell.app.meshManager.currentTeamCode}!\n")
+                        append("Offline (same Wi-Fi/Hotspot): $url\n")
+                        append("Online fallback: ${Constants.GITHUB_LATEST_RELEASE_URL}")
+                    }
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    }
+                    startActivity(android.content.Intent.createChooser(intent, getString(R.string.invite_share_link)))
+                },
+                onClosed = {
+                    svc.apkProgressListener = null
+                }
+            )
+        }
+    }
+
+    fun onFriendJoinedViaInvite(peerName: String, sessionCount: Int, totalCount: Int) {
+        activeInviteDialog?.onFriendJoinedCelebration(peerName, sessionCount, totalCount)
+        val badge = _binding?.tvInviteBadge ?: return
+        badge.visibility = View.VISIBLE
+        badge.text = getString(R.string.invite_celebrate_fmt, peerName)
+        badge.scaleX = 0.85f
+        badge.scaleY = 0.85f
+        badge.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(420L)
+            .setInterpolator(OvershootInterpolator(2.2f))
+            .start()
+    }
+
     private fun showDiagnosticsDialog(shell: MainShellActivity) {
         val ctx = context ?: return
         WaveyDialogs.showDiagnostics(ctx, shell.app.meshManager.getDiagnosticsReport())
@@ -526,6 +618,9 @@ class TeamFragment : Fragment(), RefreshableTab {
 
     override fun onDestroyView() {
         uiHandler.removeCallbacks(qrFreshnessTicker)
+        activeInviteDialog?.dismiss()
+        activeInviteDialog = null
+        (activity as? MainShellActivity)?.coreService?.apkProgressListener = null
         _binding = null
         super.onDestroyView()
     }

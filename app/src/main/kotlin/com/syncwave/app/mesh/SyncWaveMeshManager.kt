@@ -88,6 +88,7 @@ class SyncWaveMeshManager(
         fun onCalibrationChirpRequested(targetAnchorMs: Long, isSelfPlay: Boolean) {}
         fun onSharedDeviceProfileReceived(profile: DeviceAudioProfile) {}
         fun onDeviceOutputProfileApplied(detailedOutput: DetailedOutputType, offsetMs: Int) {}
+        fun onInviteFriendJoined(peerName: String, sessionInviteCount: Int, totalInviteCount: Int) {}
     }
 
     private data class HostChallengeState(
@@ -103,7 +104,8 @@ class SyncWaveMeshManager(
         val outputType: AudioOutputType,
         val sessionKeys: RoomCrypto.PeerSessionKeys,
         val macH: String,
-        val timeoutRunnable: Runnable
+        val timeoutRunnable: Runnable,
+        val viaInvite: Boolean = false
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -207,6 +209,15 @@ class SyncWaveMeshManager(
     var lastAcousticConfidence: Float = 0f
     @Volatile
     var lastAcousticMeasuredMs: Int = 0
+
+    @Volatile
+    var friendsJoinedViaInvite: Int = 0
+        private set
+
+    fun totalFriendsJoinedViaInvite(): Int {
+        return context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(Constants.PREF_TOTAL_INVITE_JOINS, 0)
+    }
 
     @Volatile
     var localZoneRole: SpatialZoneRole = SpatialZoneRole.fromNameOrDefault(
@@ -414,7 +425,8 @@ class SyncWaveMeshManager(
             deviceName = pending.deviceName,
             outputType = pending.outputType,
             sessionKeys = pending.sessionKeys,
-            macH = pending.macH
+            macH = pending.macH,
+            viaInvite = pending.viaInvite
         )
     }
 
@@ -424,6 +436,7 @@ class SyncWaveMeshManager(
         reuseExistingSession: Boolean = false
     ) {
         stopSession(broadcastEnd = false)
+        friendsJoinedViaInvite = 0
         isHost = true
         currentTeamCode = teamCode
         localMemberEndpointId = DjTokenManager.ANCHOR_ID
@@ -595,17 +608,21 @@ class SyncWaveMeshManager(
         scheduleStabilityMonitoring()
     }
 
-    fun startJoiningFromQr(qrPayload: String, deviceName: String = localDisplayName()): String? {
+    fun startJoiningFromQr(
+        qrPayload: String,
+        deviceName: String = localDisplayName(),
+        passcode: String = ""
+    ): String? {
         val parsed = RoomQrCodec.parse(qrPayload) ?: return null
         stopSession(broadcastEnd = false)
         suppressAutoRejoin = false
         isHost = false
         currentTeamCode = parsed.roomCode
         joinQrSecret = parsed.roomSecret
-        joinPasscode = ""
+        joinPasscode = passcode.trim()
         savedRejoinRoomCode = parsed.roomCode
         savedRejoinQrPayload = qrPayload
-        savedRejoinPasscode = ""
+        savedRejoinPasscode = joinPasscode
         savedRejoinDeviceName = deviceName
         localMemberEndpointId = ""
         hostDisplayName = ""
@@ -792,6 +809,9 @@ class SyncWaveMeshManager(
             setLocalZoneRole(role, persist = true)
             broadcastRoomRoster()
             notifyPeers()
+            if (viaInvite) {
+                recordInviteReferralAccepted(deviceName)
+            }
             return
         }
         verifiedPeers[endpointId]?.let { existing ->
@@ -805,6 +825,9 @@ class SyncWaveMeshManager(
             transport.sendControlPacket(endpointId, pkt.toUtf8Bytes())
             broadcastRoomRoster()
             notifyPeers()
+            if (viaInvite) {
+                recordInviteReferralAccepted(deviceName)
+            }
         }
     }
 
@@ -1524,6 +1547,8 @@ class SyncWaveMeshManager(
         memberPubM = pubM
         memberSessionKeys = keys
 
+        val viaInviteFlag = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(Constants.PREF_JOINED_VIA_INVITE, false)
         val authPkt = buildPacket(
             ControlPacket.TYPE_HANDSHAKE_AUTH,
             JSONObject().apply {
@@ -1534,6 +1559,9 @@ class SyncWaveMeshManager(
                 put("ecdh_pub_m", pubM)
                 put("auth_kind", kind.name)
                 put("mac_m", macM)
+                if (viaInviteFlag) {
+                    put("via_invite", true)
+                }
             }
         )
         transport.sendControlPacket(endpointId, authPkt.toUtf8Bytes())
@@ -1607,6 +1635,7 @@ class SyncWaveMeshManager(
         authKey.fill(0)
 
         val devName = payload.optString("device_name", "Peer")
+        val viaInvite = payload.optBoolean("via_invite", false)
         val outType = runCatching {
             AudioOutputType.valueOf(payload.optString("output_type", "SPEAKER"))
         }.getOrDefault(AudioOutputType.SPEAKER)
@@ -1623,7 +1652,8 @@ class SyncWaveMeshManager(
                 outputType = outType,
                 sessionKeys = sessionKeys,
                 macH = macH,
-                timeoutRunnable = timeout
+                timeoutRunnable = timeout,
+                viaInvite = viaInvite
             )
             mainHandler.postDelayed(timeout, Constants.ADMISSION_REQUEST_TIMEOUT_MS)
             mainHandler.post {
@@ -1634,7 +1664,7 @@ class SyncWaveMeshManager(
             return
         }
 
-        completeHostAdmission(endpointId, devName, outType, sessionKeys, macH)
+        completeHostAdmission(endpointId, devName, outType, sessionKeys, macH, viaInvite)
     }
 
     private fun completeHostAdmission(
@@ -1642,7 +1672,8 @@ class SyncWaveMeshManager(
         deviceName: String,
         outputType: AudioOutputType,
         sessionKeys: RoomCrypto.PeerSessionKeys,
-        macH: String
+        macH: String,
+        viaInvite: Boolean = false
     ) {
         val audioKey = roomAudioKey ?: RoomCrypto.generateRoomAudioKey().also { roomAudioKey = it }
         val encNonce = RoomCrypto.randomBytes(ChaCha20Poly1305.NONCE_BYTES)
@@ -1700,6 +1731,9 @@ class SyncWaveMeshManager(
             updateNativePeerTargets()
             broadcastRoomRoster()
             notifyPeers()
+            if (viaInvite) {
+                recordInviteReferralAccepted(deviceName)
+            }
 
             dbExecutor.execute {
                 sessionDao.updatePeakPeerCount(currentSessionId, verifiedPeers.size)
@@ -2279,6 +2313,21 @@ class SyncWaveMeshManager(
     internal fun simulateWifiReturnForTest(network: Network) {
         awaitingWifiReturn = true
         wifiObserver.onWifiAvailable(network)
+    }
+
+    private fun recordInviteReferralAccepted(deviceName: String) {
+        val sessionInvites = ++friendsJoinedViaInvite
+        val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        val totalInvites = prefs.getInt(Constants.PREF_TOTAL_INVITE_JOINS, 0) + 1
+        prefs.edit().putInt(Constants.PREF_TOTAL_INVITE_JOINS, totalInvites).apply()
+        mainHandler.post {
+            listener?.onInviteFriendJoined(deviceName, sessionInvites, totalInvites)
+        }
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun recordInviteJoinForTest(peerName: String) {
+        recordInviteReferralAccepted(peerName)
     }
 
     @androidx.annotation.VisibleForTesting

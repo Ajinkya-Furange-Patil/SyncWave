@@ -29,6 +29,7 @@ import com.syncwave.app.audio.NativeAudioBridge
 import com.syncwave.app.cap.AudioSourceMonitor
 import com.syncwave.app.cap.MicCaptureEngine
 import com.syncwave.app.cap.UniversalCaptureEngine
+import com.syncwave.app.mesh.ApkShareManager
 import com.syncwave.app.mesh.DjTokenManager
 import com.syncwave.app.mesh.HttpAudioSidecarServer
 import com.syncwave.app.mesh.RoomQrCodec
@@ -74,6 +75,13 @@ class SyncWaveCoreService : Service() {
     var isHttpSidecarEnabled: Boolean = false
         private set
 
+    @Volatile
+    var isInviteServerEnabled: Boolean = false
+        private set
+
+    @Volatile
+    var apkProgressListener: ((HttpAudioSidecarServer.ApkDownloadProgress) -> Unit)? = null
+
     private var currentStatusText = "SyncWave Ready"
     private var isForegroundActive = false
 
@@ -108,6 +116,9 @@ class SyncWaveCoreService : Service() {
     override fun onCreate() {
         super.onCreate()
         app = application as SyncWaveApplication
+        sidecarExecutor.execute {
+            runCatching { ApkShareManager.extractBundledApksIfNeeded(applicationContext) }
+        }
         localPlayer = LocalPlayerController(this, app.meshManager.clockSync).apply {
             onErrorCallback = { msg ->
                 mainHandler.post {
@@ -370,20 +381,49 @@ class SyncWaveCoreService : Service() {
 
     fun setHttpSidecarEnabled(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) {
         isHttpSidecarEnabled = enabled
+        syncHttpServerState {
+            onResult?.invoke(isHttpSidecarEnabled)
+        }
+    }
+
+    fun setInviteApkServerEnabled(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) {
+        isInviteServerEnabled = enabled
+        syncHttpServerState {
+            onResult?.invoke(isInviteServerEnabled)
+        }
+    }
+
+    private fun syncHttpServerState(onDone: (() -> Unit)? = null) {
+        val wantAudio = isHttpSidecarEnabled
+        val wantInvite = isInviteServerEnabled
         sidecarExecutor.execute {
-            if (enabled) {
-                val server = httpSidecar ?: HttpAudioSidecarServer(Constants.HTTP_SIDECAR_PORT).also {
-                    httpSidecar = it
-                }
-                server.roomCode = app.meshManager.currentTeamCode
-                server.sourceLabel = sourceMonitor.currentSourceLabel
-                val started = server.start()
-                isHttpSidecarEnabled = started
-                mainHandler.post { onResult?.invoke(started) }
-            } else {
+            if (!wantAudio && !wantInvite) {
                 httpSidecar?.stop()
-                mainHandler.post { onResult?.invoke(false) }
+                mainHandler.post { onDone?.invoke() }
+                return@execute
             }
+            val server = httpSidecar ?: HttpAudioSidecarServer(Constants.HTTP_SIDECAR_PORT).also {
+                httpSidecar = it
+            }
+            server.roomCode = app.meshManager.currentTeamCode
+            server.sourceLabel = sourceMonitor.currentSourceLabel
+            server.hostJoinIp = RoomQrCodec.getLocalIpv4Addresses().firstOrNull().orEmpty()
+            server.audioStreamEnabled = wantAudio
+            server.apkShareEnabled = true
+            server.apkProvider = { abi, ua ->
+                ApkShareManager.resolveApkCandidate(applicationContext, abi, ua)
+            }
+            server.onApkDownloadProgress = { prog ->
+                mainHandler.post { apkProgressListener?.invoke(prog) }
+            }
+            // Pre-warm APK SHA-256 digest on background executor so opening the dialog is instant
+            runCatching { ApkShareManager.resolveApkCandidate(applicationContext) }
+            val started = server.start()
+            if (!started) {
+                isHttpSidecarEnabled = false
+                isInviteServerEnabled = false
+            }
+            mainHandler.post { onDone?.invoke() }
         }
     }
 
@@ -392,6 +432,17 @@ class SyncWaveCoreService : Service() {
         val ip = RoomQrCodec.getLocalIpv4Addresses().firstOrNull() ?: return null
         val port = httpSidecar?.boundPort?.takeIf { it > 0 } ?: Constants.HTTP_SIDECAR_PORT
         return "http://$ip:$port/"
+    }
+
+    fun inviteFriendUrl(): String? {
+        if (!isInviteServerEnabled && !isHttpSidecarEnabled) return null
+        val ip = RoomQrCodec.getLocalIpv4Addresses().firstOrNull() ?: return null
+        val port = httpSidecar?.boundPort?.takeIf { it > 0 } ?: Constants.HTTP_SIDECAR_PORT
+        return RoomQrCodec.encodeInviteUrl(ip, port)
+    }
+
+    fun latestApkDownloadProgress(): HttpAudioSidecarServer.ApkDownloadProgress? {
+        return httpSidecar?.snapshotDownloadProgress()
     }
 
     fun latestLivePeakRms(): Int {
@@ -468,6 +519,7 @@ class SyncWaveCoreService : Service() {
 
     fun stopAllAndSelf(notifyUi: Boolean = false) {
         stopLocalHeartbeatLoop()
+        isInviteServerEnabled = false
         setHttpSidecarEnabled(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             captureEngine?.stopCapture()
