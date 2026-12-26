@@ -25,7 +25,6 @@ else()
     FetchContent_Declare(
         opus
         URL https://github.com/xiph/opus/archive/refs/tags/v1.5.2.tar.gz
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
     FetchContent_MakeAvailable(opus)
 endif()
