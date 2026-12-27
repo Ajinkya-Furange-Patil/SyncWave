@@ -88,6 +88,7 @@
 **Goal:** Public launch, reproducible F-Droid packaging, verified signed `v4.2.0` & `v4.2.1` APKs, and real-device UX hardening
 
 **Completed:**
+- ✅ Recorded first verified 2-phone hardware telemetry (`Samsung Host ↔ Redmi 22041219I HyperOS` in [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md): `15–18 ms` RTT, `0–7 ms` live sync skew, `8 / 7,382` = `0.11%` RX loss recovered to `0.0%` via `120 ms` adaptive jitter, `129.29 MB` PSS)
 - ✅ Upgraded `README.md`, [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md), [`docs/WIRE_PROTOCOL.md`](./docs/WIRE_PROTOCOL.md), [`docs/RELEASE_NOTES_v4.2.0.md`](./docs/RELEASE_NOTES_v4.2.0.md), and [`docs/RELEASE_NOTES_v4.2.1.md`](./docs/RELEASE_NOTES_v4.2.1.md)
 - ✅ Shipped `v4.2.1` (`Build 24`): Host/peer avatars & names in Room tab, non-repeating OEM battery prompt, non-sticky DJ banner + QR restoration, single dynamic Play/Pause & Stop + Host Pause-All approval (`TYPE_PAUSE_ALL_REQUEST`), and atomic `Recent Rooms` / Profile / `Clear All` teardown
 - ✅ Bumped `metadata/com.syncwave.app.yml` (`4.2.1` / `24`, offline `opus v1.5.2` prebuild) and `fastlane/metadata/android/en-US/changelogs/24.txt`

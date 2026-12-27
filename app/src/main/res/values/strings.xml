@@ -276,6 +276,11 @@
     <string name="cd_stop_playback">Stop playback</string>
     <string name="battery_already_enabled">Already Enabled</string>
     <string name="room_you_badge_fmt">You: %1$s</string>
+    <string name="app_updates_title">App Updates</string>
+    <string name="app_updates_sub_default_fmt">Installed: v%1$s • Tap to check GitHub Releases</string>
+    <string name="app_updates_sub_available_fmt">New version %1$s available • Tap to update</string>
+    <string name="app_updates_sub_uptodate_fmt">Up to date • v%1$s</string>
+    <string name="app_updates_badge_new">NEW</string>
 
     <!-- Accessibility Descriptions -->
     <string name="cd_play_pause_track">Play or Pause Song</string>

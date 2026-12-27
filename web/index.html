@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SyncWave — Download Latest Offline Audio Mesh APK</title>
+  <meta name="description" content="Download the latest signed SyncWave Android APK directly from GitHub Releases. Synchronize up to 8 phones over Wi-Fi or Hotspot with zero internet or accounts." />
+  <meta name="theme-color" content="#EB5A47" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="SyncWave Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="32" height="32">
+            <path d="M32 6C37 6 40 12 45 14C50 16 56 15 58 20C60 25 55 30 55 35C55 40 60 45 57 50C54 55 48 53 43 56C38 59 35 62 30 60C25 58 22 54 17 53C12 52 7 51 6 46C5 41 10 36 10 31C10 26 6 21 9 16C12 11 18 13 23 10C28 7 27 6 32 6Z" fill="#EB5A47" stroke="#1F1F1F" stroke-width="2.5"/>
+            <circle cx="25" cy="30" r="3.5" fill="#FFFFFF"/><circle cx="39" cy="30" r="3.5" fill="#FFFFFF"/>
+            <circle cx="25" cy="30" r="1.8" fill="#1F1F1F"/><circle cx="39" cy="30" r="1.8" fill="#1F1F1F"/>
+            <path d="M25 40Q32 45 39 40" fill="none" stroke="#1F1F1F" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">SyncWave</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#downloads">Downloads</a>
+        <a href="#changelog">What's New</a>
+        <a href="#install">How to Install</a>
+        <a href="https://github.com/Ajinkya-Furange-Patil/SyncWave" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero card">
+      <div class="hero-left">
+        <div class="pill-row">
+          <span id="versionBadge" class="pill pill-coral">Syncing latest release…</span>
+          <span id="dateBadge" class="pill pill-cream">GitHub Releases Live</span>
+        </div>
+        <h1>Play Music Together on Nearby Android Phones</h1>
+        <p class="subtitle">
+          Turn 2–8 nearby phones into one synchronized speaker system or silent headphone party over shared Wi-Fi or Hotspot. <strong>Zero internet data, zero accounts, Apache-2.0 open source.</strong>
+        </p>
+
+        <div class="cta-row">
+          <a id="primaryDownloadBtn" class="btn btn-primary" href="https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest" rel="noopener">
+            Download Latest APK
+          </a>
+          <a id="releasesPageLink" class="btn btn-secondary" href="https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest" target="_blank" rel="noopener">
+            View on GitHub Releases
+          </a>
+        </div>
+
+        <p id="deviceHint" class="hint-text">Checking recommended Android ABI for this device…</p>
+        <p id="syncStatus" class="sync-status" aria-live="polite"></p>
+      </div>
+
+      <div class="hero-right">
+        <div class="qr-card">
+          <div class="qr-badge">Open This Page on Any Phone</div>
+          <div id="qrTarget" class="qr-box" aria-label="Download page QR code"></div>
+          <p class="qr-caption">Point another phone's camera at this QR code to open the download page directly.</p>
+          <button id="refreshBtn" class="btn-link" type="button">Refresh from GitHub</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="downloads" class="section">
+      <div class="section-head">
+        <h2>Signed APK Builds</h2>
+        <span id="checksumNote" class="muted">Verified SHA-256 checksums synced automatically from GitHub Releases</span>
+      </div>
+      <div id="apkGrid" class="apk-grid">
+        <article class="card apk-skeleton">
+          <h3>Loading latest signed APK assets…</h3>
+          <p>Fetching release metadata from GitHub API.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="highlights">
+      <article class="card pastel-sky">
+        <h3>Local Songs &amp; Live Any App</h3>
+        <p>Sync local <code>.mp3</code> / <code>.wav</code> tracks cleanly or share live sound from YouTube, Spotify, Reels, or browsers with Android 10+.</p>
+      </article>
+      <article class="card pastel-mint">
+        <h3>Opus HD, Stereo &amp; Mic Turns</h3>
+        <p>Choose Standard ADPCM or bundled <strong>libopus 1.5.2</strong>, assign Left/Right/Mono speaker zones, or pass the turn &amp; mic seamlessly.</p>
+      </article>
+      <article class="card pastel-amber">
+        <h3>Acoustic Chirp &amp; Silent Disco</h3>
+        <p>Auto-align Bluetooth/speaker timing with 1–4 kHz sound calibration, save per-headphone profiles, or invite friends completely offline via <code>:45457/get</code>.</p>
+      </article>
+    </section>
+
+    <section id="changelog" class="section card">
+      <div class="section-head">
+        <h2>What's New in <span id="notesVersion">Latest Release</span></h2>
+        <a id="tagLink" class="btn-link" href="https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest" target="_blank" rel="noopener">Full Release Notes ›</a>
+      </div>
+      <div id="releaseNotes" class="release-notes">Loading release notes…</div>
+    </section>
+
+    <section id="install" class="section card">
+      <h2>3-Step Android Installation</h2>
+      <ol class="install-steps">
+        <li>Tap <strong>Download Latest APK</strong> above (if unsure which chip your phone uses, choose <code>app-universal-release.apk</code>).</li>
+        <li>Open the downloaded <code>.apk</code> file. If Android prompts once for your browser, allow <em>Install unknown apps</em>.</li>
+        <li>Install SyncWave, open it on both phones on the same Wi-Fi or Hotspot, and scan the Host Room QR code.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p>
+      <strong>SyncWave</strong> • Apache-2.0 Open Source •
+      <a href="https://github.com/Ajinkya-Furange-Patil/SyncWave" target="_blank" rel="noopener">Source Repository</a> •
+      <a href="https://github.com/Ajinkya-Furange-Patil/SyncWave/blob/main/SECURITY.md" target="_blank" rel="noopener">Security &amp; Permissions</a>
+    </p>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

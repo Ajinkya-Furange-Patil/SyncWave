@@ -843,8 +843,10 @@ object WaveyDialogs {
             tvDownloadStatus.text = when {
                 prog.activeDownloads > 0 ->
                     "Sending SyncWave (${prog.abiLabel}) • ${prog.percent}%"
+                prog.qrDownloadsCompleted > 0 ->
+                    "QR APK downloaded (${prog.qrDownloadsCompleted}x)! Waiting for friend to tap Open SyncWave…"
                 prog.completedDownloads > 0 ->
-                    "APK sent (${prog.completedDownloads}x)! Waiting for friend to tap Open SyncWave…"
+                    "APK sent via link! Waiting for friend to tap Open SyncWave…"
                 else ->
                     dialog.context.getString(R.string.invite_waiting_scan)
             }
@@ -1038,6 +1040,87 @@ object WaveyDialogs {
             R.color.sw_pastel_amber,
             onAskHostPauseAll
         )
+
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showAppUpdateDialog(
+        context: Context,
+        result: com.syncwave.app.util.AppUpdateChecker.UpdateCheckResult?,
+        currentVersion: String,
+        autoCheckEnabled: Boolean,
+        onToggleAutoCheck: (Boolean) -> Unit,
+        onCheckNow: () -> Unit,
+        onDownloadUrl: (String) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        val hasUpdate = result?.status == com.syncwave.app.util.AppUpdateChecker.Status.UPDATE_AVAILABLE
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = if (hasUpdate) {
+            "Update Available (${result!!.latestVersion})"
+        } else {
+            "App Updates (v$currentVersion)"
+        }
+        val notesSnippet = result?.releaseNotes?.take(220)?.let {
+            if (it.length >= 220) "$it…" else it
+        }.orEmpty()
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = when (result?.status) {
+            com.syncwave.app.util.AppUpdateChecker.Status.UPDATE_AVAILABLE ->
+                "Installed: v$currentVersion • Latest: ${result.latestVersion}\n${notesSnippet.ifBlank { "Tap below to download the latest signed APK from GitHub Releases." }}"
+            com.syncwave.app.util.AppUpdateChecker.Status.UP_TO_DATE ->
+                "You are running the latest version (v$currentVersion)."
+            else ->
+                "Installed: v$currentVersion • Check GitHub Releases when connected to Wi-Fi or mobile data."
+        }
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        fun addButtonCard(label: String, bgRes: Int, boldColor: Int = R.color.sw_text_primary, action: () -> Unit) {
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                cardElevation = 0f
+                strokeWidth = (1.5f * dp).toInt()
+                strokeColor = ContextCompat.getColor(context, R.color.sw_border_subtle)
+                setCardBackgroundColor(ContextCompat.getColor(context, bgRes))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (10f * dp).toInt() }
+            }
+            card.addView(TextView(context).apply {
+                text = label
+                textSize = 14.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(context, boldColor))
+                gravity = Gravity.CENTER
+                setPadding((14f * dp).toInt(), (13f * dp).toInt(), (14f * dp).toInt(), (13f * dp).toInt())
+            })
+            card.setOnClickListener {
+                dialog.dismiss()
+                action()
+            }
+            container.addView(card)
+        }
+
+        if (hasUpdate && result != null) {
+            addButtonCard("Download Update (${result.latestVersion})", R.color.sw_coral_primary, android.R.color.white) {
+                onDownloadUrl(result.downloadUrl)
+            }
+            addButtonCard("View Release Notes", R.color.sw_pastel_sky) {
+                onDownloadUrl(result.releaseUrl)
+            }
+        }
+        addButtonCard("Check GitHub Releases Now", R.color.sw_pastel_mint) {
+            onCheckNow()
+        }
+        addButtonCard(
+            if (autoCheckEnabled) "Auto-Check Online: ON (Tap to turn OFF)" else "Auto-Check Online: OFF (Tap to turn ON)",
+            R.color.sw_cream_bg
+        ) {
+            onToggleAutoCheck(!autoCheckEnabled)
+        }
 
         dialog.show()
         animateEntrance(view, fromBottom = true)

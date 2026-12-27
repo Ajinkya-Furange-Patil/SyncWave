@@ -196,8 +196,8 @@
 ## Phase 13: v4.2.0 — Category Leadership & Launch
 
 ### 13.1 Real Mixed-OEM Benchmarks
-- [ ] ⏳ Test flagship / mid-range / budget phones (Android 12–15 physical matrix)
-- [ ] ⏳ Record empirical metrics (skew, loss, handoff, battery, acoustic)
+- [x] ✅ Recorded first physical Samsung (Host) ↔ Redmi `22041219I` (Xiaomi HyperOS Member) Wi-Fi telemetry & CSV snapshot in `docs/BENCHMARKS.md` (`15–18 ms` RTT, `0–7 ms` skew, `0.11%` cumulative loss across `7,382` RX frames, `129.29 MB` PSS)
+- [ ] ⏳ Test remaining flagship / budget phones (Opus 128 kbps, Instant Hotspot, Local `.mp3`, Android 12–15 physical matrix)
 - [ ] ⏳ Audacity waveform screenshots (`docs/demos/`)
 - [x] ✅ Staged benchmark matrix in `docs/BENCHMARKS.md`
 - [x] ✅ Added benchmark status badge in `README.md`

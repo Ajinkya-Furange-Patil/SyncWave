@@ -90,7 +90,7 @@ Android's Linux kernel (`AID_INET`) blocks **every** `TCP` or `UDP` socket (`EAC
 - [Troubleshooting, OEM Battery Guides & FAQ](./docs/TROUBLESHOOTING.md)
 - [Wire, Discovery & Protocol Versioning Spec (`v3` / `/get`)](./docs/WIRE_PROTOCOL.md)
 - [Security Policy & Threat Model](./SECURITY.md)
-- [Empirical Sync Lab Benchmarks](./docs/BENCHMARKS.md)
+- [Web Download Portal (`web/`)](./web/README.md) • [Empirical Sync Lab Benchmarks](./docs/BENCHMARKS.md)
 - [Documentation Hub (`SRS` / `PRD` / `TRD` / Traceability Matrix)](./docs/README.md)
 - [Release Notes (`v4.2.1` & `v4.2.0`)](./docs/RELEASE_NOTES_v4.2.1.md) • [Full Checklist & Roadmap](./docs/STRATEGIC_ROADMAP.md)
 - [Third-Party Open-Source Licenses](./THIRD_PARTY_LICENSES.md)

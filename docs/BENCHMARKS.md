@@ -36,20 +36,32 @@
 
 ---
 
-## 3. Empirical Physical Device Measurements (60-Second Runs)
+## 3. Empirical Physical Device Measurements (`v4.2.1`)
 
-> **Collection Protocol (executed on final release APK):**
-> 1. Install the same signed release APK (`v4.2.1`) on Device A (Host) and Device B (Member).
-> 2. Pair via **Wi-Fi Router (5 GHz)**, **Mobile Hotspot**, or **Quick Hotspot** using the QR code.
-> 3. Run **Play Any App Sound** for 60s and **Play Song (`.mp3` Track)** for 60s in `Profile -> Sync Speed Check`.
-> 4. Tap **Copy Report** and **Export CSV** cleanly, then paste the measured table rows below and attach CSV logs alongside release artifacts.
+> **Measurement Notes (Zero Fabrication):**
+> - Every value below is transcribed directly from a **physical Samsung (Host) ↔ Redmi `22041219I` (Member, Xiaomi HyperOS)** `SyncWave v4.2.1` live session (`ROOM-9785`, `Wi-Fi Router`, `Live: Music Stream`, `IMA ADPCM`, `Full Stereo`, `Phone Speaker • Offset 64 ms`, `38.0 dB SNR`).
+> - Additional Opus (`0x33`), Hotspot, Local Track `.mp3`, and 5-device matrix rows remain explicitly marked `TBD` until captured cleanly.
 
-| Device Pair | Transport | Audio Mode (Jitter) | Nodes | RTT p50 / p95 | Live Skew \|err\| p50 / p95 | Local Start Delta (Max \|d\|) | Packet Loss % | PSS RAM Avg / Peak |
-|---|---|---|---:|---|---|---|---|---|
-| *Pending two-phone capture* | Wi-Fi 5 GHz | Live AEAD ADPCM (50 ms) | 2 | TBD | TBD | — | TBD | TBD |
-| *Pending two-phone capture* | Wi-Fi 5 GHz | Live AEAD Opus 128 kbps | 2 | TBD | TBD | — | TBD | TBD |
-| *Pending two-phone capture* | Mobile Hotspot | Live AEAD / Pass the Mic | 2 | TBD | TBD | — | TBD | TBD |
-| *Pending two-phone capture* | Wi-Fi 5 GHz | Local Track (N/A) | 2 | TBD | — | TBD | TBD | TBD |
+### 3.1 Measured Summary Table
+
+| Device Pair | Transport | Audio Mode (Jitter) | Nodes | RTT (Observed / Spike) | Live Skew \|err\| | Packet Loss % | PSS RAM Avg / Observed |
+|---|---|---|---:|---|---|---|---|
+| **Samsung (Host) ↔ Redmi `22041219I` (Member)** | Wi-Fi Router | Live AEAD ADPCM (`50→120 ms Auto`) | 2 | **`15–18 ms`** normal (`146 ms` congestion spike) | **`0–7 ms`** normal (`0 ms` at CSV snapshot; `11–58 ms` transient recovery) | **`0.11%`** cumulative (`8 / 7,382` RX; `0.0%` after auto-jitter `120 ms`) | **`129.29 MB`** (`126.5–151.8 MB` range) |
+| *Pending two-phone capture* | Wi-Fi 5 GHz | Live AEAD Opus 128 kbps | 2 | TBD | TBD | TBD | TBD |
+| *Pending two-phone capture* | Mobile Hotspot | Live AEAD / Pass the Mic | 2 | TBD | TBD | TBD | TBD |
+| *Pending two-phone capture* | Wi-Fi 5 GHz | Local Track `.mp3` | 2 | TBD | TBD (Local `\|d\|`) | TBD | TBD |
+
+### 3.2 Captured Exported CSV Snapshot & Live Telemetry (`Samsung ↔ Redmi 22041219I`, `v4.2.1`)
+
+```csv
+elapsed_s,rtt_ms,theta_ms,live_err_ms,ring_fill_ms,rx_packets,lost_packets,auth_rejects,plc_frames,resample_drops,resample_inserts,hard_snaps,local_drift_ms,local_start_delta_ms,pss_mb,effective_jitter_ms
+0.00,146,-1181892049,0,155,7382,8,0,3186253,3188,8497,275,0,0,129.29,120
+```
+
+- **Key Physical Observations (46s Redmi Screen Recording + CSV Export):**
+  - **Steady-State Wi-Fi Sync (`00:00`–`00:08` & `00:31`–`00:35`):** `Sync Delay (RTT)` measured `15–18 ms` (Strong Signal) with `|live_err_ms| = 0–7 ms` (`Grade A / B`) and `0` lost frames (`5,135 → 5,529` & `6,691 → 6,846` RX packets).
+  - **Congestion Recovery (`AdaptiveJitterController`):** During a real Wi-Fi RTT spike (`146 ms`) and brief loss burst (`24.7% -> 5.4% -> 10.0%`, `8` cumulative lost packets), the auto-jitter cushion stepped up from `80 ms` to **`120 ms`**, restoring `0.0%` windowed loss and converging `|live_err_ms|` back to **`0–3 ms` (`Grade A`)** with `0` blocked-capture faults and `0` `auth_rejects`.
+  - **Real Memory Footprint Note:** Xiaomi HyperOS `Debug.getPss()` on `Redmi 22041219I` measured **`129.29 MB`** (`126.5–151.8 MB` including Android Framework/ART/Oboe/ViewBinding RSS+PSS), documenting an accurate hardware baseline above early native-only `<= 40 MB` estimates.
 
 ---
 
@@ -57,11 +69,11 @@
 
 Record heterogeneous device pairs across OEM battery managers and Android versions (12–15):
 
-| Device Pair / Group | Android Versions | Transport | Clock Skew P95 | Acoustic Chirp Alignment | Offline Sideload (`:45457/get`) | Rejoin Time (Walk-Out) | Dynamic Jitter Range | Notes |
+| Device Pair / Group | Android Versions | Transport | Clock Skew / Live `\|err\|` | Acoustic Chirp Alignment | Offline Sideload (`:45457/get`) | Rejoin Time (Walk-Out) | Dynamic Jitter Range | Notes |
 |---|---|---|---|---|---|---|---|---|
-| *Pixel / Samsung Flagship* | Android 14 / 15 | Wi-Fi 5 GHz | TBD | TBD | TBD | TBD | TBD | Baseline + Grade A check |
-| *Samsung OneUI <-> Xiaomi HyperOS* | Android 13 / 14 | Mobile Hotspot | TBD | TBD | TBD | TBD | TBD | Verify OEM banner fixed sleep |
-| *OnePlus / Moto <-> Redmi / Realme Budget* | Android 12 / 14 | Instant Hotspot | TBD | TBD | TBD | TBD | TBD | Verify 2.4 GHz / adaptive buffer |
+| **Samsung (Host) ↔ Redmi `22041219I` (Xiaomi HyperOS)** | HyperOS / Android 14+ | Wi-Fi Router | **`0–7 ms`** normal (`15–18 ms` RTT; `0 ms` post-recovery CSV) | `Offset 64 ms` active (`Phone Speaker`) | TBD | TBD | **`50–120 ms (Auto)`** | Survived `146 ms` RTT spike (`8/7382 = 0.11%` loss); zero auth/block errors |
+| *Pixel / Samsung Flagship* | Android 14 / 15 | Wi-Fi 5 GHz | TBD | TBD | TBD | TBD | TBD | Baseline + Opus 128 kbps check |
+| *OnePlus / Moto ↔ Redmi / Realme Budget* | Android 12 / 14 | Quick Hotspot | TBD | TBD | TBD | TBD | TBD | Verify 2.4 GHz / adaptive buffer |
 | *4-Phone Stereo Zone Room* | Mixed 12–15 | Shared Wi-Fi | TBD | TBD | — | — | TBD | `LEFT`/`RIGHT`/`BOOST` + `DJ_TOKEN` handoff latency |
 
 ---

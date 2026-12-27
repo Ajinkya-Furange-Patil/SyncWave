@@ -1,0 +1,325 @@
+:root {
+  --coral: #EB5A47;
+  --coral-dark: #D94836;
+  --cream: #FAF5EC;
+  --surface: #FFFFFF;
+  --border: #E6DFD3;
+  --text: #1F1F1F;
+  --muted: #6B6660;
+  --sky: #E7F2FE;
+  --mint: #E4F5E9;
+  --amber: #FEF4D7;
+  --ready: #2E9E5B;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--cream);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+code {
+  background: #F3ECE0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.9em;
+}
+
+.container {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(250, 245, 236, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  gap: 16px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text);
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.nav-links {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.nav-links a:hover { color: var(--coral-dark); }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 24px;
+}
+
+.hero {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: 1.35fr 0.9fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.pill-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pill-coral { background: var(--coral); color: #FFF; }
+.pill-cream { background: var(--cream); border: 1px solid var(--border); color: var(--text); }
+
+h1 {
+  margin: 0 0 10px;
+  font-size: clamp(1.7rem, 3.2vw, 2.35rem);
+  line-height: 1.15;
+}
+
+.subtitle {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 1.02rem;
+}
+
+.cta-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 22px;
+  border-radius: 999px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--coral); color: #FFF; }
+.btn-primary:hover { background: var(--coral-dark); }
+.btn-secondary { background: var(--cream); color: var(--text); border: 1px solid var(--border); }
+
+.hint-text {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.sync-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ready);
+  font-weight: 600;
+}
+
+.qr-card {
+  background: var(--cream);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  text-align: center;
+}
+
+.qr-badge {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--coral-dark);
+  margin-bottom: 10px;
+}
+
+.qr-box {
+  width: 176px;
+  height: 176px;
+  margin: 0 auto 10px;
+  background: #FFF;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.qr-caption {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--coral-dark);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-decoration: none;
+  padding: 4px 6px;
+}
+
+.section { margin-top: 24px; }
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.section-head h2 { margin: 0; font-size: 1.35rem; }
+.muted { color: var(--muted); font-size: 0.88rem; }
+
+.apk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.apk-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.apk-card.recommended {
+  border-color: var(--coral);
+  box-shadow: 0 6px 20px rgba(235, 90, 71, 0.12);
+}
+
+.apk-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--cream);
+  margin-bottom: 6px;
+}
+
+.apk-card.recommended .apk-tag {
+  background: var(--coral);
+  color: #FFF;
+}
+
+.apk-title {
+  margin: 0;
+  font-size: 1.05rem;
+  word-break: break-word;
+}
+
+.apk-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.sha-box {
+  background: #F6F1E9;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.sha-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.highlights {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+
+.highlights h3 { margin: 0 0 6px; font-size: 1.08rem; }
+.highlights p { margin: 0; font-size: 0.92rem; color: #3A3632; }
+.pastel-sky { background: var(--sky); }
+.pastel-mint { background: var(--mint); }
+.pastel-amber { background: var(--amber); }
+
+.release-notes {
+  white-space: pre-wrap;
+  font-size: 0.94rem;
+  color: #2E2B28;
+  background: var(--cream);
+  border-radius: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+}
+
+.install-steps {
+  margin: 10px 0 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.footer {
+  text-align: center;
+  padding: 28px 20px 36px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.footer a { color: var(--coral-dark); text-decoration: none; font-weight: 600; }
+
+@media (max-width: 780px) {
+  .hero { grid-template-columns: 1fr; }
+}

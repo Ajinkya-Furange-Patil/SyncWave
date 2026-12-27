@@ -41,7 +41,8 @@ SyncWave secures local multi-device audio sessions without external servers or P
 
 ## 3. Why `android.permission.INTERNET` & On-Demand `RECORD_AUDIO` Are Declared
 
-- SyncWave opens **zero** cloud, telemetry, or internet connections. `android.permission.INTERNET` is required by Android's Linux kernel (`AID_INET`) solely to permit opening local TCP (`45455`), UDP (`45454`/`45456`), HTTP LAN sidecar (`45457`), and mDNS (`NsdManager`) sockets over Wi-Fi / Mobile Hotspot / Quick Hotspot.
+- SyncWave runs **zero** cloud relays, user accounts, or analytics. Audio rooms and peer discovery operate 100% over your local Wi-Fi or Hotspot (`TCP 45455`, `UDP 45454`/`45456`, HTTP `:45457`, and mDNS `NsdManager`).
+- `android.permission.INTERNET` is declared primarily because Android's Linux kernel (`AID_INET`) blocks all local `TCP`/`UDP` sockets without it, and also powers the optional **Profile -> App Updates** check against GitHub's public `api.github.com` `/releases/latest` endpoint (configurable ON/OFF by the user, skipped when offline).
 - `RECORD_AUDIO` is **never** used at startup or in idle background — it is requested strictly on demand only when the user explicitly starts **Pass the Mic** or taps **Auto-Calibrate Sound** (`CalibrationChirp`).
 
 ---

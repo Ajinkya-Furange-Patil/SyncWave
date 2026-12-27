@@ -15,6 +15,7 @@ import java.net.SocketException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -40,7 +41,8 @@ class HttpAudioSidecarServer(
         val totalBytes: Long,
         val percent: Int,
         val abiLabel: String,
-        val remoteHost: String
+        val remoteHost: String,
+        val qrDownloadsCompleted: Int = 0
     )
 
     private data class ParsedHttpRequest(
@@ -58,6 +60,8 @@ class HttpAudioSidecarServer(
     private val clients = CopyOnWriteArrayList<ClientSession>()
     private val apkDownloadsActive = AtomicInteger(0)
     private val apkDownloadsCompleted = AtomicInteger(0)
+    private val qrDownloadsCompleted = AtomicInteger(0)
+    private val recentCompletedTransfers = ConcurrentHashMap<String, Long>()
     private val apkBytesServed = AtomicLong(0L)
     private val apkLastTotalBytes = AtomicLong(0L)
     private val apkLastPercent = AtomicInteger(0)
@@ -180,7 +184,8 @@ class HttpAudioSidecarServer(
             totalBytes = apkLastTotalBytes.get(),
             percent = apkLastPercent.get(),
             abiLabel = apkLastAbiLabel,
-            remoteHost = ""
+            remoteHost = "",
+            qrDownloadsCompleted = qrDownloadsCompleted.get()
         )
     }
 
@@ -210,7 +215,8 @@ class HttpAudioSidecarServer(
                                 requestedAbi = ApkShareManager.detectRequestedAbi(
                                     req.queryParams["abi"],
                                     req.userAgent
-                                )
+                                ),
+                                sourceTag = req.queryParams["src"].orEmpty()
                             )
                             writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
                         } else {
@@ -254,7 +260,8 @@ class HttpAudioSidecarServer(
                         requestedAbi = ApkShareManager.detectRequestedAbi(
                             req.queryParams["abi"],
                             req.userAgent
-                        )
+                        ),
+                        sourceTag = req.queryParams["src"].orEmpty()
                     )
                     writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
                     socket.close()
@@ -286,6 +293,7 @@ class HttpAudioSidecarServer(
                     val json = JSONObject().apply {
                         put("active", snap.activeDownloads)
                         put("completed", snap.completedDownloads)
+                        put("qr_completed", snap.qrDownloadsCompleted)
                         put("bytes_sent", snap.bytesSent)
                         put("total_bytes", snap.totalBytes)
                         put("percent", snap.percent)
@@ -383,12 +391,23 @@ class HttpAudioSidecarServer(
             return
         }
 
+        val isQrDownload = req.queryParams["src"].equals("qr", ignoreCase = true)
+        val reachedFileEnd = !isRange || endByte >= totalLen - 1L
         val remoteHost = socket.inetAddress?.hostAddress.orEmpty()
         apkLastTotalBytes.set(totalLen)
         apkLastAbiLabel = cand.abiLabel
         apkLastPercent.set(0)
         val activeNow = apkDownloadsActive.incrementAndGet()
-        notifyApkProgress(activeNow, apkDownloadsCompleted.get(), 0L, totalLen, 0, cand.abiLabel, remoteHost)
+        notifyApkProgress(
+            activeNow,
+            apkDownloadsCompleted.get(),
+            0L,
+            totalLen,
+            0,
+            cand.abiLabel,
+            remoteHost,
+            qrDownloadsCompleted.get()
+        )
 
         var sentThisRequest = 0L
         var completedCleanly = false
@@ -420,7 +439,8 @@ class HttpAudioSidecarServer(
                             totalBytes = contentLen,
                             percent = pct,
                             abiLabel = cand.abiLabel,
-                            remoteHost = remoteHost
+                            remoteHost = remoteHost,
+                            qrDownloadsCompleted = qrDownloadsCompleted.get()
                         )
                     }
                 }
@@ -431,20 +451,34 @@ class HttpAudioSidecarServer(
             // Client aborted transfer cleanly
         } finally {
             val activeAfter = apkDownloadsActive.decrementAndGet().coerceAtLeast(0)
-            val completedNow = if (completedCleanly) {
+            val fullDownloadFinished = completedCleanly && reachedFileEnd
+            val dedupKey = "$remoteHost|${cand.sha256}|${if (isQrDownload) "qr" else "web"}"
+            val nowMs = System.currentTimeMillis()
+            val prevMs = if (fullDownloadFinished) recentCompletedTransfers.get(dedupKey) else null
+            val shouldCount = fullDownloadFinished && (!isRange || prevMs == null || (nowMs - prevMs) > 10_000L)
+            if (shouldCount) {
+                recentCompletedTransfers[dedupKey] = nowMs
+            }
+            val completedNow = if (shouldCount) {
                 apkLastPercent.set(100)
                 apkDownloadsCompleted.incrementAndGet()
             } else {
                 apkDownloadsCompleted.get()
+            }
+            val qrCompletedNow = if (shouldCount && isQrDownload) {
+                qrDownloadsCompleted.incrementAndGet()
+            } else {
+                qrDownloadsCompleted.get()
             }
             notifyApkProgress(
                 activeDownloads = activeAfter,
                 completedDownloads = completedNow,
                 bytesSent = sentThisRequest,
                 totalBytes = contentLen,
-                percent = if (completedCleanly) 100 else apkLastPercent.get(),
+                percent = if (fullDownloadFinished) 100 else apkLastPercent.get(),
                 abiLabel = cand.abiLabel,
-                remoteHost = remoteHost
+                remoteHost = remoteHost,
+                qrDownloadsCompleted = qrCompletedNow
             )
             runCatching { socket.close() }
         }
@@ -457,7 +491,8 @@ class HttpAudioSidecarServer(
         totalBytes: Long,
         percent: Int,
         abiLabel: String,
-        remoteHost: String
+        remoteHost: String,
+        qrDownloadsCompleted: Int
     ) {
         onApkDownloadProgress?.invoke(
             ApkDownloadProgress(
@@ -467,7 +502,8 @@ class HttpAudioSidecarServer(
                 totalBytes = totalBytes,
                 percent = percent,
                 abiLabel = abiLabel,
-                remoteHost = remoteHost
+                remoteHost = remoteHost,
+                qrDownloadsCompleted = qrDownloadsCompleted
             )
         )
     }
@@ -631,7 +667,8 @@ class HttpAudioSidecarServer(
             roomCode: String,
             hostJoinIp: String,
             candidate: ApkShareManager.ApkCandidate?,
-            requestedAbi: String
+            requestedAbi: String,
+            sourceTag: String = ""
         ): String {
             val cleanCode = roomCode.ifBlank { "" }
             val escapedRoom = escapeHtml(cleanCode.ifBlank { "Party" })
@@ -653,10 +690,11 @@ class HttpAudioSidecarServer(
                 "syncwave://join"
             }
             val deepLinkUrl = escapeHtml(rawDeepLink)
+            val srcQuery = if (sourceTag.equals("qr", ignoreCase = true)) "src=qr" else "src=web"
             val downloadHref = if (requestedAbi != "universal") {
-                "/get/apk?abi=${escapeHtml(requestedAbi)}"
+                "/get/apk?abi=${escapeHtml(requestedAbi)}&$srcQuery"
             } else {
-                "/get/apk"
+                "/get/apk?$srcQuery"
             }
             val githubUrl = escapeHtml(Constants.GITHUB_LATEST_RELEASE_URL)
 

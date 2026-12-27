@@ -121,16 +121,17 @@ class Phase12OfflineViralityTest {
                 assertTrue(resp.contains("403 Forbidden"))
             }
 
-            // 2. /get serves invite landing page with deep link, 3-step guide, SHA-256 & GitHub fallback
+            // 2. /get?src=qr embeds src=qr into the APK link so only QR-initiated downloads count as QR shares
             Socket("127.0.0.1", port).use { sock ->
                 sock.soTimeout = 3000
                 sock.getOutputStream().write(
-                    "GET /get HTTP/1.1\r\nHost: localhost\r\nUser-Agent: Android aarch64\r\n\r\n".toByteArray()
+                    "GET /get?src=qr HTTP/1.1\r\nHost: localhost\r\nUser-Agent: Android aarch64\r\n\r\n".toByteArray()
                 )
                 val html = sock.getInputStream().bufferedReader().readText()
                 assertTrue(html.contains("200 OK"))
                 assertTrue(html.contains("ROOM-4092"))
                 assertTrue(html.contains("Download SyncWave APK"))
+                assertTrue(html.contains("/get/apk?abi=arm64-v8a&amp;src=qr") || html.contains("/get/apk?src=qr") || html.contains("src=qr"))
                 assertTrue(html.contains("Downloaded? Open SyncWave"))
                 assertTrue(html.contains("syncwave://join?code=4092&amp;host=192.168.43.1&amp;port=45455&amp;ref=qr_invite"))
                 assertTrue(html.contains(expectedSha))
@@ -148,10 +149,49 @@ class Phase12OfflineViralityTest {
                 assertEquals(expectedBytes.size.toLong(), obj.getLong("size_bytes"))
             }
 
-            // 4. /get/apk streams full binary with matching SHA-256 and progress events
+            // 4. Mid-file Range probe does NOT increment completedDownloads or qrDownloadsCompleted
+            Socket("127.0.0.1", port).use { sock ->
+                sock.soTimeout = 3000
+                sock.getOutputStream().write(
+                    "GET /get/apk?src=qr HTTP/1.1\r\nHost: localhost\r\nRange: bytes=4-19\r\n\r\n".toByteArray()
+                )
+                val input = sock.getInputStream()
+                val hdr = StringBuilder()
+                while (!hdr.endsWith("\r\n\r\n")) {
+                    val b = input.read()
+                    assertTrue(b >= 0)
+                    hdr.append(b.toChar())
+                }
+                val hdrStr = hdr.toString()
+                assertTrue(hdrStr.contains("206 Partial Content"))
+                assertTrue(hdrStr.contains("Content-Range: bytes 4-19/${expectedBytes.size}"))
+                val slice = input.readBytes()
+                assertArrayEquals(expectedBytes.copyOfRange(4, 20), slice)
+            }
+            assertEquals(0, server.snapshotDownloadProgress().completedDownloads)
+            assertEquals(0, server.snapshotDownloadProgress().qrDownloadsCompleted)
+
+            // 5. Full non-QR web download increments completedDownloads but NOT qrDownloadsCompleted
             Socket("127.0.0.1", port).use { sock ->
                 sock.soTimeout = 4000
-                sock.getOutputStream().write("GET /get/apk HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+                sock.getOutputStream().write("GET /get/apk?src=web HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+                val input = sock.getInputStream()
+                val hdr = StringBuilder()
+                while (!hdr.endsWith("\r\n\r\n")) {
+                    val b = input.read()
+                    assertTrue(b >= 0)
+                    hdr.append(b.toChar())
+                }
+                val body = input.readBytes()
+                assertArrayEquals(expectedBytes, body)
+            }
+            assertEquals(1, server.snapshotDownloadProgress().completedDownloads)
+            assertEquals(0, server.snapshotDownloadProgress().qrDownloadsCompleted)
+
+            // 6. Full QR download (/get/apk?src=qr) streams valid binary and increments qrDownloadsCompleted
+            Socket("127.0.0.1", port).use { sock ->
+                sock.soTimeout = 4000
+                sock.getOutputStream().write("GET /get/apk?src=qr HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
                 val input = sock.getInputStream()
                 val hdr = StringBuilder()
                 while (!hdr.endsWith("\r\n\r\n")) {
@@ -167,35 +207,16 @@ class Phase12OfflineViralityTest {
                 val body = input.readBytes()
                 assertArrayEquals(expectedBytes, body)
             }
-            assertTrue(events.any { it.completedDownloads == 1 && it.percent == 100 })
+            assertTrue(events.any { it.completedDownloads == 2 && it.qrDownloadsCompleted == 1 && it.percent == 100 })
 
-            // 5. /get/apk supports HTTP Range (206 Partial Content) for Android DownloadManager resume
-            Socket("127.0.0.1", port).use { sock ->
-                sock.soTimeout = 3000
-                sock.getOutputStream().write(
-                    "GET /get/apk HTTP/1.1\r\nHost: localhost\r\nRange: bytes=4-19\r\n\r\n".toByteArray()
-                )
-                val input = sock.getInputStream()
-                val hdr = StringBuilder()
-                while (!hdr.endsWith("\r\n\r\n")) {
-                    val b = input.read()
-                    assertTrue(b >= 0)
-                    hdr.append(b.toChar())
-                }
-                val hdrStr = hdr.toString()
-                assertTrue(hdrStr.contains("206 Partial Content"))
-                assertTrue(hdrStr.contains("Content-Range: bytes 4-19/${expectedBytes.size}"))
-                val slice = input.readBytes()
-                assertArrayEquals(expectedBytes.copyOfRange(4, 20), slice)
-            }
-
-            // 6. /get/status.json reflects completed transfers
+            // 7. /get/status.json reflects completed & verified QR transfers
             Socket("127.0.0.1", port).use { sock ->
                 sock.soTimeout = 3000
                 sock.getOutputStream().write("GET /get/status.json HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
                 val jsonBody = sock.getInputStream().bufferedReader().readText().substringAfter("\r\n\r\n")
                 val statusObj = JSONObject(jsonBody)
-                assertTrue(statusObj.getInt("completed") >= 2)
+                assertEquals(2, statusObj.getInt("completed"))
+                assertEquals(1, statusObj.getInt("qr_completed"))
             }
         } finally {
             server.stop()

@@ -79,7 +79,7 @@ class InfoPageActivity : AppCompatActivity() {
         root.addView(
             buildSectionCard(
                 title = "2. Permissions We Request & Why",
-                body = "• Network & Wi-Fi Sockets (INTERNET, CHANGE_WIFI_MULTICAST_STATE, CHANGE_NETWORK_STATE): Required by Android OS at the kernel level to open local TCP/UDP sockets, discover peers via mDNS (NsdManager), serve offline friend invites (:45457/get), and bind local 'no-internet' Hotspot connections. SyncWave never contacts external internet servers.\n" +
+                body = "• Network & Wi-Fi Sockets (INTERNET, CHANGE_WIFI_MULTICAST_STATE, CHANGE_NETWORK_STATE): Required by Android OS at the kernel level to open local TCP/UDP sockets, discover peers via mDNS (NsdManager), serve offline friend invites (:45457/get), bind local 'no-internet' Hotspot links, and power the optional Profile -> App Updates check (GitHub Releases only). Audio rooms stay offline.\n" +
                     "• Nearby Wi-Fi / Legacy Location: Used only when you start Quick Hotspot (LocalOnlyHotspot). SyncWave never reads or tracks your GPS coordinates.\n" +
                     "• Camera: Used only when you tap 'Scan Room QR Code' to decode Host QR codes offline on-device. No images or video frames are saved or uploaded.\n" +
                     "• Microphone (RECORD_AUDIO): Requested strictly on demand only if you open 'Pass the Mic' or 'Auto-Calibrate Sound' to measure speaker/earbud delay locally. Audio frames are never recorded to storage or uploaded.\n" +

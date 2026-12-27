@@ -281,14 +281,13 @@ flowchart TD
 
 #### 13.1 Real Mixed-OEM Benchmark Matrix
 
-- [ ] Test on 5+ device combinations *(empirical tables staged in `docs/BENCHMARKS.md`)*:
-  - Flagship (Pixel/Samsung S-series)
-  - Mid-range (OnePlus Nord/Moto G)
-  - Budget (Redmi/Realme)
+- [ ] Test on 5+ device combinations *(Samsung Host ↔ Redmi `22041219I` measured in `docs/BENCHMARKS.md`; remaining Flagship/Budget combinations staged)*:
+  - Flagship (Samsung S-series — Host verified with Redmi)
+  - Mid-range (Redmi Note / POCO HyperOS — Member verified: `15–18 ms` RTT, `0–7 ms` live err, `0.11%` total loss across `7,382` RX frames)
+  - Budget (Realme / OnePlus Nord)
   - Different Android versions (12-15)
-- [ ] Record physical device results (`Sync Speed Check` CSV + Markdown):
-  - Mean/P95 clock skew, packet loss %, `DJ_TOKEN` handoff, battery/hr, CPU/RAM, acoustic chirp alignment
-- [ ] Capture Audacity waveform screenshots *(capture guide in `docs/demos/README.md`)*
+- [x] Record physical two-device Samsung ↔ Redmi results (`Sync Speed Check` CSV + screen capture in `docs/BENCHMARKS.md` §3–4: `129.29 MB` PSS, `120 ms` adaptive jitter recovery)
+- [ ] Record remaining 4+ phone Opus 128 kbps, Acoustic Chirp, Walk-out, and Audacity waveform screenshots *(capture guide in `docs/demos/README.md`)*
 - [x] Document empirical methodology & Opus/Acoustic/Offline tables in `docs/BENCHMARKS.md`
 - [x] Add Sync Lab benchmark status badge to `README.md`
 

@@ -420,8 +420,8 @@ class TeamFragment : Fragment(), RefreshableTab {
                 b.ivHostRoomQr.setImageBitmap(qrBmp)
             }
             val sessionInvites = mesh.friendsJoinedViaInvite
-            val completedApk = shell.coreService?.latestApkDownloadProgress()?.completedDownloads ?: 0
-            if (sessionInvites > 0 || completedApk > 0) {
+            val qrApkDownloads = shell.coreService?.latestApkDownloadProgress()?.qrDownloadsCompleted ?: 0
+            if (sessionInvites > 0 || qrApkDownloads > 0) {
                 b.tvInviteBadge.visibility = View.VISIBLE
                 val latestName = mesh.lastInvitedPeerName
                 b.tvInviteBadge.text = when {
@@ -432,7 +432,7 @@ class TeamFragment : Fragment(), RefreshableTab {
                     sessionInvites > 0 ->
                         "🎉 $sessionInvites friend${if (sessionInvites == 1) "" else "s"} joined via invite"
                     else ->
-                        "APK shared $completedApk time${if (completedApk == 1) "" else "s"} offline"
+                        "APK downloaded via QR $qrApkDownloads time${if (qrApkDownloads == 1) "" else "s"}"
                 }
             } else {
                 b.tvInviteBadge.visibility = View.GONE
@@ -594,7 +594,8 @@ class TeamFragment : Fragment(), RefreshableTab {
                 return@setInviteApkServerEnabled
             }
             val url = svc.inviteFriendUrl() ?: RoomQrCodec.encodeInviteUrl(localIp)
-            val qrBmp = RoomQrCodec.generateInviteQrBitmap(url, 460)
+            val qrUrl = if (url.contains("?")) "$url&src=qr" else "$url?src=qr"
+            val qrBmp = RoomQrCodec.generateInviteQrBitmap(qrUrl, 460)
             val apkCandidate = ApkShareManager.resolveApkCandidate(ctx.applicationContext)
             activeInviteDialog?.dismiss()
             activeInviteDialog = WaveyDialogs.showInviteFriendDialog(

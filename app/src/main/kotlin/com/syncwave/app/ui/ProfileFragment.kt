@@ -2,18 +2,21 @@ package com.syncwave.app.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.syncwave.app.BuildConfig
 import com.syncwave.app.R
 import com.syncwave.app.databinding.FragmentProfileBinding
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveyDialogs
+import com.syncwave.app.util.AppUpdateChecker
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.OemBatteryHelper
 import java.util.concurrent.Executors
@@ -192,6 +195,61 @@ class ProfileFragment : Fragment(), RefreshableTab {
             )
         }
 
+        binding.rowAppUpdates.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            val cached = AppUpdateChecker.loadCachedResult(ctx, BuildConfig.VERSION_NAME)
+            val openUpdateUrl: (String) -> Unit = { url ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }.onFailure {
+                    Toast.makeText(ctx, "Unable to open browser", Toast.LENGTH_SHORT).show()
+                }
+            }
+            val triggerLiveCheck: () -> Unit = {
+                if (isAdded && !dbExecutor.isShutdown) {
+                    _binding?.tvAppUpdatesSub?.text = "Checking GitHub Releases…"
+                    AppUpdateChecker.checkNow(ctx, dbExecutor) { res ->
+                        activity?.runOnUiThread {
+                            if (_binding == null || !isAdded) return@runOnUiThread
+                            refreshUi()
+                            WaveyDialogs.showAppUpdateDialog(
+                                context = requireContext(),
+                                result = res,
+                                currentVersion = BuildConfig.VERSION_NAME,
+                                autoCheckEnabled = AppUpdateChecker.isAutoCheckEnabled(requireContext()),
+                                onToggleAutoCheck = { enabled ->
+                                    AppUpdateChecker.setAutoCheckEnabled(requireContext(), enabled)
+                                    WaveyDialogs.showToast(
+                                        requireContext(),
+                                        if (enabled) "Auto update checks enabled" else "Auto update checks disabled"
+                                    )
+                                },
+                                onCheckNow = {
+                                    binding.rowAppUpdates.performClick()
+                                },
+                                onDownloadUrl = openUpdateUrl
+                            )
+                        }
+                    }
+                }
+            }
+            if (cached?.status == AppUpdateChecker.Status.UPDATE_AVAILABLE) {
+                WaveyDialogs.showAppUpdateDialog(
+                    context = ctx,
+                    result = cached,
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    autoCheckEnabled = AppUpdateChecker.isAutoCheckEnabled(ctx),
+                    onToggleAutoCheck = { enabled ->
+                        AppUpdateChecker.setAutoCheckEnabled(ctx, enabled)
+                    },
+                    onCheckNow = triggerLiveCheck,
+                    onDownloadUrl = openUpdateUrl
+                )
+            } else {
+                triggerLiveCheck()
+            }
+        }
+
         binding.tvProfileFooterVersion.text =
             "SyncWave v${BuildConfig.VERSION_NAME}"
 
@@ -241,6 +299,37 @@ class ProfileFragment : Fragment(), RefreshableTab {
             else -> getString(R.string.silent_disco_sub)
         }
         b.tvDeviceProfilesSub.text = "${mesh.localDetailedOutput.label} • Offset ${mesh.userOffsetMs} ms"
+
+        val updateRes = AppUpdateChecker.loadCachedResult(requireContext(), BuildConfig.VERSION_NAME)
+        val hasUpdate = updateRes?.status == AppUpdateChecker.Status.UPDATE_AVAILABLE
+        b.cardAppUpdateBadge.visibility = if (hasUpdate) View.VISIBLE else View.GONE
+        b.rowAppUpdates.setCardBackgroundColor(
+            ContextCompat.getColor(
+                requireContext(),
+                if (hasUpdate) R.color.sw_pastel_amber else R.color.sw_surface_white
+            )
+        )
+        b.rowAppUpdates.strokeColor = ContextCompat.getColor(
+            requireContext(),
+            if (hasUpdate) R.color.sw_coral_primary else R.color.sw_border_subtle
+        )
+        b.tvAppUpdatesSub.text = when (updateRes?.status) {
+            AppUpdateChecker.Status.UPDATE_AVAILABLE ->
+                getString(R.string.app_updates_sub_available_fmt, updateRes.latestVersion)
+            AppUpdateChecker.Status.UP_TO_DATE ->
+                getString(R.string.app_updates_sub_uptodate_fmt, BuildConfig.VERSION_NAME)
+            else ->
+                getString(R.string.app_updates_sub_default_fmt, BuildConfig.VERSION_NAME)
+        }
+        shell.refreshUpdateBadge()
+
+        if (AppUpdateChecker.shouldAutoCheck(requireContext()) && !dbExecutor.isShutdown) {
+            AppUpdateChecker.checkNow(requireContext(), dbExecutor) {
+                activity?.runOnUiThread {
+                    if (_binding != null && isAdded) refreshUi()
+                }
+            }
+        }
 
         if (!dbExecutor.isShutdown) {
             dbExecutor.execute {

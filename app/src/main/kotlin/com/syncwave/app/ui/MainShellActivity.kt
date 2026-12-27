@@ -44,6 +44,7 @@ import com.syncwave.app.sync.CalibrationOutcome
 import com.syncwave.app.sync.NetworkStabilitySnapshot
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveyDialogs
+import com.syncwave.app.util.AppUpdateChecker
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
 import com.syncwave.app.util.OemBatteryHelper
@@ -323,6 +324,30 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "CALIBRATE" -> openCalibrationManager()
         }
         handleOpenSavedRoomIntent(intent)
+        refreshUpdateBadge()
+        if (AppUpdateChecker.shouldAutoCheck(this)) {
+            AppUpdateChecker.checkNow(this, bgExecutor) {
+                runOnUiThread {
+                    refreshUpdateBadge()
+                    if (activeTabId == R.id.nav_profile) {
+                        refreshVisibleFragment()
+                    }
+                }
+            }
+        }
+    }
+
+    fun refreshUpdateBadge() {
+        val hasUpdate = AppUpdateChecker.loadCachedResult(this)?.status ==
+            AppUpdateChecker.Status.UPDATE_AVAILABLE
+        if (hasUpdate) {
+            binding.bottomNav.getOrCreateBadge(R.id.nav_profile).apply {
+                isVisible = true
+                backgroundColor = ContextCompat.getColor(this@MainShellActivity, R.color.sw_coral_primary)
+            }
+        } else {
+            binding.bottomNav.removeBadge(R.id.nav_profile)
+        }
     }
 
     override fun onResume() {
@@ -334,6 +359,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             clearSessionUiState()
         }
         syncStateFromMeshManager()
+        refreshUpdateBadge()
         refreshVisibleFragment()
     }
 
