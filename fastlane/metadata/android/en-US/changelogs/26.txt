@@ -1,0 +1,4 @@
+TaalMesh v4.4.0:
+- Rebranded app from SyncWave to TaalMesh across UI, web portal, store metadata & docs.
+- Added high-priority background notifications for host join requests & peer events.
+- Improved release notes rendering on the web portal (bold text, inline code & links).
