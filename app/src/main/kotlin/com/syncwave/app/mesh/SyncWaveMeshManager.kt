@@ -169,6 +169,17 @@ class SyncWaveMeshManager(
     @Volatile
     var activeDjDisplayName: String = ""
         private set
+    @Volatile
+    var pendingDjRequest: PendingDjRequest? = null
+        private set
+    @Volatile
+    var pendingJoinRequest: PendingJoinRequest? = null
+        private set
+    @Volatile
+    var pendingPauseAllRequest: Pair<String, String>? = null
+        private set
+    @Volatile
+    var pendingDjSourceChooser: Boolean = false
     private val latestRoomRoster = CopyOnWriteArrayList<PeerDevice>()
 
     val isRoomConnected: Boolean
@@ -386,6 +397,12 @@ class SyncWaveMeshManager(
                 return
             }
             if (verifiedPeers.isEmpty()) {
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "Room not found",
+                    message = "Could not find Room $currentTeamCode. Tap to retry.",
+                    targetTab = "HOME"
+                )
                 mainHandler.post { listener?.onDiscoveryTimedOut() }
             }
         }
@@ -421,6 +438,10 @@ class SyncWaveMeshManager(
     }
 
     fun decidePendingJoin(endpointId: String, approved: Boolean) {
+        if (pendingJoinRequest?.endpointId == endpointId) {
+            pendingJoinRequest = null
+        }
+        com.syncwave.app.util.SyncWaveNotifier.cancel(context, Constants.NOTIF_ID_JOIN_REQUEST)
         val pending = pendingAdmissions.remove(endpointId) ?: return
         mainHandler.removeCallbacks(pending.timeoutRunnable)
         if (!isHost) {
@@ -836,6 +857,12 @@ class SyncWaveMeshManager(
             runCatching { NativeAudioBridge.nativeSetZoneRole(role.code) }
         }
         mainHandler.post { listener?.onZoneRoleUpdated(role) }
+        com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+            context = context,
+            title = "Speaker role updated",
+            message = "Your phone is now set to: ${role.label}",
+            targetTab = "STUDIO"
+        )
     }
 
     fun assignPeerZoneRole(endpointId: String, role: SpatialZoneRole) {
@@ -887,6 +914,8 @@ class SyncWaveMeshManager(
     }
 
     fun decidePauseAllRequest(requesterId: String, approved: Boolean) {
+        pendingPauseAllRequest = null
+        com.syncwave.app.util.SyncWaveNotifier.cancel(context, Constants.NOTIF_ID_PAUSE_REQUEST)
         if (!isHost || currentTeamCode.isBlank()) return
         if (approved) {
             val pkt = buildPacket(
@@ -935,6 +964,11 @@ class SyncWaveMeshManager(
             it.sessionKeys.wipe()
         }
         pendingAdmissions.clear()
+        pendingDjRequest = null
+        pendingJoinRequest = null
+        pendingPauseAllRequest = null
+        pendingDjSourceChooser = false
+        com.syncwave.app.util.SyncWaveNotifier.cancelAllRoomAlerts(context)
 
         if (broadcastEnd && isHost && verifiedPeers.isNotEmpty()) {
             val packet = buildPacket(
@@ -1267,6 +1301,12 @@ class SyncWaveMeshManager(
             }
             StopSessionOnAnchorExit {
                 stopSession(broadcastEnd = false)
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "Host disconnected",
+                    message = "Room session ended because the host disconnected.",
+                    targetTab = "HOME"
+                )
                 mainHandler.post { listener?.onSessionEnded("ANCHOR_DISCONNECTED") }
             }.onAnchorDisconnected()
             return
@@ -1360,6 +1400,14 @@ class SyncWaveMeshManager(
                 }
                 recordLiveSourceHistory(meta.title)
                 mainHandler.post { listener?.onTrackMetadataReceived(meta) }
+                if (!isHost) {
+                    com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                        context = context,
+                        title = "New track playing",
+                        message = meta.title,
+                        targetTab = "STUDIO"
+                    )
+                }
             }
             ControlPacket.TYPE_BUFFERED_READY -> {
                 val ready = packet.payload.optString("status") == "READY"
@@ -1449,6 +1497,14 @@ class SyncWaveMeshManager(
                 }
                 recordLiveSourceHistory(source)
                 mainHandler.post { listener?.onStreamStarted(streamId, djId, jitter, source) }
+                if (!isHost) {
+                    com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                        context = context,
+                        title = "Live sound started",
+                        message = "Now playing: $source",
+                        targetTab = "STUDIO"
+                    )
+                }
             }
             ControlPacket.TYPE_STREAM_SILENCE -> {
                 if (isHost && endpointId != djTokenManager.activeDjId) return
@@ -1483,6 +1539,13 @@ class SyncWaveMeshManager(
             ControlPacket.TYPE_PAUSE_ALL_REQUEST -> {
                 if (isHost) {
                     val reqName = packet.payload.optString("device_name", verifiedPeers[endpointId]?.deviceName ?: "Friend")
+                    pendingPauseAllRequest = endpointId to reqName
+                    com.syncwave.app.util.SyncWaveNotifier.notifyPauseAllRequest(
+                        context = context,
+                        requesterId = endpointId,
+                        deviceName = reqName,
+                        roomCode = currentTeamCode
+                    )
                     mainHandler.post {
                         listener?.onPauseAllApprovalPrompt(endpointId, reqName)
                     }
@@ -1493,8 +1556,19 @@ class SyncWaveMeshManager(
                 val paused = packet.payload.optBoolean("paused", false)
                 val byName = packet.payload.optString("by_name", "Host")
                 if (approved) {
+                    com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                        context = context,
+                        title = if (paused) "Paused for everyone" else "Resumed for everyone",
+                        message = "Requested by $byName",
+                        targetTab = "STUDIO"
+                    )
                     mainHandler.post { listener?.onGlobalPauseRequested(byName, paused) }
                 } else {
+                    com.syncwave.app.util.SyncWaveNotifier.notifyDjDecision(
+                        context = context,
+                        approved = false,
+                        reason = "Host kept music playing"
+                    )
                     mainHandler.post { listener?.onDjDecisionReceived(false, "Host kept music playing") }
                 }
             }
@@ -1513,7 +1587,15 @@ class SyncWaveMeshManager(
                         activeLiveStreamId,
                         localMemberEndpointId.ifBlank { djTokenManager.activeDjId }
                     )
+                    if (!com.syncwave.app.util.SyncWaveNotifier.isAppInForeground) {
+                        pendingDjSourceChooser = true
+                    }
                 }
+                com.syncwave.app.util.SyncWaveNotifier.notifyDjDecision(
+                    context = context,
+                    approved = approved,
+                    reason = reason
+                )
                 mainHandler.post { listener?.onDjDecisionReceived(approved, reason) }
             }
             ControlPacket.TYPE_DJ_CHANGED -> {
@@ -1565,10 +1647,22 @@ class SyncWaveMeshManager(
                     confidence = packet.payload.optDouble("confidence", 0.0).toFloat()
                 )
                 mainHandler.post { listener?.onSharedDeviceProfileReceived(profile) }
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "Audio profile received",
+                    message = "From ${profile.deviceModel} (${profile.outputType.label}: ${profile.effectiveOffsetMs} ms)",
+                    targetTab = "STUDIO"
+                )
             }
             ControlPacket.TYPE_SESSION_ENDED -> {
                 val reason = packet.payload.optString("reason", "HOST_CLOSED")
                 stopSession(broadcastEnd = false)
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "Room ended",
+                    message = "Session closed ($reason)",
+                    targetTab = "HOME"
+                )
                 mainHandler.post { listener?.onSessionEnded(reason) }
             }
             ControlPacket.TYPE_ERROR_REJECT -> {
@@ -1580,11 +1674,23 @@ class SyncWaveMeshManager(
                 if (errCode == "KEY_REQUIRED" && !isHost && verifiedPeers.isEmpty()) {
                     val code = currentTeamCode
                     stopSession(broadcastEnd = false)
+                    com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                        context = context,
+                        title = "Passcode needed",
+                        message = "Room $code requires a passcode to join.",
+                        targetTab = "HOME"
+                    )
                     mainHandler.post { listener?.onKeyRequiredForRoom(code) }
                     return
                 }
                 val msg = packet.payload.optString("message", "Connection rejected")
                 stopSession(broadcastEnd = false)
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "Connection alert",
+                    message = msg,
+                    targetTab = "HOME"
+                )
                 mainHandler.post { listener?.onError(msg) }
             }
         }
@@ -1774,10 +1880,15 @@ class SyncWaveMeshManager(
                 referralToken = refToken
             )
             mainHandler.postDelayed(timeout, Constants.ADMISSION_REQUEST_TIMEOUT_MS)
+            val req = PendingJoinRequest(endpointId, devName, System.currentTimeMillis())
+            pendingJoinRequest = req
+            com.syncwave.app.util.SyncWaveNotifier.notifyJoinRequest(
+                context = context,
+                request = req,
+                roomCode = currentTeamCode
+            )
             mainHandler.post {
-                listener?.onJoinApprovalPrompt(
-                    PendingJoinRequest(endpointId, devName, System.currentTimeMillis())
-                )
+                listener?.onJoinApprovalPrompt(req)
             }
             return
         }
@@ -1892,6 +2003,13 @@ class SyncWaveMeshManager(
                 recordInviteReferralAccepted(deviceName)
                 if (creditResult?.newlyCredited == true) {
                     val recId = peerRefId.ifBlank { endpointId }
+                    com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                        context = context,
+                        title = "+${creditResult.pointsAwarded} referral points!",
+                        message = "$deviceName ($recId) joined • Total: ${creditResult.totalPoints} pts",
+                        targetTab = "PROFILE",
+                        notifId = Constants.NOTIF_ID_REFERRAL
+                    )
                     mainHandler.post {
                         listener?.onReferralVerified(
                             peerName = deviceName,
@@ -2006,6 +2124,13 @@ class SyncWaveMeshManager(
             )
             if (claimed) {
                 val newTotal = ReferralManager.getPoints(context)
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "+$referralPts referral points!",
+                    message = "Verified invite from $devName ($hostRefId) • Total: $newTotal pts",
+                    targetTab = "PROFILE",
+                    notifId = Constants.NOTIF_ID_REFERRAL
+                )
                 mainHandler.post {
                     listener?.onReferralVerified(
                         peerName = devName,
@@ -2057,6 +2182,12 @@ class SyncWaveMeshManager(
         notifyPeers()
 
         if (wasReconnecting) {
+            com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                context = context,
+                title = "Reconnected to Room $currentTeamCode",
+                message = "Sync audio is back online.",
+                targetTab = "STUDIO"
+            )
             mainHandler.post {
                 listener?.onReconnectingStateChanged(
                     isReconnecting = false,
@@ -2177,10 +2308,18 @@ class SyncWaveMeshManager(
     }
 
     override fun onPendingApprovalPrompt(request: PendingDjRequest) {
+        pendingDjRequest = request
+        com.syncwave.app.util.SyncWaveNotifier.notifyDjRequest(
+            context = context,
+            request = request,
+            roomCode = currentTeamCode
+        )
         mainHandler.post { listener?.onDjApprovalPrompt(request) }
     }
 
     override fun onPendingApprovalCleared() {
+        pendingDjRequest = null
+        com.syncwave.app.util.SyncWaveNotifier.cancel(context, Constants.NOTIF_ID_DJ_REQUEST)
         mainHandler.post { listener?.onDjApprovalCleared() }
     }
 
@@ -2394,6 +2533,14 @@ class SyncWaveMeshManager(
         val msg = "Reconnecting to Room $currentTeamCode ($attempt/${Constants.AUTO_REJOIN_MAX_ATTEMPTS})…"
         lastReconnectStateMessage = msg
 
+        if (attempt == 1) {
+            com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                context = context,
+                title = "Connection lost",
+                message = msg,
+                targetTab = "STUDIO"
+            )
+        }
         mainHandler.post {
             listener?.onReconnectingStateChanged(
                 isReconnecting = true,
@@ -2435,6 +2582,12 @@ class SyncWaveMeshManager(
         } else {
             StopSessionOnAnchorExit {
                 stopSession(broadcastEnd = false)
+                com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+                    context = context,
+                    title = "Host disconnected",
+                    message = "Could not reconnect — room session ended.",
+                    targetTab = "HOME"
+                )
                 mainHandler.post { listener?.onSessionEnded("ANCHOR_DISCONNECTED") }
             }.onAnchorDisconnected()
         }
@@ -2531,6 +2684,12 @@ class SyncWaveMeshManager(
         mainHandler.post {
             listener?.onInviteFriendJoined(deviceName, sessionInvites, totalInvites)
         }
+        com.syncwave.app.util.SyncWaveNotifier.notifyRoomEvent(
+            context = context,
+            title = "Friend joined!",
+            message = "$deviceName joined your room via invite.",
+            targetTab = "TEAM"
+        )
     }
 
     @androidx.annotation.VisibleForTesting

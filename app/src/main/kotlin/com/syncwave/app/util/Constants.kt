@@ -63,6 +63,13 @@ object Constants {
     // Foreground Notification
     const val NOTIF_CHANNEL_ID = "syncwave_playback"
     const val NOTIF_ID = 4092
+    const val NOTIF_ALERT_CHANNEL_ID = "syncwave_alerts"
+    const val NOTIF_ID_DJ_REQUEST = 4101
+    const val NOTIF_ID_PAUSE_REQUEST = 4102
+    const val NOTIF_ID_JOIN_REQUEST = 4103
+    const val NOTIF_ID_DJ_DECISION = 4104
+    const val NOTIF_ID_ROOM_EVENT = 4105
+    const val NOTIF_ID_REFERRAL = 4106
 
     // Preferences
     const val PREFS_NAME = "syncwave_prefs"

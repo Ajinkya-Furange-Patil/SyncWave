@@ -322,6 +322,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "LIVE_HOST" -> startLiveAnyAppHost()
             "PICK_TRACK" -> launchAudioPicker()
             "CALIBRATE" -> openCalibrationManager()
+            com.syncwave.app.util.SyncWaveNotifier.OPEN_ACTION_DJ_CHOOSER -> showPendingDjChooserIfNeeded(force = true)
         }
         handleOpenSavedRoomIntent(intent)
         refreshUpdateBadge()
@@ -360,6 +361,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         }
         syncStateFromMeshManager()
         refreshUpdateBadge()
+        showPendingDjChooserIfNeeded(force = false)
         refreshVisibleFragment()
     }
 
@@ -380,6 +382,9 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         if (snap.isNotEmpty()) {
             latestPeers = snap
         }
+        pendingDjRequest = mesh.pendingDjRequest
+        pendingJoinRequest = mesh.pendingJoinRequest
+        pendingPauseAllRequest = mesh.pendingPauseAllRequest
         if (mesh.currentTeamCode.isNotBlank()) {
             activeDjLabel = mesh.currentDjDisplayLabel()
             val trackMeta = mesh.activeTrackMeta
@@ -416,9 +421,28 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             "LIVE_HOST" -> startLiveAnyAppHost()
             "PICK_TRACK" -> launchAudioPicker()
             "CALIBRATE" -> openCalibrationManager()
+            com.syncwave.app.util.SyncWaveNotifier.OPEN_ACTION_DJ_CHOOSER -> showPendingDjChooserIfNeeded(force = true)
         }
         handleOpenSavedRoomIntent(intent)
         refreshVisibleFragment()
+    }
+
+    private fun showPendingDjChooserIfNeeded(force: Boolean) {
+        val shouldShow = (force || app.meshManager.pendingDjSourceChooser) && !app.meshManager.isHost
+        if (!shouldShow || isFinishing || isDestroyed) return
+        if (!app.meshManager.isLocalActiveDj()) {
+            app.meshManager.pendingDjSourceChooser = false
+            return
+        }
+        app.meshManager.pendingDjSourceChooser = false
+        WaveyDialogs.showDjSourceChooser(
+            context = this,
+            canCaptureAppSound = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+            onPickAppSound = { startLiveAnyAppHost(useAssignedStream = true) },
+            onPickMusicFile = { launchAudioPicker() },
+            onPickPassMic = { startPassTheMicHost(useAssignedStream = true) },
+            onCancel = { yieldDjControlToHost() }
+        )
     }
 
     private fun handleOpenSavedRoomIntent(intent: Intent?) {
@@ -774,16 +798,19 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     fun clearPendingJoinRequest() {
         pendingJoinRequest = null
+        com.syncwave.app.util.SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_JOIN_REQUEST)
         refreshVisibleFragment()
     }
 
     fun clearPendingDjRequest() {
         pendingDjRequest = null
+        com.syncwave.app.util.SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_DJ_REQUEST)
         refreshVisibleFragment()
     }
 
     fun clearPendingPauseAllRequest() {
         pendingPauseAllRequest = null
+        com.syncwave.app.util.SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_PAUSE_REQUEST)
         refreshVisibleFragment()
     }
 
@@ -1005,14 +1032,19 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             activeSourceLabel = ""
             studioFragment.clearAudioVisuals()
             refreshVisibleFragment()
-            WaveyDialogs.showDjSourceChooser(
-                context = this,
-                canCaptureAppSound = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
-                onPickAppSound = { startLiveAnyAppHost(useAssignedStream = true) },
-                onPickMusicFile = { launchAudioPicker() },
-                onPickPassMic = { startPassTheMicHost(useAssignedStream = true) },
-                onCancel = { yieldDjControlToHost() }
-            )
+            if (com.syncwave.app.util.SyncWaveNotifier.isAppInForeground) {
+                app.meshManager.pendingDjSourceChooser = false
+                WaveyDialogs.showDjSourceChooser(
+                    context = this,
+                    canCaptureAppSound = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                    onPickAppSound = { startLiveAnyAppHost(useAssignedStream = true) },
+                    onPickMusicFile = { launchAudioPicker() },
+                    onPickPassMic = { startPassTheMicHost(useAssignedStream = true) },
+                    onCancel = { yieldDjControlToHost() }
+                )
+            } else {
+                app.meshManager.pendingDjSourceChooser = true
+            }
         } else if (!approved) {
             WaveyDialogs.showToast(this, "Turn request: $reason")
         }

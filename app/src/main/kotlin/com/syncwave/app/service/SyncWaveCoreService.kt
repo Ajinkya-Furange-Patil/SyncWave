@@ -35,6 +35,7 @@ import com.syncwave.app.mesh.HttpAudioSidecarServer
 import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.util.Constants
+import com.syncwave.app.util.SyncWaveNotifier
 import java.util.concurrent.Executors
 
 class SyncWaveCoreService : Service() {
@@ -193,9 +194,57 @@ class SyncWaveCoreService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP_SYNC) {
-            stopAllAndSelf(notifyUi = true)
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP_SYNC -> {
+                stopAllAndSelf(notifyUi = true)
+                return START_NOT_STICKY
+            }
+            SyncWaveNotifier.ACTION_APPROVE_DJ -> {
+                app.meshManager.djTokenManager.decidePendingRequest(true, app.meshManager)
+                SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_DJ_REQUEST)
+                return if (app.meshManager.currentTeamCode.isNotBlank()) START_STICKY else START_NOT_STICKY
+            }
+            SyncWaveNotifier.ACTION_DECLINE_DJ -> {
+                app.meshManager.djTokenManager.decidePendingRequest(false, app.meshManager)
+                SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_DJ_REQUEST)
+                return if (app.meshManager.currentTeamCode.isNotBlank()) START_STICKY else START_NOT_STICKY
+            }
+            SyncWaveNotifier.ACTION_APPROVE_PAUSE_ALL -> {
+                val reqId = intent.getStringExtra(SyncWaveNotifier.EXTRA_ENDPOINT_ID)
+                    ?: app.meshManager.pendingPauseAllRequest?.first
+                if (!reqId.isNullOrBlank()) {
+                    app.meshManager.decidePauseAllRequest(reqId, approved = true)
+                }
+                SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_PAUSE_REQUEST)
+                return if (app.meshManager.currentTeamCode.isNotBlank()) START_STICKY else START_NOT_STICKY
+            }
+            SyncWaveNotifier.ACTION_DECLINE_PAUSE_ALL -> {
+                val reqId = intent.getStringExtra(SyncWaveNotifier.EXTRA_ENDPOINT_ID)
+                    ?: app.meshManager.pendingPauseAllRequest?.first
+                if (!reqId.isNullOrBlank()) {
+                    app.meshManager.decidePauseAllRequest(reqId, approved = false)
+                }
+                SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_PAUSE_REQUEST)
+                return if (app.meshManager.currentTeamCode.isNotBlank()) START_STICKY else START_NOT_STICKY
+            }
+            SyncWaveNotifier.ACTION_APPROVE_JOIN -> {
+                val epId = intent.getStringExtra(SyncWaveNotifier.EXTRA_ENDPOINT_ID)
+                    ?: app.meshManager.pendingJoinRequest?.endpointId
+                if (!epId.isNullOrBlank()) {
+                    app.meshManager.decidePendingJoin(epId, approved = true)
+                }
+                SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_JOIN_REQUEST)
+                return if (app.meshManager.currentTeamCode.isNotBlank()) START_STICKY else START_NOT_STICKY
+            }
+            SyncWaveNotifier.ACTION_DECLINE_JOIN -> {
+                val epId = intent.getStringExtra(SyncWaveNotifier.EXTRA_ENDPOINT_ID)
+                    ?: app.meshManager.pendingJoinRequest?.endpointId
+                if (!epId.isNullOrBlank()) {
+                    app.meshManager.decidePendingJoin(epId, approved = false)
+                }
+                SyncWaveNotifier.cancel(this, Constants.NOTIF_ID_JOIN_REQUEST)
+                return if (app.meshManager.currentTeamCode.isNotBlank()) START_STICKY else START_NOT_STICKY
+            }
         }
         val code = app.meshManager.currentTeamCode
         if (code.isBlank()) {

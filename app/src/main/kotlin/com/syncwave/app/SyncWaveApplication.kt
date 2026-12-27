@@ -9,6 +9,7 @@ import com.syncwave.app.data.TeamDbHelper
 import com.syncwave.app.data.TrackCacheManager
 import com.syncwave.app.mesh.SyncWaveMeshManager
 import com.syncwave.app.util.Constants
+import com.syncwave.app.util.SyncWaveNotifier
 
 class SyncWaveApplication : Application() {
 
@@ -24,6 +25,7 @@ class SyncWaveApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        SyncWaveNotifier.registerLifecycleTracker(this)
         dbHelper = TeamDbHelper(this)
         sessionDao = SessionDao(dbHelper)
         cacheManager = TrackCacheManager(this)
@@ -43,5 +45,6 @@ class SyncWaveApplication : Application() {
             val nm = getSystemService(NotificationManager::class.java)
             nm?.createNotificationChannel(channel)
         }
+        SyncWaveNotifier.ensureAlertChannel(this)
     }
 }
