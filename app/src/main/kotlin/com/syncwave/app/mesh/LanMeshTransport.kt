@@ -250,7 +250,7 @@ class LanMeshTransport(
     ) {
         val parsed = RoomQrCodec.parse(qrPayload)
         if (parsed == null) {
-            callback.onTransportFailed("Invalid SyncWave Room QR Code")
+            callback.onTransportFailed("Invalid TaalMesh Room QR Code")
             return
         }
         startJoiningInternal(parsed, localDeviceName, callback)

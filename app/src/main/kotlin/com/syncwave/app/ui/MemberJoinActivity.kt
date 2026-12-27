@@ -200,7 +200,7 @@ class MemberJoinActivity : AppCompatActivity() {
             WaveyDialogs.showAction(
                 context = this,
                 title = "Enable Wi-Fi",
-                message = "Turn on Wi-Fi or connect to the Host's Hotspot to join a SyncWave Room.",
+                message = "Turn on Wi-Fi or connect to the Host's Hotspot to join a TaalMesh Room.",
                 positiveLabel = "Open Wi-Fi",
                 negativeLabel = "Cancel"
             ) {

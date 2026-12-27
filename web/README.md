@@ -1,9 +1,9 @@
-# SyncWave Download Website (`web/`)
+# TaalMesh Download Website (`web/`)
 
-Standalone static frontend dedicated to distributing the latest signed **SyncWave** Android APKs synced directly from [GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest).
+Standalone static frontend dedicated to distributing the latest signed **TaalMesh** Android APKs synced directly from [GitHub Releases](https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases/latest).
 
 ## How It Stays Always Up to Date
-- Queries `https://api.github.com/repos/Ajinkya-Furange-Patil/SyncWave/releases/latest` at page load (`cache: "no-store"`).
+- Queries `https://api.github.com/repos/Ajinkya-Furange-Patil/TaalMesh/releases/latest` at page load (`cache: "no-store"`).
 - Automatically updates the version badge, release notes, APK split download cards (`arm64-v8a`, `universal`, `armeabi-v7a`, `x86_64`), and SHA-256 verification sums whenever a new release tag (`vX.Y.Z`) is published on GitHub.
 - Detects Android visitor architecture hints cleanly and caches the most recent release payload in `localStorage` for offline/rate-limit resilience.
 

@@ -560,7 +560,7 @@ class SyncWaveMeshManager(
         val raw = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
             .getString(Constants.PREF_USER_NAME, "").orEmpty().trim()
         val fallback = Build.MODEL?.trim().orEmpty().ifBlank { "Phone" }
-        return if (raw.isBlank() || raw == "SyncWave User") fallback else raw
+        return if (raw.isBlank() || raw == "TaalMesh User" || raw == "SyncWave User") fallback else raw
     }
 
     fun isLocalActiveDj(): Boolean {

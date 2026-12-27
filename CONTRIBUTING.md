@@ -1,6 +1,6 @@
-# Contributing to SyncWave
+# Contributing to TaalMesh
 
-Thank you for helping improve SyncWave! Every contribution should prioritize **stability, deterministic clock sync accuracy, minimal memory/APK footprint (`<= 5.0 MB` arm64 release APK), and offline privacy**.
+Thank you for helping improve TaalMesh! Every contribution should prioritize **stability, deterministic clock sync accuracy, minimal memory/APK footprint (`<= 5.0 MB` arm64 release APK), and offline privacy**.
 
 ## 1. Repository Layout
 - `app/src/main/kotlin/com/syncwave/app/`

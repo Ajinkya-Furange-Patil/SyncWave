@@ -1,4 +1,4 @@
-name: Deploy SyncWave Web Portal to GitHub Pages
+name: Deploy TaalMesh Web Portal to GitHub Pages
 
 on:
   push:

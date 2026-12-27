@@ -89,7 +89,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Custom SyncWave Capsule Name Input (Zero default Android EditText chrome) -->
+        <!-- Custom TaalMesh Capsule Name Input (Zero default Android EditText chrome) -->
         <LinearLayout
             android:id="@+id/customNameBox"
             android:layout_width="match_parent"

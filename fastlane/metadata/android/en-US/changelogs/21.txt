@@ -1,4 +1,4 @@
-SyncWave v3.5.0:
+TaalMesh v3.5.0:
 - Fixed 16 KB ELF alignment across all bundled arm64-v8a libraries (upgraded NDK r28c + Oboe 1.9.3 + flexible page sizes) and added native x86_64 ABI split.
 - Hardened TCP control/file framing against pre-auth packet injection and rotated live capture streamId monotonically to eliminate AEAD UDP nonce reuse.
 - Fixed cellular-only false "100% Network Ready" detection when Wi-Fi & Hotspot are disabled, plus saved-room KEY_LOCKED admission restore and fallback QR secret preservation.

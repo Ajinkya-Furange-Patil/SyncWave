@@ -360,7 +360,7 @@ class HttpAudioSidecarServer(
 
         val totalLen = cand.sizeBytes
         val safeAbi = cand.abiLabel.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val fileName = "SyncWave-$safeAbi.apk"
+        val fileName = "TaalMesh-$safeAbi.apk"
         var startByte = 0L
         var endByte = (totalLen - 1L).coerceAtLeast(0L)
         var isRange = false
@@ -650,7 +650,7 @@ class HttpAudioSidecarServer(
                 <head>
                   <meta charset="utf-8" />
                   <meta name="viewport" content="width=device-width,initial-scale=1" />
-                  <title>SyncWave LAN Audio • ROOM-$escapedRoom</title>
+                  <title>TaalMesh LAN Audio • ROOM-$escapedRoom</title>
                   <style>
                     body{font-family:system-ui,-apple-system,sans-serif;background:#FAF5EC;color:#1D1A18;margin:0;padding:24px;display:flex;justify-content:center}
                     .card{max-width:480px;width:100%;background:#FFFFFF;border-radius:20px;padding:24px;box-shadow:0 6px 24px rgba(0,0,0,0.06);border:1px solid #EDE3D5}
@@ -664,7 +664,7 @@ class HttpAudioSidecarServer(
                 </head>
                 <body>
                   <div class="card">
-                    <span class="badge">SyncWave HTTP Sidecar</span>
+                    <span class="badge">TaalMesh HTTP Sidecar</span>
                     <h1>ROOM-$escapedRoom</h1>
                     <p>Source: <strong>$escapedSource</strong> • 48 kHz Stereo PCM WAV</p>
                     <div class="warn">
@@ -701,7 +701,7 @@ class HttpAudioSidecarServer(
             val abiNotice = if (abiCompatible) {
                 "Verified package ready for this Android phone ($abiLabel)."
             } else {
-                "Note: Host is sharing $abiLabel while your browser reported $requestedAbi. Install should still prompt if compatible, or use the SyncWave website below."
+                "Note: Host is sharing $abiLabel while your browser reported $requestedAbi. Install should still prompt if compatible, or use the TaalMesh website below."
             }
             val rawDeepLink = if (cleanCode.isNotBlank()) {
                 val sb = StringBuilder("syncwave://join?code=$cleanCode")
@@ -746,7 +746,7 @@ class HttpAudioSidecarServer(
                 <head>
                   <meta charset="utf-8" />
                   <meta name="viewport" content="width=device-width,initial-scale=1" />
-                  <title>Join SyncWave Room $escapedRoom</title>
+                  <title>Join TaalMesh Room $escapedRoom</title>
                   <style>
                     body{font-family:system-ui,-apple-system,sans-serif;background:#FAF5EC;color:#1F1F1F;margin:0;padding:20px;display:flex;justify-content:center}
                     .card{max-width:460px;width:100%;background:#FFFFFF;border-radius:22px;padding:22px;box-shadow:0 8px 26px rgba(0,0,0,0.07);border:1px solid #EDE3D5}
@@ -769,25 +769,25 @@ class HttpAudioSidecarServer(
                 <body>
                   <div class="card">
                     <span class="badge">Zero-Internet Offline Invite • ROOM-$escapedRoom</span>
-                    <h1>Get SyncWave on This Phone</h1>
+                    <h1>Get TaalMesh on This Phone</h1>
                     <p class="meta">Size: <strong>$sizeLabel</strong> • Build: <strong>$abiLabel</strong><br/>$abiNotice</p>
                     $referrerBanner
-                    <a id="dlBtn" class="btn btn-primary" href="$downloadHref" download="SyncWave.apk" onclick="startPoll()">Download SyncWave APK ($sizeLabel)</a>
+                    <a id="dlBtn" class="btn btn-primary" href="$downloadHref" download="TaalMesh.apk" onclick="startPoll()">Download TaalMesh APK ($sizeLabel)</a>
                     <div id="progWrap" class="prog-wrap"><div id="progBar" class="prog-bar"></div></div>
                     <div id="statusTxt" class="status-txt"></div>
-                    <a class="btn btn-open" href="$deepLinkUrl">Downloaded? Open SyncWave</a>
+                    <a class="btn btn-open" href="$deepLinkUrl">Downloaded? Open TaalMesh</a>
                     <div class="steps">
                       <strong>Quick 3-Step Offline Install:</strong>
                       <ol>
-                        <li>Tap <strong>Download SyncWave APK</strong> above.</li>
+                        <li>Tap <strong>Download TaalMesh APK</strong> above.</li>
                         <li>Open the downloaded file (if Android asks, allow <em>Install unknown apps</em> for this browser once).</li>
-                        <li>Tap <strong>Install</strong>, then tap <strong>Downloaded? Open SyncWave</strong> above to join Room $escapedRoom automatically.</li>
+                        <li>Tap <strong>Install</strong>, then tap <strong>Downloaded? Open TaalMesh</strong> above to join Room $escapedRoom automatically.</li>
                       </ol>
                     </div>
                     <div class="sha">
                       <strong>SHA-256 ($shortSha):</strong><br/><code>$fullSha</code>
                     </div>
-                    <a class="btn btn-alt" href="$websiteUrl">Have mobile data? Open SyncWave Download Website</a>
+                    <a class="btn btn-alt" href="$websiteUrl">Have mobile data? Open TaalMesh Download Website</a>
                   </div>
                   <script>
                     var pollTimer = null;
@@ -800,7 +800,7 @@ class HttpAudioSidecarServer(
                           var pct = d.percent || 0;
                           document.getElementById('progBar').style.width = pct + '%';
                           if (d.completed > 0 && d.active === 0 && pct >= 99) {
-                            document.getElementById('statusTxt').textContent = 'Download complete! Open SyncWave.apk to install, then tap Open SyncWave.';
+                            document.getElementById('statusTxt').textContent = 'Download complete! Open TaalMesh.apk to install, then tap Open TaalMesh.';
                             clearInterval(pollTimer);
                           } else if (d.active > 0) {
                             document.getElementById('statusTxt').textContent = 'Receiving APK: ' + pct + '%';

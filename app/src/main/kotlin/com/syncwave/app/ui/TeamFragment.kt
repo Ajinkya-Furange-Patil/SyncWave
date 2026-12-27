@@ -130,7 +130,7 @@ class TeamFragment : Fragment(), RefreshableTab {
         binding.tvHttpSidecarUrl.setOnClickListener {
             val url = shell.coreService?.httpSidecarBrowserUrl() ?: return@setOnClickListener
             val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("SyncWave Browser Audio", url))
+            cm.setPrimaryClip(ClipData.newPlainText("TaalMesh Browser Audio", url))
             Toast.makeText(requireContext(), R.string.http_sidecar_copied, Toast.LENGTH_SHORT).show()
         }
 
@@ -323,7 +323,7 @@ class TeamFragment : Fragment(), RefreshableTab {
                 else -> "Joining Room $code…"
             }
             b.tvMemberNowPlaying.text = when {
-                reconnecting -> "Back on Wi-Fi or Hotspot? SyncWave will rejoin automatically."
+                reconnecting -> "Back on Wi-Fi or Hotspot? TaalMesh will rejoin automatically."
                 !connected -> "Stay on the same Wi-Fi or Host Hotspot"
                 shell.hasSelectedAudio -> {
                     val dj = shell.activeDjLabel.ifBlank { mesh.currentDjDisplayLabel() }
@@ -577,7 +577,7 @@ class TeamFragment : Fragment(), RefreshableTab {
             WaveyDialogs.showAction(
                 context = ctx,
                 title = "Start Wi-Fi or Hotspot First",
-                message = "Connect both phones to the same Wi-Fi, or tap Instant Hotspot first so your friend can download SyncWave offline.",
+                message = "Connect both phones to the same Wi-Fi, or tap Instant Hotspot first so your friend can download TaalMesh offline.",
                 positiveLabel = getString(R.string.ok_label),
                 negativeLabel = null
             )
@@ -625,7 +625,7 @@ class TeamFragment : Fragment(), RefreshableTab {
                 totalInviteJoins = shell.app.meshManager.totalFriendsJoinedViaInvite(),
                 onShareLink = {
                     val shareText = buildString {
-                        append("Join my SyncWave Room ${shell.app.meshManager.currentTeamCode} & earn +10 pts each!\n")
+                        append("Join my TaalMesh Room ${shell.app.meshManager.currentTeamCode} & earn +10 pts each!\n")
                         append("Online download website: $websiteUrl\n")
                         append("Offline (same Wi-Fi/Hotspot): $qrUrl")
                     }

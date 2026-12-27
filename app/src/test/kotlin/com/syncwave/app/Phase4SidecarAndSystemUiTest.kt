@@ -128,7 +128,7 @@ class Phase4SidecarAndSystemUiTest {
         val inflated = rv.apply(ctx, android.widget.FrameLayout(ctx))
         val title = inflated.findViewById<TextView>(R.id.tvWidgetTitle)
         val stopBtn = inflated.findViewById<View>(R.id.btnWidgetStop)
-        assertEquals("SyncWave", title.text.toString())
+        assertEquals("TaalMesh", title.text.toString())
         assertEquals(View.GONE, stopBtn.visibility)
     }
 

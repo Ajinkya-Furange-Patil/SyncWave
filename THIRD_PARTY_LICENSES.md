@@ -1,6 +1,6 @@
 # Third-Party Open-Source Licenses
 
-SyncWave (`Apache-2.0`) links or bundles the following open-source libraries. Exact versions are declared in [`app/build.gradle.kts`](./app/build.gradle.kts).
+TaalMesh (`Apache-2.0`) links or bundles the following open-source libraries. Exact versions are declared in [`app/build.gradle.kts`](./app/build.gradle.kts).
 
 | Dependency / Component | Version | License | Purpose |
 | :--- | :---: | :--- | :--- |
@@ -18,6 +18,6 @@ SyncWave (`Apache-2.0`) links or bundles the following open-source libraries. Ex
 | **Robolectric** (`org.robolectric:robolectric`, test only) | `4.13` | MIT | Android UI, SQLite, Intent & Resource unit tests |
 | **AndroidX Test Core / Espresso** (test only) | `1.6.1` / `3.6.1` | Apache-2.0 | Instrumentation & Robolectric context helpers |
 | **org.json** (`org.json:json`, test only) | `20240303` | JSON License | JVM unit test JSON parser parity |
-| **SyncWave C++ ChaCha20-Poly1305 & IMA ADPCM** | Clean-room `v3` | Apache-2.0 | First-party RFC 8439 AEAD & IMA ADPCM codec written for SyncWave (verified against RFC 8439 §2.8.2 test vectors) |
+| **TaalMesh C++ ChaCha20-Poly1305 & IMA ADPCM** | Clean-room `v3` | Apache-2.0 | First-party RFC 8439 AEAD & IMA ADPCM codec written for TaalMesh (verified against RFC 8439 §2.8.2 test vectors) |
 
 > Notice: `com.google.android.gms:play-services-nearby` was **completely removed** in `v3.0.0`, leaving zero proprietary Google Play Services SDKs inside release APKs (`dependenciesInfo` is disabled for F-Droid / IzzyOnDroid reproducible builds).

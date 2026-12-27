@@ -1,6 +1,6 @@
-# SyncWave Wire & Discovery Protocol Specification (`v3`)
+# TaalMesh Wire & Discovery Protocol Specification (`v3`)
 
-This document defines the exact on-the-wire packet formats and state transitions used by SyncWave (`PROTOCOL_VERSION = 3`).
+This document defines the exact on-the-wire packet formats and state transitions used by TaalMesh (`PROTOCOL_VERSION = 3`).
 
 ---
 
@@ -11,7 +11,7 @@ This document defines the exact on-the-wire packet formats and state transitions
 | **`TCP 45455`** | TCPv4 (`0.0.0.0`) | Challenge-response auth (`FRAME_JSON`), then ChaCha20-Poly1305 encrypted control & chunked file frames (`FRAME_ENC = 3`) |
 | **`UDP 45454`** | UDPv4 | Real-time encrypted ADPCM audio frames (`v3`, `1,010 B`) and native binary `PING`/`PONG` (`32 B`) |
 | **`UDP 45456`** | UDPv4 Broadcast | Lightweight Host presence beacon (`SW_ROOM\|<4digitCode>\|<deviceName>\|45455`) |
-| **`_syncwave._tcp.`** | mDNS (`NsdManager`) | Service name `SyncWave-<roomCode>`, TXT `sw_team=<roomCode>`, `v=3`, `sw_ip=<ipv4>` |
+| **`_syncwave._tcp.`** | mDNS (`NsdManager`) | Service name `TaalMesh-<roomCode>`, TXT `sw_team=<roomCode>`, `v=3`, `sw_ip=<ipv4>` |
 
 ---
 
@@ -102,10 +102,10 @@ Packed little-endian (`sizeof(UdpEncryptedAudioPacket) == 1010 < 1472 MTU`):
 - **`GET /stream.wav`:** Streams HTTP `200 OK` (`Content-Type: audio/wav`) with a 44-byte RIFF/WAVE header (`48,000 Hz`, 2 channels, 16-bit PCM, `0x7FFFF000` streaming payload size) fed via per-client bounded `25`-frame (`500 ms`) queues from `UniversalCaptureEngine` (zero CPU overhead when disabled or when zero browsers are connected). Returns `403 Forbidden` when Host only started the `/get` offline invite server without enabling Browser Audio Stream.
 
 ### 6.1 Offline Friend APK Invite & Integrity Endpoints (`:45457/get`, `v4.1.0`)
-- **`GET /get`:** Serves a self-contained HTML5 offline invite landing page showing active `ROOM-<code>`, detected browser ABI vs served APK ABI, file size, SHA-256 checksum, one-tap download button, 3-step Android sideload guide, a `"Downloaded? Open SyncWave"` deep-link (`syncwave://join?code=<code>&host=<host-ip>&port=45455&ref=qr_invite`), and an online GitHub Releases fallback URL.
-- **`GET /get/apk` & `HEAD /get/apk`:** Resolves bundled `assets/apks/` (extracted on first run) or the Host's signed installed APK (`applicationInfo.sourceDir`), matching `?abi=` or `User-Agent` (`arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`), supporting HTTP `206 Partial Content` `Range` requests, and setting `X-SyncWave-Sha256` & `ETag` headers. Plain HTTP `/get` never embeds `roomSecret` or Room Passcode so Host admission controls remain enforced.
+- **`GET /get`:** Serves a self-contained HTML5 offline invite landing page showing active `ROOM-<code>`, detected browser ABI vs served APK ABI, file size, SHA-256 checksum, one-tap download button, 3-step Android sideload guide, a `"Downloaded? Open TaalMesh"` deep-link (`syncwave://join?code=<code>&host=<host-ip>&port=45455&ref=qr_invite`), and an online GitHub Releases fallback URL.
+- **`GET /get/apk` & `HEAD /get/apk`:** Resolves bundled `assets/apks/` (extracted on first run) or the Host's signed installed APK (`applicationInfo.sourceDir`), matching `?abi=` or `User-Agent` (`arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`), supporting HTTP `206 Partial Content` `Range` requests, and setting `X-TaalMesh-Sha256` & `ETag` headers. Plain HTTP `/get` never embeds `roomSecret` or Room Passcode so Host admission controls remain enforced.
 - **`GET /get/sha256` & `GET /get/status.json`:** Serve JSON integrity checksum/ABI metadata and live transfer progress for browser polling.
-- **Privacy-Safe Referral & Two-Way Rewards (`v4.2.2+`):** Clients arriving via QR (`http://<ip>:45457/get?src=qr&ref=<refId>&rtok=<tok>`) or the SyncWave website pass `"peer_ref_id"`, `"via_invite": true`, `"referrer_id"`, and `"referral_token"` inside authenticated `TYPE_HANDSHAKE_AUTH`. Upon verifying the issuer, token, and non-duplicate receiver, the Host credits `+10` points to its own ledger and sets `"host_ref_id"`, `"referral_verified": true`, and `"referral_points_awarded": 10` inside `mac_h`-authenticated `TYPE_HANDSHAKE_OK` so the invited friend also receives `+10` points with mutual verified referrer/receiver attribution.
+- **Privacy-Safe Referral & Two-Way Rewards (`v4.2.2+`):** Clients arriving via QR (`http://<ip>:45457/get?src=qr&ref=<refId>&rtok=<tok>`) or the TaalMesh website pass `"peer_ref_id"`, `"via_invite": true`, `"referrer_id"`, and `"referral_token"` inside authenticated `TYPE_HANDSHAKE_AUTH`. Upon verifying the issuer, token, and non-duplicate receiver, the Host credits `+10` points to its own ledger and sets `"host_ref_id"`, `"referral_verified": true`, and `"referral_points_awarded": 10` inside `mac_h`-authenticated `TYPE_HANDSHAKE_OK` so the invited friend also receives `+10` points with mutual verified referrer/receiver attribution.
 
 ---
 

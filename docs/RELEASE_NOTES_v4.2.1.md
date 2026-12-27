@@ -1,9 +1,9 @@
-# SyncWave v4.2.1 Release Notes
+# TaalMesh v4.2.1 Release Notes
 
 **Tag:** `v4.2.1` (`versionCode = 24`)  
 **Release Date:** `2026-12-26`  
 **License:** `Apache-2.0`  
-**GitHub Release:** https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/tag/v4.2.1
+**GitHub Release:** https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases/tag/v4.2.1
 
 ---
 

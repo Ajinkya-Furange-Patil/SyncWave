@@ -1,6 +1,6 @@
 # SOFTWARE REQUIREMENTS SPECIFICATION (SRS)
 
-### For Project: **SyncWave — Offline Mesh Multi-Device Synchronized Audio System**
+### For Project: **TaalMesh — Offline Mesh Multi-Device Synchronized Audio System**
 
 **Course Name:** Mobile Application Development (Course Code: 316006)
 
@@ -16,9 +16,9 @@
 
 ### 1.1 Purpose
 
-This Software Requirements Specification (SRS) establishes the complete functional, non-functional, and architectural requirements for **SyncWave**, an offline peer-to-peer (P2P) mesh synchronized multi-device audio playback Android application.
+This Software Requirements Specification (SRS) establishes the complete functional, non-functional, and architectural requirements for **TaalMesh**, an offline peer-to-peer (P2P) mesh synchronized multi-device audio playback Android application.
 
-SyncWave enables multiple Android smartphones to connect without an internet connection or cellular network, forming a localized "virtual speaker array" or "silent disco" audio group. By synchronizing local system clocks to sub-20ms precision, a single Host broadcasts audio that plays simultaneously across all connected Member devices.
+TaalMesh enables multiple Android smartphones to connect without an internet connection or cellular network, forming a localized "virtual speaker array" or "silent disco" audio group. By synchronizing local system clocks to sub-20ms precision, a single Host broadcasts audio that plays simultaneously across all connected Member devices.
 
 ### 1.2 Document Conventions
 
@@ -36,7 +36,7 @@ SyncWave enables multiple Android smartphones to connect without an internet con
 
 ### 1.4 Product Scope
 
-SyncWave is a native Android application designed to eliminate the need for physical loud speakers at small social gatherings, study sessions, and outdoor activities. It allows Android devices to connect on an ad-hoc basis over Wi-Fi Direct and Bluetooth LE using a shared **Team ID**.
+TaalMesh is a native Android application designed to eliminate the need for physical loud speakers at small social gatherings, study sessions, and outdoor activities. It allows Android devices to connect on an ad-hoc basis over Wi-Fi Direct and Bluetooth LE using a shared **Team ID**.
 
 #### In-Scope:
 
@@ -66,7 +66,7 @@ SyncWave is a native Android application designed to eliminate the need for phys
 
 ### 2.1 Product Perspective
 
-SyncWave operates as an independent, standalone Android application relying exclusively on local hardware sensors and radios (Wi-Fi Direct, Bluetooth, Audio Hardware, and Internal Storage). It bypasses any cloud server architecture, operating as a localized ad-hoc distributed system.
+TaalMesh operates as an independent, standalone Android application relying exclusively on local hardware sensors and radios (Wi-Fi Direct, Bluetooth, Audio Hardware, and Internal Storage). It bypasses any cloud server architecture, operating as a localized ad-hoc distributed system.
 
 ```
                           [ HOST DEVICE ]
@@ -128,7 +128,7 @@ SyncWave operates as an independent, standalone Android application relying excl
 
 ### 3.1 Architecture Overview
 
-SyncWave is designed with a layered mobile architecture:
+TaalMesh is designed with a layered mobile architecture:
 
 ```
 +-----------------------------------------------------------------------------+
@@ -154,7 +154,7 @@ SyncWave is designed with a layered mobile architecture:
 
 ### 3.2 Syllabus Alignment & Component Mapping
 
-| MSBTE Unit      | Android Construct  | Implementation in SyncWave                                                                                                                                                                                |
+| MSBTE Unit      | Android Construct  | Implementation in TaalMesh                                                                                                                                                                                |
 | --------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Unit I & II** | Android OS & Tools | Android Studio project, AVD/Physical device testing, Gradle configuration.                                                                                                                                |
 | **Unit III**    | GUI & Layouts      | `ConstraintLayout`, `LinearLayout`, custom `RecyclerView`/`ListView` for peers, `ProgressBar` for buffering, `EditText` for Team ID, `ToggleButton` for Speaker/Headphones, `SeekBar` for audio progress. |
@@ -171,7 +171,7 @@ SyncWave is designed with a layered mobile architecture:
 
 ### 3.3 Clock Synchronization Protocol (Simplified Network Time Protocol)
 
-To synchronize playback across multiple physical devices without a central clock, SyncWave implements a lightweight peer-to-peer clock synchronization protocol:
+To synchronize playback across multiple physical devices without a central clock, TaalMesh implements a lightweight peer-to-peer clock synchronization protocol:
 
 1. Host sends a Ping packet at local time $T_1$.
 2. Peer receives Ping at peer time $T_2$, and immediately sends a Pong reply at $T_3$.
@@ -193,7 +193,7 @@ To synchronize playback across multiple physical devices without a central clock
 
 #### UI-1: Splash Screen (`SplashActivity`)
 
-- Display "SyncWave" animated logo with soundwave aesthetic.
+- Display "TaalMesh" animated logo with soundwave aesthetic.
 - Auto-check required system permissions and present "Grant Permissions" button if any are missing.
 - Transition to Mode Selection.
 

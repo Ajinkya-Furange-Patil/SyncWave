@@ -1,19 +1,19 @@
-# SyncWave Documentation Hub
+# TaalMesh Documentation Hub
 
-**Project:** SyncWave — Offline Mesh Multi-Device Synchronized Audio System  
+**Project:** TaalMesh — Offline Mesh Multi-Device Synchronized Audio System  
 **Course / Framework:** Mobile Application Development (`316006`) — MSBTE K-Scheme, Semester VI  
 **Baseline Sources:** [SRS.md](./SRS.md) (IEEE Std 830-1998) + Stakeholder Mandates (`CR-2026-002`–`CR-2026-011`)  
 **Visual UI Baseline:** [image.png](./image.png) (9-Screen Wavey Coral & Cream Pastel Design System)  
 **Document & Release Version:** `4.2.1` (`Build 24`)  
 **Last Updated:** `2026-12-26`  
 
-> **Ready-to-Use Android APK:** Download the latest signed, R8-minified `v4.2.1` APK (`app-arm64-v8a-release.apk` `4.0 MB`, `app-universal-release.apk`, and `armeabi-v7a` / `x86_64` splits) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases)**.
+> **Ready-to-Use Android APK:** Download the latest signed, R8-minified `v4.2.1` APK (`app-arm64-v8a-release.apk` `4.0 MB`, `app-universal-release.apk`, and `armeabi-v7a` / `x86_64` splits) from **[GitHub Releases](https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases)**.
 
 ---
 
 ## 1. Document Suite Overview
 
-This folder contains the product, technical, and traceability specifications for **SyncWave** (`v4.2.1`, built with Kotlin + C++17 NDK `28.2.13676358` 16KB-aligned + Google Oboe `1.9.3` + statically bundled `libopus v1.5.2` + **Unified Local IP Mesh**: Shared Wi-Fi / Mobile Hotspot / Quick Hotspot `LocalOnlyHotspot` + `NsdManager` mDNS + Authenticated `SW3|` Room QR & `:45457/get` Offline Friend Invites):
+This folder contains the product, technical, and traceability specifications for **TaalMesh** (`v4.2.1`, built with Kotlin + C++17 NDK `28.2.13676358` 16KB-aligned + Google Oboe `1.9.3` + statically bundled `libopus v1.5.2` + **Unified Local IP Mesh**: Shared Wi-Fi / Mobile Hotspot / Quick Hotspot `LocalOnlyHotspot` + `NsdManager` mDNS + Authenticated `SW3|` Room QR & `:45457/get` Offline Friend Invites):
 
 1. **Fixed Network Anchor (Local Wi-Fi / Hotspot Host) + Dynamic `DJ_TOKEN`:** The Anchor Host remains the stable session coordinator and Master Reference Clock over a unified local IPv4 mesh (**Authenticated QR Direct IP `SW3|...`**, **`NsdManager` mDNS `_syncwave._tcp.` + UDP `45456` beacon**, **Shared Wi-Fi / Mobile Hotspot**, or **Quick Hotspot** via `LocalOnlyHotspot` + Android 10+ `WifiNetworkSpecifier`) with `ConnectivityManager` Wi-Fi network binding (`bindProcessToNetwork`) so mobile data never hijacks local "no internet" sockets. Declares `android.permission.INTERNET`, `CHANGE_WIFI_MULTICAST_STATE`, and `CHANGE_NETWORK_STATE` solely for Android kernel local TCP/UDP socket & mDNS operation (zero cloud servers). Any approved Member can acquire the `DJ_TOKEN` (Host Allow/No by default) or request Host approval to **Pause Everyone** (`v4.2.1`) without tearing down the room. Anchor auto-failover election is explicitly parked (`PARKED-01`); Anchor exit ends the session cleanly.
 2. **Universal Live System Audio Mode (`AudioPlaybackCapture`):** Captures audio directly from Android's universal OS playback mix—supporting YouTube, Instagram, WhatsApp media/voice notes, browsers, and any media app without per-app integrations or Play Protect restricted permissions (`AudioManager.activePlaybackConfigurations`, zero `NotificationListenerService`).

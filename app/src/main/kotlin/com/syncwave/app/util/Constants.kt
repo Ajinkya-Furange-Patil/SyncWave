@@ -9,7 +9,7 @@ object Constants {
     const val TEAM_CODE_MAX = 9999
 
     const val SERVICE_TYPE_NSD = "_syncwave._tcp."
-    const val NSD_SERVICE_PREFIX = "SyncWave-"
+    const val NSD_SERVICE_PREFIX = "TaalMesh-"
     const val TXT_TEAM_KEY = "sw_team"
     const val TXT_VERSION_KEY = "v"
 
@@ -126,9 +126,9 @@ object Constants {
     const val PREF_LATEST_KNOWN_RELEASE_URL = "latest_known_release_url"
     const val PREF_LATEST_KNOWN_NOTES = "latest_known_notes"
     const val DOWNLOAD_WEBSITE_URL =
-        "https://ajinkya-furange-patil.github.io/SyncWave/"
+        "https://ajinkya-furange-patil.github.io/TaalMesh/"
     const val GITHUB_LATEST_RELEASE_URL =
-        "https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest"
+        "https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases/latest"
     const val GITHUB_LATEST_RELEASE_API_URL =
-        "https://api.github.com/repos/Ajinkya-Furange-Patil/SyncWave/releases/latest"
+        "https://api.github.com/repos/Ajinkya-Furange-Patil/TaalMesh/releases/latest"
 }

@@ -79,7 +79,7 @@ class UserManualActivity : AppCompatActivity() {
                 steps = listOf(
                     ManualStep(
                         "Tap 'Quick Hotspot' in the Room Tab",
-                        "Keep Wi-Fi turned ON, create a room, and tap 'Quick Hotspot'. SyncWave updates the QR code automatically."
+                        "Keep Wi-Fi turned ON, create a room, and tap 'Quick Hotspot'. TaalMesh updates the QR code automatically."
                     ),
                     ManualStep(
                         "Friends Scan QR or Enter Shown Password",
@@ -169,7 +169,7 @@ class UserManualActivity : AppCompatActivity() {
                     ),
                     ManualStep(
                         "Samsung (OneUI)",
-                        "Open App Info -> Battery -> select 'Unrestricted', and remove SyncWave from 'Sleeping apps'."
+                        "Open App Info -> Battery -> select 'Unrestricted', and remove TaalMesh from 'Sleeping apps'."
                     ),
                     ManualStep(
                         "Vivo / Oppo / Realme / OnePlus",
@@ -201,7 +201,7 @@ class UserManualActivity : AppCompatActivity() {
             ManualSection(
                 tag = "9 • CALIBRATE SPEAKERS & INVITE OFFLINE",
                 heading = "Auto-Calibrate Sound, Silent Disco & Invite Friends",
-                subtitle = "Match Bluetooth timing and share the SyncWave app without internet",
+                subtitle = "Match Bluetooth timing and share the TaalMesh app without internet",
                 headerColorRes = R.color.sw_pastel_lavender,
                 steps = listOf(
                     ManualStep(
@@ -214,7 +214,7 @@ class UserManualActivity : AppCompatActivity() {
                     ),
                     ManualStep(
                         "Invite Friend (No App Needed)",
-                        "In Host's Room tab, tap 'Invite Friend (No App Needed)'. Friends on the same Wi-Fi or Hotspot scan the Coral QR with their Camera browser to download and open SyncWave offline."
+                        "In Host's Room tab, tap 'Invite Friend (No App Needed)'. Friends on the same Wi-Fi or Hotspot scan the Coral QR with their Camera browser to download and open TaalMesh offline."
                     )
                 )
             )

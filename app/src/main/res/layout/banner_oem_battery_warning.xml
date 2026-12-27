@@ -53,7 +53,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Your device may stop SyncWave when screen is off. Enable Autostart to keep rooms connected."
+            android:text="Your device may stop TaalMesh when screen is off. Enable Autostart to keep rooms connected."
             android:textColor="@color/wavey_warning_text"
             android:textSize="14sp"
             android:lineSpacingMultiplier="1.2"/>

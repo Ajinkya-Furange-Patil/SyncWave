@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SyncWave</string>
+    <string name="app_name">TaalMesh</string>
 
     <!-- Splash & Permissions -->
     <string name="grant_permissions">Allow Permissions</string>
     <string name="open_app_settings">Open Settings</string>
-    <string name="permissions_rationale">SyncWave needs Wi-Fi, Audio, and Notifications to play music across phones nearby.</string>
-    <string name="wavey_greeting">Welcome to SyncWave!\nHave a 4-digit Room Code?</string>
+    <string name="permissions_rationale">TaalMesh needs Wi-Fi, Audio, and Notifications to play music across phones nearby.</string>
+    <string name="wavey_greeting">Welcome to TaalMesh!\nHave a 4-digit Room Code?</string>
     <string name="team_id_hint_short">4092</string>
     <string name="next">Continue</string>
     <string name="skip_to_home">Skip</string>
@@ -37,7 +37,7 @@
 
     <!-- Home Dashboard -->
     <string name="hello_user_fmt">Hello %1$s</string>
-    <string name="default_user_name">SyncWave User</string>
+    <string name="default_user_name">TaalMesh User</string>
     <string name="home_checking_readiness">Checking Wi-Fi &amp; Hotspot…</string>
     <string name="host_room">Create Room</string>
     <string name="join_mesh">Join Room</string>
@@ -159,7 +159,7 @@
     <string name="mesh_settings">Audio Smoothness</string>
     <string name="mesh_settings_sub">Switch between fast response or extra-smooth sound</string>
     <string name="device_settings">Keep Playing in Background</string>
-    <string name="device_settings_sub">Allow SyncWave to keep playing when screen turns off</string>
+    <string name="device_settings_sub">Allow TaalMesh to keep playing when screen turns off</string>
     <string name="notifications_setting">Notifications</string>
     <string name="notifications_setting_sub">Manage room &amp; player notifications</string>
     <string name="edit_profile_sub">Change your name or profile picture</string>
@@ -177,11 +177,11 @@
     <string name="tour_skip">Skip</string>
     <string name="tour_previous">Back</string>
     <string name="tour_next">Next</string>
-    <string name="tour_finish">Start Using SyncWave</string>
+    <string name="tour_finish">Start Using TaalMesh</string>
     <string name="replay_app_tour">Replay App Walkthrough</string>
 
     <!-- User Manual, Privacy & Contact -->
-    <string name="manual_title">How to Use SyncWave</string>
+    <string name="manual_title">How to Use TaalMesh</string>
     <string name="manual_subtitle">Simple steps to connect phones and play music together</string>
     <string name="privacy_title">Privacy Policy</string>
     <string name="contact_title">Contact Us</string>
@@ -263,12 +263,12 @@
     <!-- Offline Virality (Phase 12) -->
     <string name="invite_friends_btn">Invite Friend (No App Needed)</string>
     <string name="invite_dialog_badge">No Internet Needed • Local Wi-Fi / Hotspot</string>
-    <string name="invite_dialog_title">Share SyncWave Offline</string>
+    <string name="invite_dialog_title">Share TaalMesh Offline</string>
     <string name="invite_dialog_sub">Ask your friend to scan with their Camera app on the same Wi-Fi or Hotspot</string>
     <string name="invite_url_copied">Invite link copied to clipboard</string>
     <string name="invite_waiting_scan">Waiting for friend to scan or open /get…</string>
     <string name="invite_counter_fmt">Friends joined via invite: %1$d (Total: %2$d)</string>
-    <string name="invite_celebrate_fmt">🎉 %1$s installed SyncWave &amp; joined via invite!</string>
+    <string name="invite_celebrate_fmt">🎉 %1$s installed TaalMesh &amp; joined via invite!</string>
     <string name="invite_share_link">Share Link / GitHub Backup</string>
     <string name="invite_done">Done</string>
 

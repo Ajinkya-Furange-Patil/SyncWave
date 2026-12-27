@@ -1,6 +1,6 @@
 ---
 name: Feature Request / Enhancement
-about: Propose an offline-first improvement aligned with SyncWave's core scope
+about: Propose an offline-first improvement aligned with TaalMesh's core scope
 title: "[Feature] "
 labels: enhancement
 ---

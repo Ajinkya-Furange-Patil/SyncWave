@@ -1,4 +1,4 @@
-# SyncWave v3.7.0 → v4.2.1 Implementation Checklist
+# TaalMesh v3.7.0 → v4.2.1 Implementation Checklist
 
 **Base Version:** v3.6.0  
 **Current Release:** v4.2.1 (`Build 24`)  
@@ -163,7 +163,7 @@
 - [x] ✅ Serve extracted `assets/apks/` or live Host installed APK (`ApkShareManager`)
 - [x] ✅ ABI-specific selection (`User-Agent` & `?abi=`) + HTTP `206 Range`
 - [x] ✅ Real-time download progress tracking (`ApkDownloadProgress`)
-- [x] ✅ SHA-256 integrity verification (`X-SyncWave-Sha256` & HTML card)
+- [x] ✅ SHA-256 integrity verification (`X-TaalMesh-Sha256` & HTML card)
 - [x] ✅ Loopback browser APK download verification (`Phase12OfflineViralityTest`)
 
 ### 12.2 Invite Friend QR Code
@@ -171,7 +171,7 @@
 - [x] ✅ Encode `http://<host-ip>:45457/get`
 - [x] ✅ Self-contained offline landing page HTML (`buildInviteHtmlPage`)
 - [x] ✅ 3-step Android unknown-apps installation guide
-- [x] ✅ `"Downloaded? Open SyncWave"` button (`syncwave://join` deep link in `SplashActivity` + `MemberJoinActivity`)
+- [x] ✅ `"Downloaded? Open TaalMesh"` button (`syncwave://join` deep link in `SplashActivity` + `MemberJoinActivity`)
 
 ### 12.3 APK Embedding & Build
 - [x] ✅ Opt-in `assets/apks/` bundle & Gradle `stageOfflineShareApk` task
@@ -261,7 +261,7 @@
 
 - **Verified APK Size (`v4.2.1`):** `4,153,529` bytes (`~4.0 MB`) for `arm64-v8a` (well within the `5.0 MB` budget even with `libopus v1.5.2` bundled).
 - **Target Hardware Matrix:** Xiaomi (HyperOS/MIUI), Samsung (OneUI), Pixel (AOSP), OnePlus/Redmi/Realme budget devices.
-- **Automated Verification:** `SyncWaveCoreTests` (`ctest`) + `70` JVM/Robolectric unit tests (`gradle testDebugUnitTest lintDebug`).
+- **Automated Verification:** `TaalMeshCoreTests` (`ctest`) + `70` JVM/Robolectric unit tests (`gradle testDebugUnitTest lintDebug`).
 
 ---
 

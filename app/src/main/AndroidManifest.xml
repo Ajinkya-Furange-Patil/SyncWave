@@ -98,6 +98,9 @@
                 <data
                     android:host="join"
                     android:scheme="syncwave" />
+                <data
+                    android:host="join"
+                    android:scheme="taalmesh" />
             </intent-filter>
         </activity>
 

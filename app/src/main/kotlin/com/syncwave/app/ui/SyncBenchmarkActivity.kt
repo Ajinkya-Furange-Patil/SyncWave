@@ -105,7 +105,7 @@ class SyncBenchmarkActivity : AppCompatActivity() {
             }
             val textToCopy = lastMarkdownReport.ifBlank { binding.tvBenchReportOutput.text.toString() }
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("SyncWave Benchmark", textToCopy))
+            cm.setPrimaryClip(ClipData.newPlainText("TaalMesh Benchmark", textToCopy))
             Toast.makeText(this, R.string.bench_copied_toast, Toast.LENGTH_SHORT).show()
         }
 
@@ -263,7 +263,7 @@ class SyncBenchmarkActivity : AppCompatActivity() {
             val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
-                putExtra(Intent.EXTRA_SUBJECT, "SyncWave Benchmark Telemetry")
+                putExtra(Intent.EXTRA_SUBJECT, "TaalMesh Benchmark Telemetry")
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

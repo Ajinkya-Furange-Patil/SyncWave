@@ -62,7 +62,7 @@ class AppTourActivity : AppCompatActivity() {
                     TourBullet(
                         "2",
                         "Stays Under 20 ms Delay",
-                        "SyncWave automatically measures delay between phones so beats play together on time."
+                        "TaalMesh automatically measures delay between phones so beats play together on time."
                     ),
                     TourBullet(
                         "3",

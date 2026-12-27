@@ -1,25 +1,25 @@
-# SyncWave — Offline Synchronized Multi-Phone Audio Mesh
+# TaalMesh — Offline Synchronized Multi-Phone Audio Mesh
 
-[![Version](https://img.shields.io/badge/Version-v4.2.1-EB5A47.svg)](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v4.2.1-EB5A47.svg)](https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
-[![Android CI](https://github.com/Ajinkya-Furange-Patil/SyncWave/actions/workflows/android-ci-release.yml/badge.svg)](https://github.com/Ajinkya-Furange-Patil/SyncWave/actions/workflows/android-ci-release.yml)
+[![Android CI](https://github.com/Ajinkya-Furange-Patil/TaalMesh/actions/workflows/android-ci-release.yml/badge.svg)](https://github.com/Ajinkya-Furange-Patil/TaalMesh/actions/workflows/android-ci-release.yml)
 [![Benchmarks](https://img.shields.io/badge/Sync_Lab-Empirical_Protocol-2E9E5B.svg)](./docs/BENCHMARKS.md)
 [![F-Droid Ready](https://img.shields.io/badge/F--Droid_%2F_IzzyOnDroid-Reproducible_Metadata-1976D2.svg)](./metadata/com.syncwave.app.yml)
 
-**SyncWave** turns up to 8 nearby Android phones into a synchronized multi-speaker system over local Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot — **zero cloud servers, zero accounts, and zero internet data required**.
+**TaalMesh** turns up to 8 nearby Android phones into a synchronized multi-speaker system over local Wi-Fi, Mobile Hotspot, or 1-tap Instant Hotspot — **zero cloud servers, zero accounts, and zero internet data required**.
 
-Unlike one-to-many raw audio cast tools, SyncWave solves **sample-aligned multi-device playback**:
+Unlike one-to-many raw audio cast tools, TaalMesh solves **sample-aligned multi-device playback**:
 - **Local File Sync Mode (`<= 20 ms` target skew):** Pre-caches SHA-256 verified `.mp3`/`.wav` tracks across peers, aligns clocks with 5-sample asymmetric RTT filtering (`ClockSyncProtocol`), schedules `MediaPlayer.start()` cleanly, and runs a 5s closed-loop `POSITION_HEARTBEAT` (`±2%` `PlaybackParams` drift correction).
 - **Universal Live Audio Mode (Android 10+):** Captures internal media audio from **YouTube, Spotify, Instagram, WhatsApp media, browsers, or games** via `AudioPlaybackCapture` (`USAGE_MEDIA` / `GAME` / `UNKNOWN`), streams over encrypted UDP with selectable **IMA ADPCM (`~48 KB/s`)** or **High-Quality libopus `v1.5.2` (`64–160 kbps` + RFC 6716 PLC)**, and plays out through lock-free SPSC ring buffers and **Google Oboe (`AAudio` / OpenSL ES)**.
 - **Acoustic Auto-Calibration & Silent-Disco Mode:** Uses a `1–4 kHz` C++ LFM chirp & coarse-to-fine matched filter (`CalibrationChirp`) to measure speaker/Bluetooth/TWS offsets, stores per-output SQLite profiles (`device_audio_profiles`), shares room profiles across identical phone models, and automatically mutes phone speakers until headphones connect when **Silent Disco** is ON.
 - **Stereo Zone Roles & Pass the Mic:** Assign each phone as **Full Stereo**, **Left**, **Right**, or **Mono** (`BOOST` / `LEFT` / `RIGHT` / `MONO`) with a `"Test Stereo"` tone sweep, or hold **Pass the Mic** (PTT & Hands-Free VAD/AGC) using the `DJ_TOKEN` handoff pipeline in `< 150 ms`.
-- **Zero-Internet Offline Friend Invites (`:45457/get`):** Tap **Invite Friend (No App Needed)** to display a Coral QR code serving SyncWave's offline installer page, SHA-256 verification checksum, ABI-matched APK download, and a 1-tap `"Downloaded? Open SyncWave"` (`syncwave://join`) auto-join link.
+- **Zero-Internet Offline Friend Invites (`:45457/get`):** Tap **Invite Friend (No App Needed)** to display a Coral QR code serving TaalMesh's offline installer page, SHA-256 verification checksum, ABI-matched APK download, and a 1-tap `"Downloaded? Open TaalMesh"` (`syncwave://join`) auto-join link.
 
 ---
 
 ## Visual Design
 
-![SyncWave Wavey Pastel Design Baseline](./docs/image.png)
+![TaalMesh Wavey Pastel Design Baseline](./docs/image.png)
 
 *(See [`docs/demos/README.md`](./docs/demos/README.md) and [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md) for Sync Speed Check & two-phone Audacity capture instructions.)*
 
@@ -72,16 +72,16 @@ flowchart LR
 
 ## Quick Start (2 Phones in 30 Seconds)
 
-1. **Install APK** from [GitHub Releases](https://github.com/Ajinkya-Furange-Patil/SyncWave/releases) (`app-arm64-v8a-release.apk` or `app-universal-release.apk`), **OR** if a friend already has SyncWave, tap **Invite Friend (No App Needed)** inside the Host Room card and scan the offline `:45457/get` QR!
+1. **Install APK** from [GitHub Releases](https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases) (`app-arm64-v8a-release.apk` or `app-universal-release.apk`), **OR** if a friend already has TaalMesh, tap **Invite Friend (No App Needed)** inside the Host Room card and scan the offline `:45457/get` QR!
 2. **Host (`Phone A`):** Connect to shared Wi-Fi, turn on Mobile Hotspot, or tap **Create Room** -> **Quick Hotspot**.
 3. **Member (`Phone B`):** Tap **Join Room** -> **Scan Room QR Code** (or enter the 4-digit Room Code). Pick a local `.mp3`/`.wav` (**Play Song**), tap **Play Any App Sound**, or hold **Pass the Mic** in Player.
 4. **Calibrate / Inspect:** Run **Profile -> Sound Profiles & Calibration** for Bluetooth/mixed phones and check live RTT/skew/grade in **Profile -> Sync Speed Check**.
 
 ---
 
-## Why Does SyncWave Declare `INTERNET`?
+## Why Does TaalMesh Declare `INTERNET`?
 
-Android's Linux kernel (`AID_INET`) blocks **every** `TCP` or `UDP` socket (`EACCES`) unless `android.permission.INTERNET` is declared — even for offline hotspot/LAN sockets. SyncWave also declares `CHANGE_WIFI_MULTICAST_STATE` for `NsdManager` mDNS, `RECORD_AUDIO` strictly on-demand (for Pass the Mic & optional Acoustic Chirp Calibration), and zero analytics, ad SDKs, or cloud endpoints. See [`SECURITY.md`](./SECURITY.md) for the full threat model.
+Android's Linux kernel (`AID_INET`) blocks **every** `TCP` or `UDP` socket (`EACCES`) unless `android.permission.INTERNET` is declared — even for offline hotspot/LAN sockets. TaalMesh also declares `CHANGE_WIFI_MULTICAST_STATE` for `NsdManager` mDNS, `RECORD_AUDIO` strictly on-demand (for Pass the Mic & optional Acoustic Chirp Calibration), and zero analytics, ad SDKs, or cloud endpoints. See [`SECURITY.md`](./SECURITY.md) for the full threat model.
 
 ---
 

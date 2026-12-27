@@ -1,8 +1,8 @@
-# SyncWave Security Policy & Threat Model
+# TaalMesh Security Policy & Threat Model
 
 ## 1. Security Architecture Summary (`v3.1.0` – `v4.2.1`)
 
-SyncWave secures local multi-device audio sessions without external servers or PKI certificates using layered cryptography across both Kotlin (TCP control/file channel) and C++17 NDK (real-time UDP audio channel):
+TaalMesh secures local multi-device audio sessions without external servers or PKI certificates using layered cryptography across both Kotlin (TCP control/file channel) and C++17 NDK (real-time UDP audio channel):
 
 | Layer | Mechanism | Specification |
 | :--- | :--- | :--- |
@@ -18,7 +18,7 @@ SyncWave secures local multi-device audio sessions without external servers or P
 
 ## 2. Trust Boundaries & Honest Threat Model
 
-### What SyncWave Defends Against
+### What TaalMesh Defends Against
 1. **Passive Wi-Fi / LAN Eavesdropping:** Both TCP control/files (`FRAME_ENC`) and UDP `45454` live audio (`v3`) are encrypted with ChaCha20-Poly1305 and forward-secret P-256 ECDH keys.
 2. **Unauthorized Joiners on Shared Wi-Fi:**
    - In **`Ask Host`** (default), typed 4-digit Room ID requests block until the Host explicitly taps **Allow**.
@@ -34,14 +34,14 @@ SyncWave secures local multi-device audio sessions without external servers or P
 2. **Unencrypted Discovery Beacons:** `NsdManager` (`_syncwave._tcp.`) and `UDP 45456` broadcast only the 4-digit Room ID and device name (`SW_ROOM|4092|...`), never secrets or audio.
 3. **Opt-In Compatibility & Offline Invite Sidecar (`:45457`):** `HttpAudioSidecarServer` serves plain HTTP on local Wi-Fi/Hotspot:
    - `/stream.wav` streams raw 48 kHz WAV/PCM to LAN browsers for HTML5 compatibility; it is **disabled by default** (`403 Forbidden` if only `/get` invite sharing is active), explicitly labeled as unencrypted in Host Room UI, and stops cleanly on room exit.
-   - `/get` (`Invite Friend`) serves ABI-matched APK binaries with SHA-256 verification and a `syncwave://join` deep link containing only Host LAN IP/port/room code (`ref=qr_invite`) — never embedding `roomSecret` or Room Passcode so Host admission gates stay enforced. For encrypted multi-phone audio, use SyncWave's native app-to-app sockets.
+   - `/get` (`Invite Friend`) serves ABI-matched APK binaries with SHA-256 verification and a `syncwave://join` deep link containing only Host LAN IP/port/room code (`ref=qr_invite`) — never embedding `roomSecret` or Room Passcode so Host admission gates stay enforced. For encrypted multi-phone audio, use TaalMesh's native app-to-app sockets.
 4. **Key Memory Erasure:** Session keys (`roomAudioKey`, `txKey`, `rxKey`, `ecdhSecret`) are explicitly zeroed via `secureZero` / `.fill(0)` on teardown (`stopSession` / `disconnectEndpoint`).
 
 ---
 
 ## 3. Why `android.permission.INTERNET` & On-Demand `RECORD_AUDIO` Are Declared
 
-- SyncWave runs **zero** cloud relays, user accounts, or analytics. Audio rooms and peer discovery operate 100% over your local Wi-Fi or Hotspot (`TCP 45455`, `UDP 45454`/`45456`, HTTP `:45457`, and mDNS `NsdManager`).
+- TaalMesh runs **zero** cloud relays, user accounts, or analytics. Audio rooms and peer discovery operate 100% over your local Wi-Fi or Hotspot (`TCP 45455`, `UDP 45454`/`45456`, HTTP `:45457`, and mDNS `NsdManager`).
 - `android.permission.INTERNET` is declared primarily because Android's Linux kernel (`AID_INET`) blocks all local `TCP`/`UDP` sockets without it, and also powers the optional **Profile -> App Updates** check against GitHub's public `api.github.com` `/releases/latest` endpoint (configurable ON/OFF by the user, skipped when offline).
 - `RECORD_AUDIO` is **never** used at startup or in idle background — it is requested strictly on demand only when the user explicitly starts **Pass the Mic** or taps **Auto-Calibrate Sound** (`CalibrationChirp`).
 
@@ -49,4 +49,4 @@ SyncWave secures local multi-device audio sessions without external servers or P
 
 ## 4. Reporting a Vulnerability
 
-If you discover a security or cryptographic bug in SyncWave, please contact **Mst. Ajinkya Nitesh Furange** directly at `furange.ajinkya@gmail.com` or open a private security advisory on GitHub rather than posting exploit details publicly before a fix is released.
+If you discover a security or cryptographic bug in TaalMesh, please contact **Mst. Ajinkya Nitesh Furange** directly at `furange.ajinkya@gmail.com` or open a private security advisory on GitHub rather than posting exploit details publicly before a fix is released.

@@ -111,7 +111,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Visual 4-step walkthrough of how SyncWave works"
+                            android:text="Visual 4-step walkthrough of how TaalMesh works"
                             android:textColor="@color/sw_text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>

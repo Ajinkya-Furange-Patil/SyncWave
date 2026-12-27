@@ -4,15 +4,15 @@ Categories:
 License: Apache-2.0
 # AntiFeatures: None (100% offline, zero tracking, zero ads, zero proprietary SDKs)
 AuthorName: Mst. Ajinkya Nitesh Furange
-SourceCode: https://github.com/Ajinkya-Furange-Patil/SyncWave
-IssueTracker: https://github.com/Ajinkya-Furange-Patil/SyncWave/issues
-Changelog: https://github.com/Ajinkya-Furange-Patil/SyncWave/releases
+SourceCode: https://github.com/Ajinkya-Furange-Patil/TaalMesh
+IssueTracker: https://github.com/Ajinkya-Furange-Patil/TaalMesh/issues
+Changelog: https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases
 
-AutoName: SyncWave
+AutoName: TaalMesh
 Summary: Offline synchronized multi-phone audio speaker mesh over local Wi-Fi & Hotspot
 
 RepoType: git
-Repo: https://github.com/Ajinkya-Furange-Patil/SyncWave.git
+Repo: https://github.com/Ajinkya-Furange-Patil/TaalMesh.git
 
 Builds:
   - versionName: '4.2.1'

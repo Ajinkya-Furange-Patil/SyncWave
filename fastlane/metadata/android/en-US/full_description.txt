@@ -1,4 +1,4 @@
-SyncWave turns up to 8 nearby Android phones into a synchronized multi-speaker system over local Wi-Fi, Mobile Hotspot, or 1-tap Quick Hotspot with zero cloud servers or mobile data.
+TaalMesh turns up to 8 nearby Android phones into a synchronized multi-speaker system over local Wi-Fi, Mobile Hotspot, or 1-tap Quick Hotspot with zero cloud servers or mobile data.
 
 Features:
 * Local Track Sync (<= 20 ms target skew): Pre-caches SHA-256 verified .mp3/.wav files across peers with 5-sample RTT clock sync, exact MediaPlayer scheduling, and closed-loop 5s drift correction.
@@ -9,4 +9,4 @@ Features:
 * Authenticated & Encrypted LAN Mesh: Ephemeral ECDH (P-256), HMAC-SHA256, HKDF-SHA256, and RFC 8439 ChaCha20-Poly1305 across TCP 45455 and UDP 45454 with Ask Host / Open / Key Locked admission.
 * Multi-Brand Survival, Sidecar, Tile & Widget: OEM battery setup prompts, walk-out auto-rejoin, adaptive jitter (35-120 ms), browser WAV sidecar, Quick Settings tile, and Home widget.
 
-Note on Permissions: SyncWave declares INTERNET and CHANGE_WIFI_MULTICAST_STATE strictly because Android requires them for local TCP/UDP sockets and mDNS discovery. Zero analytics, ads, or cloud tracking are used.
+Note on Permissions: TaalMesh declares INTERNET and CHANGE_WIFI_MULTICAST_STATE strictly because Android requires them for local TCP/UDP sockets and mDNS discovery. Zero analytics, ads, or cloud tracking are used.

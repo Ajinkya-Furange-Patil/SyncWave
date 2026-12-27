@@ -490,7 +490,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             WaveyDialogs.showAction(
                 context = this,
                 title = "Enable Wi-Fi or Hotspot",
-                message = "Turn on Wi-Fi, connect to a router, or enable Mobile Hotspot to host a SyncWave room.",
+                message = "Turn on Wi-Fi, connect to a router, or enable Mobile Hotspot to host a TaalMesh room.",
                 positiveLabel = "Open Settings",
                 negativeLabel = "Cancel"
             ) {
@@ -924,7 +924,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                 context = this,
                 title = getString(R.string.device_settings),
                 message = OemBatteryHelper.getPreflightWarningMessage(this)
-                    ?: "Allow unrestricted background battery for SyncWave in Device settings so Android does not pause Wi-Fi audio when screen turns off.",
+                    ?: "Allow unrestricted background battery for TaalMesh in Device settings so Android does not pause Wi-Fi audio when screen turns off.",
                 onOpenSettings = {
                     OemBatteryHelper.markSetupAcknowledged(this, true)
                     if (!OemBatteryHelper.openAppBatterySettings(this)) {
@@ -1259,7 +1259,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
                             )
                         })
                         val cb = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cb.setPrimaryClip(android.content.ClipData.newPlainText("SyncWave Profiles", json))
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText("TaalMesh Profiles", json))
                         WaveyDialogs.showToast(this, "Audio profiles copied to clipboard")
                     },
                     onImportJson = { raw ->

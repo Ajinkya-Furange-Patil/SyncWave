@@ -158,7 +158,7 @@ class Phase3TelemetryAndBenchmarkTest {
         activity.findViewById<MaterialButton>(R.id.btnCopyMarkdown).performClick()
         val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val copied = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-        assertTrue(copied.contains("### SyncWave Empirical Benchmark Report"))
+        assertTrue(copied.contains("### TaalMesh Empirical Benchmark Report"))
 
         val benchDir = File(activity.cacheDir, "benchmarks")
         benchDir.deleteRecursively()

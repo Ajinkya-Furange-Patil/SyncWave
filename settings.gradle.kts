@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SyncWave"
+rootProject.name = "TaalMesh"
 include(":app")

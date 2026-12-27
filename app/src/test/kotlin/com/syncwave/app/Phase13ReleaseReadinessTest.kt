@@ -43,7 +43,7 @@ class Phase13ReleaseReadinessTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
         val verText = activity.findViewById<TextView>(R.id.tvProfileFooterVersion).text.toString()
-        assertEquals("SyncWave v4.3.0", verText)
+        assertEquals("TaalMesh v4.3.0", verText)
     }
 
     @Test
@@ -88,7 +88,7 @@ class Phase13ReleaseReadinessTest {
         val sampleJson = """
             {
               "tag_name": "v9.9.9",
-              "html_url": "https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/tag/v9.9.9",
+              "html_url": "https://github.com/Ajinkya-Furange-Patil/TaalMesh/releases/tag/v9.9.9",
               "body": "Bug fixes and faster sync.",
               "assets": [
                 {"name": "app-universal-release.apk", "browser_download_url": "https://example.com/universal.apk"},

@@ -52,7 +52,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="This app blocks live audio capture. SyncWave works with:"
+            android:text="This app blocks live audio capture. TaalMesh works with:"
             android:textColor="@color/wavey_info_text"
             android:textSize="14sp"
             android:lineSpacingMultiplier="1.2"/>

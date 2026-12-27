@@ -1,4 +1,4 @@
-# SyncWave Demo Capture Guide (`docs/demos/`)
+# TaalMesh Demo Capture Guide (`docs/demos/`)
 
 Record a clean **20–30 second side-by-side hardware demo** and generate the README animated GIF from a tabletop capture:
 

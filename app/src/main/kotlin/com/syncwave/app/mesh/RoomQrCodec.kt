@@ -12,7 +12,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 
 /**
- * Encodes, parses, and renders SyncWave Room QR payloads and Offline Invite links:
+ * Encodes, parses, and renders TaalMesh Room QR payloads and Offline Invite links:
  * - v3 Room Join: `SW3|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>|<128bitSecretB64>`
  * - v2 Room Join: `SW2|<4-digit-roomCode>|<lanIpsCsv>|<hotspotSsid>|<hotspotPassphrase>`
  * - Invite Friend HTTP: `http://<host-ip>:45457/get`
@@ -242,7 +242,7 @@ object RoomQrCodec {
     }
 
     fun parseJoinDeepLink(uri: Uri?): InviteJoinLink? {
-        if (uri == null || uri.scheme != "syncwave" || uri.host != "join") return null
+        if (uri == null || (uri.scheme != "syncwave" && uri.scheme != "taalmesh") || uri.host != "join") return null
         val code = uri.getQueryParameter("code")?.trim().orEmpty()
         if (!Constants.TEAM_CODE_REGEX.matches(code)) return null
         val host = uri.getQueryParameter("host")?.trim().orEmpty()

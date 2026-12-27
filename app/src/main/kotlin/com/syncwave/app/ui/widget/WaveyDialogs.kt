@@ -39,7 +39,7 @@ import com.syncwave.app.sync.AcousticGrade
 import com.syncwave.app.sync.CalibrationOutcome
 
 /**
- * Own-developed SyncWave smooth animated modal system replacing stock Android AlertDialogs.
+ * Own-developed TaalMesh smooth animated modal system replacing stock Android AlertDialogs.
  */
 object WaveyDialogs {
 
@@ -98,7 +98,7 @@ object WaveyDialogs {
             negativeLabel = context.getString(R.string.close_dialog)
         ) {
             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cb?.setPrimaryClip(ClipData.newPlainText("SyncWave Diagnostics", report))
+            cb?.setPrimaryClip(ClipData.newPlainText("TaalMesh Diagnostics", report))
             Toast.makeText(context, R.string.diagnostics_copied, Toast.LENGTH_SHORT).show()
         }
     }
@@ -617,7 +617,7 @@ object WaveyDialogs {
                 val imported = onImportJson(raw)
                 showToast(
                     context,
-                    if (imported > 0) "Imported $imported audio profile(s)" else "Copy SyncWave profile JSON first"
+                    if (imported > 0) "Imported $imported audio profile(s)" else "Copy TaalMesh profile JSON first"
                 )
             }
         }
@@ -842,11 +842,11 @@ object WaveyDialogs {
             pbDownload.progress = prog.percent.coerceIn(0, 100)
             tvDownloadStatus.text = when {
                 prog.activeDownloads > 0 ->
-                    "Sending SyncWave (${prog.abiLabel}) • ${prog.percent}%"
+                    "Sending TaalMesh (${prog.abiLabel}) • ${prog.percent}%"
                 prog.qrDownloadsCompleted > 0 ->
-                    "QR APK downloaded (${prog.qrDownloadsCompleted}x)! Waiting for friend to tap Open SyncWave…"
+                    "QR APK downloaded (${prog.qrDownloadsCompleted}x)! Waiting for friend to tap Open TaalMesh…"
                 prog.completedDownloads > 0 ->
-                    "APK sent via link! Waiting for friend to tap Open SyncWave…"
+                    "APK sent via link! Waiting for friend to tap Open TaalMesh…"
                 else ->
                     dialog.context.getString(R.string.invite_waiting_scan)
             }
@@ -901,7 +901,7 @@ object WaveyDialogs {
         tvUrl.text = "$inviteUrl  (Tap to copy)"
         tvUrl.setOnClickListener {
             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cb?.setPrimaryClip(ClipData.newPlainText("SyncWave Invite Link", inviteUrl))
+            cb?.setPrimaryClip(ClipData.newPlainText("TaalMesh Invite Link", inviteUrl))
             showToast(context, R.string.invite_url_copied)
         }
         tvApkInfo.text = if (apkCandidate != null) {
@@ -1118,7 +1118,7 @@ object WaveyDialogs {
         addButtonCard("Check GitHub Releases Now", R.color.sw_pastel_mint) {
             onCheckNow()
         }
-        addButtonCard("Open SyncWave Download Website", R.color.sw_pastel_sky) {
+        addButtonCard("Open TaalMesh Download Website", R.color.sw_pastel_sky) {
             onDownloadUrl(com.syncwave.app.util.Constants.DOWNLOAD_WEBSITE_URL)
         }
         addButtonCard(
@@ -1196,10 +1196,10 @@ object WaveyDialogs {
 
         addCardBtn("Copy Referral Website Link", R.color.sw_pastel_mint) {
             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cb?.setPrimaryClip(ClipData.newPlainText("SyncWave Referral Link", websiteInviteUrl))
+            cb?.setPrimaryClip(ClipData.newPlainText("TaalMesh Referral Link", websiteInviteUrl))
             showToast(context, "Referral website link copied")
         }
-        addCardBtn("Open SyncWave Download Website", R.color.sw_pastel_sky) {
+        addCardBtn("Open TaalMesh Download Website", R.color.sw_pastel_sky) {
             onOpenWebsite(websiteInviteUrl)
         }
         addCardBtn("Close", R.color.sw_cream_bg) {}

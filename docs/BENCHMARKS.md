@@ -1,6 +1,6 @@
-# SyncWave Empirical Sync & Performance Benchmarks
+# TaalMesh Empirical Sync & Performance Benchmarks
 
-> SyncWave **never reports simulated or estimated device skew figures as hardware benchmarks**. Every metric row below must come from real physical device pairs measured using the built-in **Sync Speed Check** (`Profile -> Sync Speed Check` or `Player -> Check Sync Speed ›`) on the shipped APK.
+> TaalMesh **never reports simulated or estimated device skew figures as hardware benchmarks**. Every metric row below must come from real physical device pairs measured using the built-in **Sync Speed Check** (`Profile -> Sync Speed Check` or `Player -> Check Sync Speed ›`) on the shipped APK.
 
 ---
 
@@ -39,7 +39,7 @@
 ## 3. Empirical Physical Device Measurements (`v4.2.1`)
 
 > **Measurement Notes (Zero Fabrication):**
-> - Every value below is transcribed directly from a **physical Samsung (Host) ↔ Redmi `22041219I` (Member, Xiaomi HyperOS)** `SyncWave v4.2.1` live session (`ROOM-9785`, `Wi-Fi Router`, `Live: Music Stream`, `IMA ADPCM`, `Full Stereo`, `Phone Speaker • Offset 64 ms`, `38.0 dB SNR`).
+> - Every value below is transcribed directly from a **physical Samsung (Host) ↔ Redmi `22041219I` (Member, Xiaomi HyperOS)** `TaalMesh v4.2.1` live session (`ROOM-9785`, `Wi-Fi Router`, `Live: Music Stream`, `IMA ADPCM`, `Full Stereo`, `Phone Speaker • Offset 64 ms`, `38.0 dB SNR`).
 > - Additional Opus (`0x33`), Hotspot, Local Track `.mp3`, and 5-device matrix rows remain explicitly marked `TBD` until captured cleanly.
 
 ### 3.1 Measured Summary Table
@@ -82,6 +82,6 @@ Record heterogeneous device pairs across OEM battery managers and Android versio
 
 To publish visual proof alongside telemetry CSVs:
 1. Place Phone A (Host) and Phone B (Member) 20 cm apart in a quiet room.
-2. Start a `120 BPM` click track or sharp percussion loop on SyncWave (`Local Track Sync` or `Live App Sound`).
+2. Start a `120 BPM` click track or sharp percussion loop on TaalMesh (`Local Track Sync` or `Live App Sound`).
 3. Record both speakers simultaneously using a USB stereo mic / recorder in **Audacity** at `48 kHz`.
 4. Zoom to millisecond scale (`View -> Zoom -> Selection`), measure peak-to-peak onset offset ($\Delta t$ ms) between left/right speaker bursts, and save the annotated screenshot under `docs/demos/`.

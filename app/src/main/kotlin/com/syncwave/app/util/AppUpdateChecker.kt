@@ -184,7 +184,7 @@ object AppUpdateChecker {
                     readTimeout = 4_000
                     requestMethod = "GET"
                     setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "SyncWave/$current")
+                    setRequestProperty("User-Agent", "TaalMesh/$current")
                 }
                 val code = conn.responseCode
                 val body = if (code in 200..299) {

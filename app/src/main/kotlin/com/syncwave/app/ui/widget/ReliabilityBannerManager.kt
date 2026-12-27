@@ -67,7 +67,7 @@ class ReliabilityBannerManager(
         )
 
         binding.tvOemWarningMessage.text = OemBatteryHelper.getShortWarning(context)
-            ?: "Enable Autostart to keep SyncWave running in background"
+            ?: "Enable Autostart to keep TaalMesh running in background"
 
         binding.btnFixOemSettings.setOnClickListener {
             OemBatteryHelper.markSetupAcknowledged(context, true)

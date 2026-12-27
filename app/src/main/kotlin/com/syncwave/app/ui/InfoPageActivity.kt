@@ -62,7 +62,7 @@ class InfoPageActivity : AppCompatActivity() {
                 iconRes = R.drawable.ic_check_circle,
                 badge = "ZERO SERVERS • LOCAL NETWORK ONLY",
                 title = "Your Audio & Data Stay On Your Local Network",
-                subtitle = "SyncWave creates direct device-to-device rooms over shared Wi-Fi, Mobile Hotspot, or Instant Local-Only Hotspot. No cloud servers, accounts, analytics, or external uploads are used."
+                subtitle = "TaalMesh creates direct device-to-device rooms over shared Wi-Fi, Mobile Hotspot, or Instant Local-Only Hotspot. No cloud servers, accounts, analytics, or external uploads are used."
             )
         )
 
@@ -80,7 +80,7 @@ class InfoPageActivity : AppCompatActivity() {
             buildSectionCard(
                 title = "2. Permissions We Request & Why",
                 body = "• Network & Wi-Fi Sockets (INTERNET, CHANGE_WIFI_MULTICAST_STATE, CHANGE_NETWORK_STATE): Required by Android OS at the kernel level to open local TCP/UDP sockets, discover peers via mDNS (NsdManager), serve offline friend invites (:45457/get), bind local 'no-internet' Hotspot links, and power the optional Profile -> App Updates check (GitHub Releases only). Audio rooms stay offline.\n" +
-                    "• Nearby Wi-Fi / Legacy Location: Used only when you start Quick Hotspot (LocalOnlyHotspot). SyncWave never reads or tracks your GPS coordinates.\n" +
+                    "• Nearby Wi-Fi / Legacy Location: Used only when you start Quick Hotspot (LocalOnlyHotspot). TaalMesh never reads or tracks your GPS coordinates.\n" +
                     "• Camera: Used only when you tap 'Scan Room QR Code' to decode Host QR codes offline on-device. No images or video frames are saved or uploaded.\n" +
                     "• Microphone (RECORD_AUDIO): Requested strictly on demand only if you open 'Pass the Mic' or 'Auto-Calibrate Sound' to measure speaker/earbud delay locally. Audio frames are never recorded to storage or uploaded.\n" +
                     "• Audio & Media Storage: Reads only the local music track or gallery avatar photo you explicitly pick.\n" +
@@ -108,7 +108,7 @@ class InfoPageActivity : AppCompatActivity() {
             buildHeroCard(
                 bgColorRes = R.color.sw_pastel_peach,
                 iconRes = R.drawable.ic_wavey_mascot,
-                badge = "SYNCWAVE v${BuildConfig.VERSION_NAME} (BUILD ${BuildConfig.VERSION_CODE})",
+                badge = "TAALMESH v${BuildConfig.VERSION_NAME} (BUILD ${BuildConfig.VERSION_CODE})",
                 title = getString(R.string.dev_name),
                 subtitle = getString(R.string.dev_project_note)
             )
@@ -147,7 +147,7 @@ class InfoPageActivity : AppCompatActivity() {
                 actionLabel = getString(R.string.tap_to_email),
                 onPrimaryTap = {
                     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).apply {
-                        putExtra(Intent.EXTRA_SUBJECT, "SyncWave App Feedback / Support")
+                        putExtra(Intent.EXTRA_SUBJECT, "TaalMesh App Feedback / Support")
                     }
                     runCatching { startActivity(intent) }.onFailure {
                         copyToClipboard("Email", email)

@@ -36,7 +36,7 @@ class SyncWaveApplication : Application() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 Constants.NOTIF_CHANNEL_ID,
-                "SyncWave Background Audio",
+                "TaalMesh Background Audio",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Keeps offline synchronized audio active in background"

@@ -91,7 +91,7 @@ class SyncWaveCoreService : Service() {
     @Volatile
     var apkProgressListener: ((HttpAudioSidecarServer.ApkDownloadProgress) -> Unit)? = null
 
-    private var currentStatusText = "SyncWave Ready"
+    private var currentStatusText = "TaalMesh Ready"
     private var isForegroundActive = false
 
     private val localHeartbeatRunnable = object : Runnable {
@@ -482,7 +482,7 @@ class SyncWaveCoreService : Service() {
     private fun rollbackFailedLiveCapture() {
         sourceMonitor.stop()
         val code = app.meshManager.currentTeamCode
-        val fallbackLabel = if (code.isNotBlank()) "Hosting • ROOM-$code" else "SyncWave Ready"
+        val fallbackLabel = if (code.isNotBlank()) "Hosting • ROOM-$code" else "TaalMesh Ready"
         promoteForeground(withMediaProjection = false, statusText = fallbackLabel)
     }
 
@@ -629,7 +629,7 @@ class SyncWaveCoreService : Service() {
     fun syncRoomNotification() {
         val code = app.meshManager.currentTeamCode
         if (code.isBlank()) {
-            currentStatusText = "SyncWave Ready"
+            currentStatusText = "TaalMesh Ready"
             sourceMonitor.currentSourceLabel = "Standby"
             if (isForegroundActive) {
                 runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
@@ -667,7 +667,7 @@ class SyncWaveCoreService : Service() {
         abandonPlaybackAudioFocus()
         releaseBackgroundLocks()
         app.meshManager.stopSession(broadcastEnd = true)
-        currentStatusText = "SyncWave Ready"
+        currentStatusText = "TaalMesh Ready"
         isForegroundActive = false
         mainHandler.removeCallbacksAndMessages(null)
         if (notifyUi) {
@@ -744,7 +744,7 @@ class SyncWaveCoreService : Service() {
     private fun acquireBackgroundLocks() {
         if (wakeLock?.isHeld != true) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SyncWave::CoreWakeLock").apply {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TaalMesh::CoreWakeLock").apply {
                 setReferenceCounted(false)
                 acquire(2 * 60 * 60 * 1000L) // 2h safety cap
             }
@@ -757,7 +757,7 @@ class SyncWaveCoreService : Service() {
                 @Suppress("DEPRECATION")
                 WifiManager.WIFI_MODE_FULL_HIGH_PERF
             }
-            wifiLock = wm.createWifiLock(mode, "SyncWave::WifiLock").apply {
+            wifiLock = wm.createWifiLock(mode, "TaalMesh::WifiLock").apply {
                 setReferenceCounted(false)
                 acquire()
             }

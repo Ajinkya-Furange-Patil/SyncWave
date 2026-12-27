@@ -90,7 +90,7 @@ data class BenchmarkSummary(
         val mdRow = "| $safePair | $safeTransport | $safeAudioMode (${jitterMs}ms) | ${peerCount + 1} | $rttCol | $liveCol | $localCol | $lossStr | $memStr |"
 
         return buildString {
-            appendLine("### SyncWave Empirical Benchmark Report")
+            appendLine("### TaalMesh Empirical Benchmark Report")
             appendLine("- **Device Pair:** $safePair ($safeTransport, ${peerCount + 1} nodes, Jitter ${jitterMs}ms)")
             appendLine("- **Duration:** ${String.format(Locale.US, "%.1f", durationSec)}s ($sampleCount samples)")
             appendLine("- **RTT (min / p50 / p95 / max):** ${rttStats.formatCompact("ms")}")

@@ -150,7 +150,7 @@ class ProfileFragment : Fragment(), RefreshableTab {
                     context = ctx,
                     title = getString(R.string.device_settings),
                     message = OemBatteryHelper.getPreflightWarningMessage(ctx)
-                        ?: "Allow unrestricted background battery for SyncWave so Android does not pause audio with screen off.",
+                        ?: "Allow unrestricted background battery for TaalMesh so Android does not pause audio with screen off.",
                     onOpenSettings = {
                         OemBatteryHelper.markSetupAcknowledged(ctx, true)
                         if (!OemBatteryHelper.openAppBatterySettings(ctx)) {
@@ -280,7 +280,7 @@ class ProfileFragment : Fragment(), RefreshableTab {
         }
 
         binding.tvProfileFooterVersion.text =
-            "SyncWave v${BuildConfig.VERSION_NAME}"
+            "TaalMesh v${BuildConfig.VERSION_NAME}"
 
         refreshUi()
     }

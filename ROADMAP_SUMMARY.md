@@ -1,4 +1,4 @@
-# SyncWave Strategic Implementation - Quick Summary
+# TaalMesh Strategic Implementation - Quick Summary
 
 **Current Release:** `v4.2.1` (`versionCode = 24`, Signed APKs Published on GitHub Releases)  
 **Engineering Phases Completed:** Phases 8–13 + `v4.2.1` Field Stabilization  
@@ -8,7 +8,7 @@
 
 ## 🎯 Strategic Vision
 
-**Transform SyncWave from a working prototype into the category-leading offline synchronized audio app.**
+**Transform TaalMesh from a working prototype into the category-leading offline synchronized audio app.**
 
 **Position:** "Offline Party Speaker & Silent Disco Mesh — Turn 2–8 Android phones into one echo-free speaker wall or synced headphone party. No Wi-Fi router, no internet, no accounts, no ads."
 
@@ -77,7 +77,7 @@
 
 **Completed:**
 - ✅ `ApkShareManager` & extended `:45457/get` server (`/get`, `/get/apk` with `206 Range` + ABI matching + SHA-256, `/get/sha256`, `/get/status.json`, 403 audio isolation when invite-only)
-- ✅ Distinct Coral-ink `"Invite Friend (No App Needed)"` QR, offline landing HTML & `"Downloaded? Open SyncWave"` (`syncwave://join`) deep link
+- ✅ Distinct Coral-ink `"Invite Friend (No App Needed)"` QR, offline landing HTML & `"Downloaded? Open TaalMesh"` (`syncwave://join`) deep link
 - ✅ Opt-in `assets/apks/` extraction + `stageOfflineShareApk` Gradle task alongside 0-bloat `sourceDir` self-hosting (`arm64-v8a` stays `< 5 MB`)
 - ✅ Live Host transfer progress bar, spring celebration animation & privacy-safe `via_invite` counter
 
@@ -92,7 +92,7 @@
 - ✅ Upgraded `README.md`, [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md), [`docs/WIRE_PROTOCOL.md`](./docs/WIRE_PROTOCOL.md), [`docs/RELEASE_NOTES_v4.2.0.md`](./docs/RELEASE_NOTES_v4.2.0.md), and [`docs/RELEASE_NOTES_v4.2.1.md`](./docs/RELEASE_NOTES_v4.2.1.md)
 - ✅ Shipped `v4.2.1` (`Build 24`): Host/peer avatars & names in Room tab, non-repeating OEM battery prompt, non-sticky DJ banner + QR restoration, single dynamic Play/Pause & Stop + Host Pause-All approval (`TYPE_PAUSE_ALL_REQUEST`), and atomic `Recent Rooms` / Profile / `Clear All` teardown
 - ✅ Bumped `metadata/com.syncwave.app.yml` (`4.2.1` / `24`, offline `opus v1.5.2` prebuild) and `fastlane/metadata/android/en-US/changelogs/24.txt`
-- ✅ Added `.github/ISSUE_TEMPLATE/feature_request.md`, `config.yml`, updated `CONTRIBUTING.md`, and verified `Phase13ReleaseReadinessTest` & `IssueFixesRegressionTest` (`70` JVM/Robolectric tests + C++ `SyncWaveCoreTests`)
+- ✅ Added `.github/ISSUE_TEMPLATE/feature_request.md`, `config.yml`, updated `CONTRIBUTING.md`, and verified `Phase13ReleaseReadinessTest` & `IssueFixesRegressionTest` (`70` JVM/Robolectric tests + C++ `TaalMeshCoreTests`)
 
 **Pending Hardware / External Actions:**
 - ⏳ Mixed-OEM physical device Sync Speed Check captures + Audacity waveform screenshots

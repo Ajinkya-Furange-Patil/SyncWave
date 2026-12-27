@@ -1,4 +1,4 @@
-# SyncWave Strategic Roadmap — Category Leadership Implementation
+# TaalMesh Strategic Roadmap — Category Leadership Implementation
 
 | Metadata           | Value                                          |
 | ------------------ | ---------------------------------------------- |
@@ -82,7 +82,7 @@ flowchart TD
 
 ## Phase 9: v3.8.0 — Reliability & Multi-Brand Survival (Weeks 3-4)
 
-**Goal:** Make SyncWave bulletproof across OEM-specific battery killers and real-world connectivity scenarios.
+**Goal:** Make TaalMesh bulletproof across OEM-specific battery killers and real-world connectivity scenarios.
 
 ### Tasks
 
@@ -228,7 +228,7 @@ flowchart TD
 
 ## Phase 12: v4.1.0 — Offline Virality (Weeks 10-11)
 
-**Goal:** Make installing SyncWave in a group effortless without internet connection.
+**Goal:** Make installing TaalMesh in a group effortless without internet connection.
 
 ### Tasks
 
@@ -238,7 +238,7 @@ flowchart TD
 - [x] Serve embedded universal/bundled or live-installed APK (`ApkShareManager`)
 - [x] Handle ABI-specific APK selection (`User-Agent` & `?abi=` matching `arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`)
 - [x] Implement download progress tracking (`ApkDownloadProgress` live bar + `/get/status.json` + HTTP `206 Range`)
-- [x] Add APK integrity verification (SHA-256 checksum header `X-SyncWave-Sha256` & `/get/sha256`)
+- [x] Add APK integrity verification (SHA-256 checksum header `X-TaalMesh-Sha256` & `/get/sha256`)
 - [x] Verify browser-based APK download flow (`Phase12OfflineViralityTest`)
 
 #### 12.2 Invite Friend QR Code
@@ -248,7 +248,7 @@ flowchart TD
 - [x] Generate distinct Coral-ink QR (`RoomQrCodec.generateInviteQrBitmap`) from dark Room Join QR
 - [x] Add self-contained offline download landing page HTML (`buildInviteHtmlPage`)
 - [x] Create clear 3-step Android installation instructions card
-- [x] Add `"Downloaded? Open SyncWave"` button (`syncwave://join?...` deep link in `SplashActivity` & `MemberJoinActivity`)
+- [x] Add `"Downloaded? Open TaalMesh"` button (`syncwave://join?...` deep link in `SplashActivity` & `MemberJoinActivity`)
 
 #### 12.3 APK Embedding & Build
 
@@ -275,7 +275,7 @@ flowchart TD
 
 ## Phase 13: v4.2.0 — Category Leadership & Launch (Weeks 12-14)
 
-**Goal:** Publish comprehensive benchmarks, launch on F-Droid/IzzyOnDroid, and establish SyncWave as the reference app.
+**Goal:** Publish comprehensive benchmarks, launch on F-Droid/IzzyOnDroid, and establish TaalMesh as the reference app.
 
 ### Tasks
 
@@ -403,7 +403,7 @@ The following features are **NOT** planned and will not be implemented:
 
 **Completed Engineering & Release Milestones:**
 
-1. ✅ Phases 8–13 implemented, verified on GitHub Actions (`SyncWaveCoreTests`, 70 JVM/Robolectric tests, Lint, 16 KB ELF alignment, and R8 ABI splits)
+1. ✅ Phases 8–13 implemented, verified on GitHub Actions (`TaalMeshCoreTests`, 70 JVM/Robolectric tests, Lint, 16 KB ELF alignment, and R8 ABI splits)
 2. ✅ Signed `v4.2.0` (`Build 23`) and `v4.2.1` (`Build 24` real-device UX & lifecycle fixes) published on GitHub Releases
 
 **Pending Physical Hardware & External Submissions:**

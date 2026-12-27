@@ -58,7 +58,7 @@ class SyncWaveTileService : TileService() {
             tile.state = Tile.STATE_INACTIVE
             tile.label = getString(R.string.app_name)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = "Open SyncWave"
+                tile.subtitle = "Open TaalMesh"
             }
         }
         tile.updateTile()

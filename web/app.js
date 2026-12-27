@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var REPO = "Ajinkya-Furange-Patil/SyncWave";
+  var REPO = "Ajinkya-Furange-Patil/TaalMesh";
   var API_LATEST = "https://api.github.com/repos/" + REPO + "/releases/latest";
   var RELEASES_FALLBACK_URL = "https://github.com/" + REPO + "/releases/latest";
   var CACHE_KEY = "syncwave_latest_release_v1";
@@ -47,7 +47,7 @@
     if (!box) return;
     var encoded = encodeURIComponent(url || window.location.href || RELEASES_FALLBACK_URL);
     var img = document.createElement("img");
-    img.alt = "QR code for SyncWave download page";
+    img.alt = "QR code for TaalMesh download page";
     img.width = 154;
     img.height = 154;
     img.loading = "lazy";
@@ -74,7 +74,7 @@
     document.getElementById("releasesPageLink").href = releaseUrl;
     document.getElementById("tagLink").href = releaseUrl;
     document.getElementById("releaseNotes").textContent =
-      (release.body && release.body.trim()) || ("Signed APK builds published cleanly for SyncWave " + tag + ".");
+      (release.body && release.body.trim()) || ("Signed APK builds published cleanly for TaalMesh " + tag + ".");
 
     var assets = Array.isArray(release.assets) ? release.assets : [];
     var apks = assets.filter(function (a) {
@@ -270,7 +270,7 @@
       var claimBtn = document.createElement("a");
       claimBtn.className = "ref-claim-btn";
       claimBtn.href = deep;
-      claimBtn.textContent = "Downloaded? Open SyncWave & Claim +10 Pts";
+      claimBtn.textContent = "Downloaded? Open TaalMesh & Claim +10 Pts";
       banner.appendChild(claimBtn);
     }
     banner.style.display = "block";

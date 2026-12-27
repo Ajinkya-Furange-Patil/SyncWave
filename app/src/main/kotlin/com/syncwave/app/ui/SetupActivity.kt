@@ -67,7 +67,7 @@ class SetupActivity : AppCompatActivity() {
             com.syncwave.app.ui.widget.WaveyDialogs.showAction(
                 context = this,
                 title = getString(R.string.speaker_headset),
-                message = "SyncWave detects Speaker, Wired, Bluetooth & Earbuds automatically and supports Silent Disco Privacy & Auto-Calibration.",
+                message = "TaalMesh detects Speaker, Wired, Bluetooth & Earbuds automatically and supports Silent Disco Privacy & Auto-Calibration.",
                 positiveLabel = getString(R.string.acoustic_calibrate_btn),
                 negativeLabel = getString(R.string.ok_label)
             ) {
