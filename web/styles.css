@@ -150,6 +150,28 @@ h1 {
   color: var(--muted);
 }
 
+.referral-banner {
+  margin-top: 14px;
+  background: var(--mint);
+  border: 1.5px solid var(--ready);
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  color: #16472A;
+}
+
+.referral-banner .ref-claim-btn {
+  display: inline-block;
+  margin-top: 8px;
+  background: #175C34;
+  color: #FFF;
+  padding: 8px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
 .sync-status {
   margin: 0;
   font-size: 0.84rem;

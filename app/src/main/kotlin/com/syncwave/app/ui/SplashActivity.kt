@@ -15,6 +15,7 @@ import com.syncwave.app.databinding.ActivitySplashBinding
 import com.syncwave.app.mesh.RoomQrCodec
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.PermissionHelper
+import com.syncwave.app.util.ReferralManager
 
 class SplashActivity : AppCompatActivity() {
 
@@ -105,10 +106,13 @@ class SplashActivity : AppCompatActivity() {
     private fun captureDeepLink(launchIntent: Intent?) {
         val parsed = RoomQrCodec.parseJoinDeepLink(launchIntent?.data) ?: return
         pendingInviteLink = parsed
-        getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
-            .edit()
-            .putBoolean(Constants.PREF_JOINED_VIA_INVITE, true)
-            .apply()
+        ReferralManager.savePendingIncomingReferral(
+            context = this,
+            referrerId = parsed.referrerId,
+            referrerName = parsed.referrerName,
+            token = parsed.referralToken,
+            roomCode = parsed.roomCode
+        )
     }
 
     private fun launchMemberJoinFromInviteOrCode(code: String, hostIp: String, viaInvite: Boolean) {

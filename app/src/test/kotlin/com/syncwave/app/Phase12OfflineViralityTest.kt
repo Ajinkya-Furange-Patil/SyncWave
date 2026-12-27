@@ -16,6 +16,7 @@ import com.syncwave.app.ui.MainShellActivity
 import com.syncwave.app.ui.SplashActivity
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
+import com.syncwave.app.util.ReferralManager
 import java.io.File
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -288,5 +289,151 @@ class Phase12OfflineViralityTest {
 
         app.meshManager.listener = null
         app.meshManager.stopSession(broadcastEnd = false)
+    }
+
+    @Test
+    fun `Verified two-way referral awards +10 points to both Referrer and Receiver with attribution and duplicate protection`() {
+        val ctx = RuntimeEnvironment.getApplication()
+        ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+
+        val hostId = "SW-HOST01"
+        val friendId = "SW-FRND01"
+        val token = ReferralManager.issueInviteToken(ctx)
+
+        // 1. Website & QR invite links round-trip referrer identity + token cleanly
+        val qrUrl = RoomQrCodec.encodeQrInviteUrl(
+            hostIp = "192.168.43.1",
+            referrerId = hostId,
+            referrerName = "Ajinkya",
+            referralToken = token
+        )
+        assertTrue(qrUrl.contains("src=qr"))
+        assertTrue(qrUrl.contains("ref=$hostId"))
+        assertTrue(qrUrl.contains("rtok=$token"))
+
+        val siteUrl = RoomQrCodec.encodeWebsiteInviteUrl(
+            roomCode = "5128",
+            referrerId = hostId,
+            referrerName = "Ajinkya",
+            referralToken = token
+        )
+        assertTrue(siteUrl.startsWith(Constants.DOWNLOAD_WEBSITE_URL))
+        assertTrue(siteUrl.contains("ref=$hostId"))
+
+        val deepLink = RoomQrCodec.encodeJoinDeepLink(
+            roomCode = "5128",
+            hostIp = "192.168.43.1",
+            referrerId = hostId,
+            referrerName = "Ajinkya",
+            referralToken = token
+        )
+        val parsed = RoomQrCodec.parseJoinDeepLink(Uri.parse(deepLink))
+        assertNotNull(parsed)
+        assertEquals(hostId, parsed!!.referrerId)
+        assertEquals("Ajinkya", parsed.referrerName)
+        assertEquals(token, parsed.referralToken)
+
+        // 2. Host verifies referral -> self-referral or wrong referrer/token blocked; valid referral gives +10 pts
+        val selfAttempt = ReferralManager.verifyAndCreditReferrer(
+            context = ctx,
+            hostId = hostId,
+            receiverId = hostId,
+            receiverName = "Self",
+            claimedReferrerId = hostId,
+            inviteToken = token,
+            roomCode = "5128"
+        )
+        assertFalse(selfAttempt.verified)
+        assertEquals(0, ReferralManager.getPoints(ctx))
+
+        val badToken = ReferralManager.verifyAndCreditReferrer(
+            context = ctx,
+            hostId = hostId,
+            receiverId = friendId,
+            receiverName = "Nitesh",
+            claimedReferrerId = hostId,
+            inviteToken = "FAKE9999",
+            roomCode = "5128"
+        )
+        assertFalse(badToken.verified)
+
+        val hostCredit = ReferralManager.verifyAndCreditReferrer(
+            context = ctx,
+            hostId = hostId,
+            receiverId = friendId,
+            receiverName = "Nitesh",
+            claimedReferrerId = hostId,
+            inviteToken = token,
+            roomCode = "5128"
+        )
+        assertTrue(hostCredit.verified)
+        assertTrue(hostCredit.newlyCredited)
+        assertEquals(10, hostCredit.pointsAwarded)
+        assertEquals(10, ReferralManager.getPoints(ctx))
+        assertEquals(friendId, ReferralManager.getReferredFriends(ctx).first().peerId)
+        assertEquals("Nitesh", ReferralManager.getReferredFriends(ctx).first().peerName)
+
+        // Duplicate connection by same receiver does NOT double-credit Host
+        val dupCredit = ReferralManager.verifyAndCreditReferrer(
+            context = ctx,
+            hostId = hostId,
+            receiverId = friendId,
+            receiverName = "Nitesh",
+            claimedReferrerId = hostId,
+            inviteToken = token,
+            roomCode = "5128"
+        )
+        assertFalse(dupCredit.newlyCredited)
+        assertEquals(10, ReferralManager.getPoints(ctx))
+
+        // 3. Receiver phone (fresh prefs) claims verified referral from Host -> gets +10 pts & records referrer
+        ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(Constants.PREF_LOCAL_REFERRAL_ID, friendId)
+            .commit()
+
+        assertTrue(
+            ReferralManager.claimVerifiedReceivedReferral(
+                context = ctx,
+                referrerId = hostId,
+                referrerName = "Ajinkya",
+                roomCode = "5128",
+                pointsAwarded = 10,
+                token = token
+            )
+        )
+        // Second claim attempt blocked cleanly
+        assertFalse(
+            ReferralManager.claimVerifiedReceivedReferral(
+                context = ctx,
+                referrerId = "SW-OTHER2",
+                referrerName = "SomeoneElse",
+                roomCode = "5128",
+                pointsAwarded = 10,
+                token = token
+            )
+        )
+        assertEquals(10, ReferralManager.getPoints(ctx))
+        val verifiedBy = ReferralManager.getVerifiedReferrer(ctx)
+        assertNotNull(verifiedBy)
+        assertEquals(hostId, verifiedBy!!.peerId)
+        assertEquals("Ajinkya", verifiedBy.peerName)
+
+        // Profile UI displays verified points & referrer attribution cleanly
+        val profileController = Robolectric.buildActivity(
+            MainShellActivity::class.java,
+            Intent(ctx, MainShellActivity::class.java).putExtra("tab", "PROFILE")
+        ).setup()
+        val activity = profileController.get()
+        activity.supportFragmentManager.executePendingTransactions()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("10 pts", activity.findViewById<TextView>(R.id.tvReferralPointsBadge).text.toString())
+        assertTrue(
+            activity.findViewById<TextView>(R.id.tvReferralRewardsSub).text.toString()
+                .contains("Ajinkya")
+        )
+
+        ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
     }
 }

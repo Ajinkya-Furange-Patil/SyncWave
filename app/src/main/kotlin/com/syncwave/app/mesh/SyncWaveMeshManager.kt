@@ -28,6 +28,7 @@ import com.syncwave.app.service.SyncWaveTileService
 import com.syncwave.app.sync.AdaptiveJitterController
 import com.syncwave.app.sync.ClockSample
 import com.syncwave.app.sync.ClockSyncProtocol
+import com.syncwave.app.util.ReferralManager
 import com.syncwave.app.sync.NetworkStabilitySnapshot
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.HashUtils
@@ -92,6 +93,13 @@ class SyncWaveMeshManager(
         fun onSharedDeviceProfileReceived(profile: DeviceAudioProfile) {}
         fun onDeviceOutputProfileApplied(detailedOutput: DetailedOutputType, offsetMs: Int) {}
         fun onInviteFriendJoined(peerName: String, sessionInviteCount: Int, totalInviteCount: Int) {}
+        fun onReferralVerified(
+            peerName: String,
+            peerId: String,
+            role: String,
+            pointsAwarded: Int,
+            totalPoints: Int
+        ) {}
     }
 
     private data class HostChallengeState(
@@ -109,7 +117,10 @@ class SyncWaveMeshManager(
         val macH: String,
         val timeoutRunnable: Runnable,
         val viaInvite: Boolean = false,
-        val avatarId: String = "wavey_coral"
+        val avatarId: String = "wavey_coral",
+        val peerRefId: String = "",
+        val claimedReferrerId: String = "",
+        val referralToken: String = ""
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -435,7 +446,10 @@ class SyncWaveMeshManager(
             sessionKeys = pending.sessionKeys,
             macH = pending.macH,
             viaInvite = pending.viaInvite,
-            avatarId = pending.avatarId
+            avatarId = pending.avatarId,
+            peerRefId = pending.peerRefId,
+            claimedReferrerId = pending.claimedReferrerId,
+            referralToken = pending.referralToken
         )
     }
 
@@ -1637,19 +1651,26 @@ class SyncWaveMeshManager(
 
         val viaInviteFlag = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(Constants.PREF_JOINED_VIA_INVITE, false)
+        val pendingRef = ReferralManager.getPendingIncomingReferral(context)
+        val localRefId = ReferralManager.getOrCreateUserId(context)
         val authPkt = buildPacket(
             ControlPacket.TYPE_HANDSHAKE_AUTH,
             JSONObject().apply {
                 put("room_code", currentTeamCode)
                 put("device_name", localDisplayName())
                 put("avatar_id", localAvatarId())
+                put("peer_ref_id", localRefId)
                 put("output_type", localOutputType.name)
                 put("nonce_m", nonceMHex)
                 put("ecdh_pub_m", pubM)
                 put("auth_kind", kind.name)
                 put("mac_m", macM)
-                if (viaInviteFlag) {
+                if (viaInviteFlag || pendingRef != null) {
                     put("via_invite", true)
+                    if (pendingRef != null) {
+                        if (pendingRef.referrerId.isNotBlank()) put("referrer_id", pendingRef.referrerId)
+                        if (pendingRef.token.isNotBlank()) put("referral_token", pendingRef.token)
+                    }
                 }
             }
         )
@@ -1726,6 +1747,9 @@ class SyncWaveMeshManager(
         val devName = payload.optString("device_name", "Peer")
         val viaInvite = payload.optBoolean("via_invite", false)
         val peerAvatarId = payload.optString("avatar_id", "wavey_coral").ifBlank { "wavey_coral" }
+        val peerRefId = payload.optString("peer_ref_id", "").trim()
+        val claimedRefId = payload.optString("referrer_id", "").trim()
+        val refToken = payload.optString("referral_token", "").trim()
         val outType = runCatching {
             AudioOutputType.valueOf(payload.optString("output_type", "SPEAKER"))
         }.getOrDefault(AudioOutputType.SPEAKER)
@@ -1744,7 +1768,10 @@ class SyncWaveMeshManager(
                 macH = macH,
                 timeoutRunnable = timeout,
                 viaInvite = viaInvite,
-                avatarId = peerAvatarId
+                avatarId = peerAvatarId,
+                peerRefId = peerRefId,
+                claimedReferrerId = claimedRefId,
+                referralToken = refToken
             )
             mainHandler.postDelayed(timeout, Constants.ADMISSION_REQUEST_TIMEOUT_MS)
             mainHandler.post {
@@ -1755,7 +1782,18 @@ class SyncWaveMeshManager(
             return
         }
 
-        completeHostAdmission(endpointId, devName, outType, sessionKeys, macH, viaInvite, peerAvatarId)
+        completeHostAdmission(
+            endpointId = endpointId,
+            deviceName = devName,
+            outputType = outType,
+            sessionKeys = sessionKeys,
+            macH = macH,
+            viaInvite = viaInvite,
+            avatarId = peerAvatarId,
+            peerRefId = peerRefId,
+            claimedReferrerId = claimedRefId,
+            referralToken = refToken
+        )
     }
 
     private fun completeHostAdmission(
@@ -1765,12 +1803,31 @@ class SyncWaveMeshManager(
         sessionKeys: RoomCrypto.PeerSessionKeys,
         macH: String,
         viaInvite: Boolean = false,
-        avatarId: String = "wavey_coral"
+        avatarId: String = "wavey_coral",
+        peerRefId: String = "",
+        claimedReferrerId: String = "",
+        referralToken: String = ""
     ) {
         val audioKey = roomAudioKey ?: RoomCrypto.generateRoomAudioKey().also { roomAudioKey = it }
         val encNonce = RoomCrypto.randomBytes(ChaCha20Poly1305.NONCE_BYTES)
         val aad = "SW3_AUDIO_KEY|$currentTeamCode|${sessionKeys.senderSlot}".toByteArray(Charsets.UTF_8)
         val (cipher, tag) = ChaCha20Poly1305.seal(sessionKeys.ctrlHostToMember, encNonce, aad, audioKey)
+
+        val hostRefId = ReferralManager.getOrCreateUserId(context)
+        val creditResult = if (viaInvite) {
+            val resolvedReceiverId = peerRefId.ifBlank {
+                "PEER_${endpointId}_${deviceName.filter { it.isLetterOrDigit() }.take(8).uppercase()}"
+            }
+            ReferralManager.verifyAndCreditReferrer(
+                context = context,
+                hostId = hostRefId,
+                receiverId = resolvedReceiverId,
+                receiverName = deviceName,
+                claimedReferrerId = claimedReferrerId,
+                inviteToken = referralToken,
+                roomCode = currentTeamCode
+            )
+        } else null
 
         val rawHostName = localDisplayName()
         val shareModeWire = when {
@@ -1784,6 +1841,7 @@ class SyncWaveMeshManager(
                 put("room_code", currentTeamCode)
                 put("device_name", rawHostName)
                 put("host_avatar_id", localAvatarId())
+                put("host_ref_id", hostRefId)
                 put("assigned_endpoint_id", endpointId)
                 put("active_dj_id", djTokenManager.activeDjId)
                 put("active_dj_name", rawActiveDjName(djTokenManager.activeDjId))
@@ -1797,6 +1855,11 @@ class SyncWaveMeshManager(
                 put("enc_audio_nonce", Base64.getEncoder().encodeToString(encNonce))
                 put("enc_audio_key", Base64.getEncoder().encodeToString(cipher))
                 put("enc_audio_tag", Base64.getEncoder().encodeToString(tag))
+                if (creditResult?.verified == true) {
+                    put("referral_verified", true)
+                    put("referral_points_awarded", creditResult.pointsAwarded)
+                    if (referralToken.isNotBlank()) put("referral_token", referralToken)
+                }
             }
         )
 
@@ -1827,6 +1890,18 @@ class SyncWaveMeshManager(
             notifyPeers()
             if (viaInvite) {
                 recordInviteReferralAccepted(deviceName)
+                if (creditResult?.newlyCredited == true) {
+                    val recId = peerRefId.ifBlank { endpointId }
+                    mainHandler.post {
+                        listener?.onReferralVerified(
+                            peerName = deviceName,
+                            peerId = recId,
+                            role = "REFERRED",
+                            pointsAwarded = creditResult.pointsAwarded,
+                            totalPoints = creditResult.totalPoints
+                        )
+                    }
+                }
             }
 
             dbExecutor.execute {
@@ -1914,7 +1989,34 @@ class SyncWaveMeshManager(
 
         val devName = payload.optString("device_name", "Host").ifBlank { "Host" }
         val hostAvatar = payload.optString("host_avatar_id", "wavey_coral").ifBlank { "wavey_coral" }
+        val hostRefId = payload.optString("host_ref_id", "").trim()
+        val referralVerified = payload.optBoolean("referral_verified", false)
+        val referralPts = payload.optInt("referral_points_awarded", ReferralManager.POINTS_PER_REFERRAL)
+        val referralTok = payload.optString("referral_token", "").trim()
         val assignedId = payload.optString("assigned_endpoint_id", "")
+
+        if (referralVerified && hostRefId.isNotBlank()) {
+            val claimed = ReferralManager.claimVerifiedReceivedReferral(
+                context = context,
+                referrerId = hostRefId,
+                referrerName = devName,
+                roomCode = currentTeamCode,
+                pointsAwarded = referralPts,
+                token = referralTok
+            )
+            if (claimed) {
+                val newTotal = ReferralManager.getPoints(context)
+                mainHandler.post {
+                    listener?.onReferralVerified(
+                        peerName = devName,
+                        peerId = hostRefId,
+                        role = "REFERRED_BY",
+                        pointsAwarded = referralPts,
+                        totalPoints = newTotal
+                    )
+                }
+            }
+        }
         val initDjId = payload.optString("active_dj_id", DjTokenManager.ANCHOR_ID)
         val initDjName = payload.optString("active_dj_name", devName).ifBlank { devName }
         val initStreamId = payload.optInt("active_stream_id", 1)

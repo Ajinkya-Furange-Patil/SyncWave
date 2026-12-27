@@ -100,6 +100,17 @@ object Constants {
     const val PREF_APKS_EXTRACTED_VERSION = "apks_extracted_version"
     const val PREF_JOINED_VIA_INVITE = "joined_via_invite"
     const val PREF_TOTAL_INVITE_JOINS = "total_invite_joins"
+    const val PREF_LOCAL_REFERRAL_ID = "local_referral_id"
+    const val PREF_ISSUED_INVITE_TOKENS = "issued_invite_tokens"
+    const val PREF_CREDITED_RECEIVER_IDS = "credited_receiver_ids"
+    const val PREF_CLAIMED_REFERRER_ID = "claimed_referrer_id"
+    const val PREF_CLAIMED_REFERRER_NAME = "claimed_referrer_name"
+    const val PREF_PENDING_REFERRER_ID = "pending_referrer_id"
+    const val PREF_PENDING_REFERRER_NAME = "pending_referrer_name"
+    const val PREF_PENDING_REFERRAL_TOKEN = "pending_referral_token"
+    const val PREF_PENDING_REFERRAL_ROOM = "pending_referral_room"
+    const val PREF_REFERRAL_POINTS = "referral_points"
+    const val PREF_REFERRAL_LEDGER_JSON = "referral_ledger_json"
     const val PREF_OEM_BATTERY_ACKNOWLEDGED = "oem_battery_acknowledged"
     const val PREF_AUTO_CHECK_UPDATES = "auto_check_updates"
     const val PREF_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
@@ -107,6 +118,8 @@ object Constants {
     const val PREF_LATEST_KNOWN_APK_URL = "latest_known_apk_url"
     const val PREF_LATEST_KNOWN_RELEASE_URL = "latest_known_release_url"
     const val PREF_LATEST_KNOWN_NOTES = "latest_known_notes"
+    const val DOWNLOAD_WEBSITE_URL =
+        "https://ajinkya-furange-patil.github.io/SyncWave/"
     const val GITHUB_LATEST_RELEASE_URL =
         "https://github.com/Ajinkya-Furange-Patil/SyncWave/releases/latest"
     const val GITHUB_LATEST_RELEASE_API_URL =

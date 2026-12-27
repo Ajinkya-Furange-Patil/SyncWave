@@ -78,6 +78,15 @@ class HttpAudioSidecarServer(
     var hostJoinIp: String = ""
 
     @Volatile
+    var referrerId: String = ""
+
+    @Volatile
+    var referrerName: String = ""
+
+    @Volatile
+    var referralToken: String = ""
+
+    @Volatile
     var audioStreamEnabled: Boolean = true
 
     @Volatile
@@ -216,7 +225,10 @@ class HttpAudioSidecarServer(
                                     req.queryParams["abi"],
                                     req.userAgent
                                 ),
-                                sourceTag = req.queryParams["src"].orEmpty()
+                                sourceTag = req.queryParams["src"].orEmpty(),
+                                refId = req.queryParams["ref"]?.ifBlank { null } ?: referrerId,
+                                refName = req.queryParams["rname"]?.ifBlank { null } ?: referrerName,
+                                refToken = req.queryParams["rtok"]?.ifBlank { null } ?: referralToken
                             )
                             writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
                         } else {
@@ -261,7 +273,10 @@ class HttpAudioSidecarServer(
                             req.queryParams["abi"],
                             req.userAgent
                         ),
-                        sourceTag = req.queryParams["src"].orEmpty()
+                        sourceTag = req.queryParams["src"].orEmpty(),
+                        refId = req.queryParams["ref"]?.ifBlank { null } ?: referrerId,
+                        refName = req.queryParams["rname"]?.ifBlank { null } ?: referrerName,
+                        refToken = req.queryParams["rtok"]?.ifBlank { null } ?: referralToken
                     )
                     writeTextResponse(out, "200 OK", "text/html; charset=utf-8", html)
                     socket.close()
@@ -668,10 +683,16 @@ class HttpAudioSidecarServer(
             hostJoinIp: String,
             candidate: ApkShareManager.ApkCandidate?,
             requestedAbi: String,
-            sourceTag: String = ""
+            sourceTag: String = "",
+            refId: String = "",
+            refName: String = "",
+            refToken: String = ""
         ): String {
             val cleanCode = roomCode.ifBlank { "" }
             val escapedRoom = escapeHtml(cleanCode.ifBlank { "Party" })
+            val cleanRefId = refId.trim()
+            val cleanRefName = refName.trim()
+            val cleanRefTok = refToken.trim()
             val sizeLabel = candidate?.sizeMbLabel ?: "Unavailable offline"
             val abiLabel = escapeHtml(candidate?.abiLabel ?: requestedAbi)
             val fullSha = escapeHtml(candidate?.sha256 ?: "Not available")
@@ -680,12 +701,16 @@ class HttpAudioSidecarServer(
             val abiNotice = if (abiCompatible) {
                 "Verified package ready for this Android phone ($abiLabel)."
             } else {
-                "Note: Host is sharing $abiLabel while your browser reported $requestedAbi. Install should still prompt if compatible, or use the GitHub link below."
+                "Note: Host is sharing $abiLabel while your browser reported $requestedAbi. Install should still prompt if compatible, or use the SyncWave website below."
             }
             val rawDeepLink = if (cleanCode.isNotBlank()) {
-                val base = "syncwave://join?code=$cleanCode"
-                val withHost = if (hostJoinIp.isNotBlank()) "$base&host=$hostJoinIp&port=${Constants.TCP_CONTROL_PORT}" else base
-                "$withHost&ref=qr_invite"
+                val sb = StringBuilder("syncwave://join?code=$cleanCode")
+                if (hostJoinIp.isNotBlank()) sb.append("&host=$hostJoinIp&port=${Constants.TCP_CONTROL_PORT}")
+                sb.append("&ref=qr_invite")
+                if (cleanRefId.isNotBlank()) sb.append("&ref_id=").append(java.net.URLEncoder.encode(cleanRefId, "UTF-8"))
+                if (cleanRefName.isNotBlank()) sb.append("&ref_name=").append(java.net.URLEncoder.encode(cleanRefName, "UTF-8"))
+                if (cleanRefTok.isNotBlank()) sb.append("&ref_tok=").append(java.net.URLEncoder.encode(cleanRefTok, "UTF-8"))
+                sb.toString()
             } else {
                 "syncwave://join"
             }
@@ -696,7 +721,24 @@ class HttpAudioSidecarServer(
             } else {
                 "/get/apk?$srcQuery"
             }
-            val githubUrl = escapeHtml(Constants.GITHUB_LATEST_RELEASE_URL)
+            val rawWebsiteUrl = if (cleanRefId.isNotBlank()) {
+                val wb = StringBuilder("${Constants.DOWNLOAD_WEBSITE_URL}?src=qr")
+                if (cleanCode.isNotBlank()) wb.append("&code=$cleanCode")
+                wb.append("&ref=").append(java.net.URLEncoder.encode(cleanRefId, "UTF-8"))
+                if (cleanRefName.isNotBlank()) wb.append("&rname=").append(java.net.URLEncoder.encode(cleanRefName, "UTF-8"))
+                if (cleanRefTok.isNotBlank()) wb.append("&rtok=").append(java.net.URLEncoder.encode(cleanRefTok, "UTF-8"))
+                wb.toString()
+            } else {
+                Constants.DOWNLOAD_WEBSITE_URL
+            }
+            val websiteUrl = escapeHtml(rawWebsiteUrl)
+            val referrerBanner = if (cleanRefId.isNotBlank() || cleanRefName.isNotBlank()) {
+                val inviter = escapeHtml(cleanRefName.ifBlank { cleanRefId })
+                val idTag = if (cleanRefId.isNotBlank()) " (${escapeHtml(cleanRefId)})" else ""
+                """<div class="ref-box">🎁 Invited by <strong>$inviter$idTag</strong> • Both of you earn <strong>+10 referral points</strong> when you install &amp; join!</div>"""
+            } else {
+                ""
+            }
 
             return """
                 <!DOCTYPE html>
@@ -721,6 +763,7 @@ class HttpAudioSidecarServer(
                     .prog-bar{height:100%;width:0%;background:#2E9E5B;transition:width .25s ease}
                     .status-txt{font-size:12px;color:#2E9E5B;font-weight:600;margin-top:6px}
                     .sha{margin-top:12px;font-size:11.5px;color:#6B6660;word-break:break-all;background:#F6F1E9;padding:8px 10px;border-radius:10px}
+                    .ref-box{background:#E4F5E9;border:1px solid #2E9E5B;color:#16472A;border-radius:12px;padding:9px 12px;font-size:12.5px;margin-bottom:12px}
                   </style>
                 </head>
                 <body>
@@ -728,6 +771,7 @@ class HttpAudioSidecarServer(
                     <span class="badge">Zero-Internet Offline Invite • ROOM-$escapedRoom</span>
                     <h1>Get SyncWave on This Phone</h1>
                     <p class="meta">Size: <strong>$sizeLabel</strong> • Build: <strong>$abiLabel</strong><br/>$abiNotice</p>
+                    $referrerBanner
                     <a id="dlBtn" class="btn btn-primary" href="$downloadHref" download="SyncWave.apk" onclick="startPoll()">Download SyncWave APK ($sizeLabel)</a>
                     <div id="progWrap" class="prog-wrap"><div id="progBar" class="prog-bar"></div></div>
                     <div id="statusTxt" class="status-txt"></div>
@@ -743,7 +787,7 @@ class HttpAudioSidecarServer(
                     <div class="sha">
                       <strong>SHA-256 ($shortSha):</strong><br/><code>$fullSha</code>
                     </div>
-                    <a class="btn btn-alt" href="$githubUrl">Have mobile data? Download all ABIs from GitHub Releases</a>
+                    <a class="btn btn-alt" href="$websiteUrl">Have mobile data? Open SyncWave Download Website</a>
                   </div>
                   <script>
                     var pollTimer = null;

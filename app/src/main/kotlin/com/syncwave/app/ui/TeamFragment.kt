@@ -30,6 +30,7 @@ import com.syncwave.app.ui.widget.PeerListAdapter
 import com.syncwave.app.ui.widget.ProfileAvatarHelper
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
+import com.syncwave.app.util.ReferralManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -421,18 +422,21 @@ class TeamFragment : Fragment(), RefreshableTab {
             }
             val sessionInvites = mesh.friendsJoinedViaInvite
             val qrApkDownloads = shell.coreService?.latestApkDownloadProgress()?.qrDownloadsCompleted ?: 0
-            if (sessionInvites > 0 || qrApkDownloads > 0) {
+            val totalPts = ReferralManager.getPoints(requireContext())
+            if (sessionInvites > 0 || qrApkDownloads > 0 || totalPts > 0) {
                 b.tvInviteBadge.visibility = View.VISIBLE
                 val latestName = mesh.lastInvitedPeerName
                 b.tvInviteBadge.text = when {
                     sessionInvites == 1 && latestName.isNotBlank() ->
-                        getString(R.string.invite_celebrate_fmt, latestName)
+                        "${getString(R.string.invite_celebrate_fmt, latestName)} (+10 pts each • Total $totalPts pts)"
                     sessionInvites > 1 && latestName.isNotBlank() ->
-                        "🎉 $sessionInvites friends joined via invite (latest: $latestName)"
+                        "🎉 $sessionInvites referred friends joined (latest: $latestName • Total $totalPts pts)"
                     sessionInvites > 0 ->
-                        "🎉 $sessionInvites friend${if (sessionInvites == 1) "" else "s"} joined via invite"
+                        "🎉 $sessionInvites referred friend${if (sessionInvites == 1) "" else "s"} joined ($totalPts pts)"
+                    qrApkDownloads > 0 ->
+                        "APK downloaded via QR $qrApkDownloads time${if (qrApkDownloads == 1) "" else "s"} • Waiting for friend to join"
                     else ->
-                        "APK downloaded via QR $qrApkDownloads time${if (qrApkDownloads == 1) "" else "s"}"
+                        "Verified Referral Points: $totalPts pts (+10 pts each)"
                 }
             } else {
                 b.tvInviteBadge.visibility = View.GONE
@@ -584,23 +588,36 @@ class TeamFragment : Fragment(), RefreshableTab {
             Toast.makeText(ctx, "Starting server… try again", Toast.LENGTH_SHORT).show()
             return
         }
+        val prefs = ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        val refId = ReferralManager.getOrCreateUserId(ctx)
+        val refName = prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name))
+            ?: getString(R.string.default_user_name)
+        val refTok = ReferralManager.issueInviteToken(ctx)
+
         svc.apkProgressListener = { prog ->
             activeInviteDialog?.updateProgress(prog)
             refreshUi()
         }
-        svc.setInviteApkServerEnabled(true) { started ->
+        svc.setInviteApkServerEnabled(true, refId, refName, refTok) { started ->
             if (!started || _binding == null) {
                 Toast.makeText(ctx, "Could not start offline invite server (:45457)", Toast.LENGTH_SHORT).show()
                 return@setInviteApkServerEnabled
             }
-            val url = svc.inviteFriendUrl() ?: RoomQrCodec.encodeInviteUrl(localIp)
-            val qrUrl = if (url.contains("?")) "$url&src=qr" else "$url?src=qr"
+            val baseUrl = svc.inviteFriendUrl() ?: RoomQrCodec.encodeInviteUrl(localIp)
+            val port = android.net.Uri.parse(baseUrl).port.takeIf { it > 0 } ?: Constants.HTTP_SIDECAR_PORT
+            val qrUrl = RoomQrCodec.encodeQrInviteUrl(localIp, port, refId, refName, refTok)
+            val websiteUrl = RoomQrCodec.encodeWebsiteInviteUrl(
+                roomCode = shell.app.meshManager.currentTeamCode,
+                referrerId = refId,
+                referrerName = refName,
+                referralToken = refTok
+            )
             val qrBmp = RoomQrCodec.generateInviteQrBitmap(qrUrl, 460)
             val apkCandidate = ApkShareManager.resolveApkCandidate(ctx.applicationContext)
             activeInviteDialog?.dismiss()
             activeInviteDialog = WaveyDialogs.showInviteFriendDialog(
                 context = ctx,
-                inviteUrl = url,
+                inviteUrl = baseUrl,
                 qrBitmap = qrBmp,
                 apkCandidate = apkCandidate,
                 initialProgress = svc.latestApkDownloadProgress(),
@@ -608,9 +625,9 @@ class TeamFragment : Fragment(), RefreshableTab {
                 totalInviteJoins = shell.app.meshManager.totalFriendsJoinedViaInvite(),
                 onShareLink = {
                     val shareText = buildString {
-                        append("Join my SyncWave Room ${shell.app.meshManager.currentTeamCode}!\n")
-                        append("Offline (same Wi-Fi/Hotspot): $url\n")
-                        append("Online fallback: ${Constants.GITHUB_LATEST_RELEASE_URL}")
+                        append("Join my SyncWave Room ${shell.app.meshManager.currentTeamCode} & earn +10 pts each!\n")
+                        append("Online download website: $websiteUrl\n")
+                        append("Offline (same Wi-Fi/Hotspot): $qrUrl")
                     }
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"

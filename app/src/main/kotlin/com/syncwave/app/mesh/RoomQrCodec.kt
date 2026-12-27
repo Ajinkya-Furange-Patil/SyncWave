@@ -24,7 +24,10 @@ object RoomQrCodec {
         val roomCode: String,
         val hostIp: String,
         val port: Int,
-        val ref: String
+        val ref: String,
+        val referrerId: String = "",
+        val referrerName: String = "",
+        val referralToken: String = ""
     )
 
     data class RoomQrPayload(
@@ -173,11 +176,47 @@ object RoomQrCodec {
         return "http://$cleanIp:$port/get"
     }
 
+    fun encodeQrInviteUrl(
+        hostIp: String,
+        port: Int = Constants.HTTP_SIDECAR_PORT,
+        referrerId: String = "",
+        referrerName: String = "",
+        referralToken: String = ""
+    ): String {
+        val builder = Uri.Builder()
+            .scheme("http")
+            .encodedAuthority("${hostIp.trim()}:$port")
+            .appendPath("get")
+            .appendQueryParameter("src", "qr")
+        if (referrerId.isNotBlank()) builder.appendQueryParameter("ref", referrerId.trim())
+        if (referrerName.isNotBlank()) builder.appendQueryParameter("rname", referrerName.trim())
+        if (referralToken.isNotBlank()) builder.appendQueryParameter("rtok", referralToken.trim())
+        return builder.build().toString()
+    }
+
+    fun encodeWebsiteInviteUrl(
+        roomCode: String = "",
+        referrerId: String = "",
+        referrerName: String = "",
+        referralToken: String = ""
+    ): String {
+        val builder = Uri.parse(Constants.DOWNLOAD_WEBSITE_URL).buildUpon()
+            .appendQueryParameter("src", "qr")
+        if (roomCode.isNotBlank()) builder.appendQueryParameter("code", roomCode.trim())
+        if (referrerId.isNotBlank()) builder.appendQueryParameter("ref", referrerId.trim())
+        if (referrerName.isNotBlank()) builder.appendQueryParameter("rname", referrerName.trim())
+        if (referralToken.isNotBlank()) builder.appendQueryParameter("rtok", referralToken.trim())
+        return builder.build().toString()
+    }
+
     fun encodeJoinDeepLink(
         roomCode: String,
         hostIp: String = "",
         port: Int = Constants.TCP_CONTROL_PORT,
-        ref: String = "qr_invite"
+        ref: String = "qr_invite",
+        referrerId: String = "",
+        referrerName: String = "",
+        referralToken: String = ""
     ): String {
         val builder = Uri.Builder()
             .scheme("syncwave")
@@ -190,6 +229,15 @@ object RoomQrCodec {
         if (ref.isNotBlank()) {
             builder.appendQueryParameter("ref", ref.trim())
         }
+        if (referrerId.isNotBlank()) {
+            builder.appendQueryParameter("ref_id", referrerId.trim())
+        }
+        if (referrerName.isNotBlank()) {
+            builder.appendQueryParameter("ref_name", referrerName.trim())
+        }
+        if (referralToken.isNotBlank()) {
+            builder.appendQueryParameter("ref_tok", referralToken.trim())
+        }
         return builder.build().toString()
     }
 
@@ -200,7 +248,18 @@ object RoomQrCodec {
         val host = uri.getQueryParameter("host")?.trim().orEmpty()
         val port = uri.getQueryParameter("port")?.toIntOrNull() ?: Constants.TCP_CONTROL_PORT
         val ref = uri.getQueryParameter("ref")?.trim().orEmpty()
-        return InviteJoinLink(roomCode = code, hostIp = host, port = port, ref = ref)
+        val refId = uri.getQueryParameter("ref_id")?.trim().orEmpty()
+        val refName = uri.getQueryParameter("ref_name")?.trim().orEmpty()
+        val refTok = uri.getQueryParameter("ref_tok")?.trim().orEmpty()
+        return InviteJoinLink(
+            roomCode = code,
+            hostIp = host,
+            port = port,
+            ref = ref,
+            referrerId = refId,
+            referrerName = refName,
+            referralToken = refTok
+        )
     }
 
     fun generateQrBitmap(payload: String, sizePx: Int = 512): Bitmap? {

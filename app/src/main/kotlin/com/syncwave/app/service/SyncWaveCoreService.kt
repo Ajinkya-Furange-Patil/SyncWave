@@ -444,14 +444,33 @@ class SyncWaveCoreService : Service() {
         }
     }
 
-    fun setInviteApkServerEnabled(enabled: Boolean, onResult: ((Boolean) -> Unit)? = null) {
+    fun setInviteReferralMetadata(referrerId: String, referrerName: String, token: String) {
+        httpSidecar?.apply {
+            this.referrerId = referrerId
+            this.referrerName = referrerName
+            this.referralToken = token
+        }
+    }
+
+    fun setInviteApkServerEnabled(
+        enabled: Boolean,
+        referrerId: String = "",
+        referrerName: String = "",
+        referralToken: String = "",
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         isInviteServerEnabled = enabled
-        syncHttpServerState {
+        syncHttpServerState(referrerId, referrerName, referralToken) {
             onResult?.invoke(isInviteServerEnabled)
         }
     }
 
-    private fun syncHttpServerState(onDone: (() -> Unit)? = null) {
+    private fun syncHttpServerState(
+        referrerId: String = "",
+        referrerName: String = "",
+        referralToken: String = "",
+        onDone: (() -> Unit)? = null
+    ) {
         val wantAudio = isHttpSidecarEnabled
         val wantInvite = isInviteServerEnabled
         sidecarExecutor.execute {
@@ -466,6 +485,9 @@ class SyncWaveCoreService : Service() {
             server.roomCode = app.meshManager.currentTeamCode
             server.sourceLabel = sourceMonitor.currentSourceLabel
             server.hostJoinIp = RoomQrCodec.getLocalIpv4Addresses().firstOrNull().orEmpty()
+            if (referrerId.isNotBlank()) server.referrerId = referrerId
+            if (referrerName.isNotBlank()) server.referrerName = referrerName
+            if (referralToken.isNotBlank()) server.referralToken = referralToken
             server.audioStreamEnabled = wantAudio
             server.apkShareEnabled = true
             server.apkProvider = { abi, ua ->

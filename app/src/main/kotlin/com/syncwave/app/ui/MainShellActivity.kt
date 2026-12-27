@@ -1176,6 +1176,22 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         refreshVisibleFragment()
     }
 
+    override fun onReferralVerified(
+        peerName: String,
+        peerId: String,
+        role: String,
+        pointsAwarded: Int,
+        totalPoints: Int
+    ) {
+        val msg = if (role == "REFERRED") {
+            "Verified referral: $peerName ($peerId) joined! +$pointsAwarded pts (Total: $totalPoints pts)"
+        } else {
+            "Verified invite from $peerName ($peerId)! +$pointsAwarded pts earned (Total: $totalPoints pts)"
+        }
+        WaveyDialogs.showToast(this, msg)
+        refreshVisibleFragment()
+    }
+
     fun openCalibrationManager() {
         bgExecutor.execute {
             val profiles = app.sessionDao.getAllDeviceProfiles()

@@ -20,6 +20,7 @@ import com.syncwave.app.model.TrackMetadata
 import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.RadioCheckHelper
+import com.syncwave.app.util.ReferralManager
 import java.io.File
 
 class MemberJoinActivity : AppCompatActivity() {
@@ -61,7 +62,15 @@ class MemberJoinActivity : AppCompatActivity() {
         directHostIp = deepLink?.hostIp?.ifBlank { null }
             ?: intent.getStringExtra(EXTRA_DIRECT_HOST_IP).orEmpty()
         val viaInvite = deepLink != null || intent.getBooleanExtra(EXTRA_VIA_INVITE, false)
-        if (viaInvite) {
+        if (deepLink != null) {
+            ReferralManager.savePendingIncomingReferral(
+                context = this,
+                referrerId = deepLink.referrerId,
+                referrerName = deepLink.referrerName,
+                token = deepLink.referralToken,
+                roomCode = deepLink.roomCode
+            )
+        } else if (viaInvite) {
             getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
                 .edit()
                 .putBoolean(Constants.PREF_JOINED_VIA_INVITE, true)

@@ -156,6 +156,25 @@ class InfoPageActivity : AppCompatActivity() {
                 onCopyTap = { copyToClipboard("Email", email) }
             )
         )
+
+        addSpacer(root, 10, dp)
+        val webUrl = com.syncwave.app.util.Constants.DOWNLOAD_WEBSITE_URL
+        root.addView(
+            buildInteractiveContactCard(
+                dp = dp,
+                bgColorRes = R.color.sw_pastel_amber,
+                label = "OFFICIAL DOWNLOAD WEBSITE",
+                value = webUrl,
+                actionLabel = "Tap to open latest APK portal",
+                onPrimaryTap = {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(webUrl))
+                    runCatching { startActivity(intent) }.onFailure {
+                        copyToClipboard("Website", webUrl)
+                    }
+                },
+                onCopyTap = { copyToClipboard("Website", webUrl) }
+            )
+        )
     }
 
     private fun buildHeroCard(

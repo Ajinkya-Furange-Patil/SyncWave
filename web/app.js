@@ -239,7 +239,45 @@
     });
   }
 
+  function setupReferralBanner() {
+    var banner = document.getElementById("referralBanner");
+    if (!banner || typeof URLSearchParams === "undefined") return;
+    var params = new URLSearchParams(window.location.search || "");
+    var refId = (params.get("ref") || "").trim();
+    var refName = (params.get("rname") || "").trim();
+    var refTok = (params.get("rtok") || "").trim();
+    var code = (params.get("code") || "").trim();
+    var host = (params.get("host") || "").trim();
+    if (!refId && !code) return;
+
+    var inviter = refName ? (refName + (refId ? " (" + refId + ")" : "")) : (refId || "a friend");
+    var deep = "syncwave://join?code=" + encodeURIComponent(code || "0000") +
+      (host ? "&host=" + encodeURIComponent(host) + "&port=45455" : "") +
+      "&ref=qr_invite" +
+      (refId ? "&ref_id=" + encodeURIComponent(refId) : "") +
+      (refName ? "&ref_name=" + encodeURIComponent(refName) : "") +
+      (refTok ? "&ref_tok=" + encodeURIComponent(refTok) : "");
+
+    banner.innerHTML = "";
+    var msg = document.createElement("div");
+    msg.innerHTML = "<strong>🎁 Invited by " + inviter.replace(/[<>&"]/g, "") +
+      "</strong> • Install the APK above, then tap below to join" +
+      (code ? (" Room <code>" + code.replace(/[^0-9]/g, "") + "</code>") : "") +
+      " and earn <strong>+10 referral points</strong> each!";
+    banner.appendChild(msg);
+
+    if (/^[0-9]{4}$/.test(code)) {
+      var claimBtn = document.createElement("a");
+      claimBtn.className = "ref-claim-btn";
+      claimBtn.href = deep;
+      claimBtn.textContent = "Downloaded? Open SyncWave & Claim +10 Pts";
+      banner.appendChild(claimBtn);
+    }
+    banner.style.display = "block";
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    setupReferralBanner();
     var refreshBtn = document.getElementById("refreshBtn");
     if (refreshBtn) {
       refreshBtn.addEventListener("click", function () { loadLatestRelease(true); });

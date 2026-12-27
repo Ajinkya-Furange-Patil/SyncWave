@@ -855,7 +855,9 @@ object WaveyDialogs {
         fun onFriendJoinedCelebration(peerName: String, sessionCount: Int, totalCount: Int) {
             if (!dialog.isShowing) return
             tvDownloadStatus.text = dialog.context.getString(R.string.invite_celebrate_fmt, peerName)
-            tvCounter.text = dialog.context.getString(R.string.invite_counter_fmt, sessionCount, totalCount)
+            val pts = com.syncwave.app.util.ReferralManager.getPoints(dialog.context)
+            tvCounter.text = "Points: $pts pts • " +
+                dialog.context.getString(R.string.invite_counter_fmt, sessionCount, totalCount)
             cardCounter.scaleX = 0.90f
             cardCounter.scaleY = 0.90f
             cardCounter.animate()
@@ -907,7 +909,8 @@ object WaveyDialogs {
         } else {
             "Offline APK missing — use GitHub fallback link"
         }
-        tvCounter.text = context.getString(R.string.invite_counter_fmt, sessionInviteJoins, totalInviteJoins)
+        tvCounter.text = "Points: ${com.syncwave.app.util.ReferralManager.getPoints(context)} pts • " +
+            context.getString(R.string.invite_counter_fmt, sessionInviteJoins, totalInviteJoins)
 
         val dialog = buildCustomDialog(context, view, bottomAligned = true)
         dialog.setOnDismissListener { onClosed() }
@@ -1115,12 +1118,91 @@ object WaveyDialogs {
         addButtonCard("Check GitHub Releases Now", R.color.sw_pastel_mint) {
             onCheckNow()
         }
+        addButtonCard("Open SyncWave Download Website", R.color.sw_pastel_sky) {
+            onDownloadUrl(com.syncwave.app.util.Constants.DOWNLOAD_WEBSITE_URL)
+        }
         addButtonCard(
             if (autoCheckEnabled) "Auto-Check Online: ON (Tap to turn OFF)" else "Auto-Check Online: OFF (Tap to turn ON)",
             R.color.sw_cream_bg
         ) {
             onToggleAutoCheck(!autoCheckEnabled)
         }
+
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+    }
+
+    fun showReferralRewardsDialog(
+        context: Context,
+        localUserId: String,
+        localName: String,
+        points: Int,
+        referredBy: com.syncwave.app.util.ReferralManager.ReferralRecord?,
+        referredFriends: List<com.syncwave.app.util.ReferralManager.ReferralRecord>,
+        websiteInviteUrl: String,
+        onOpenWebsite: (String) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
+        view.findViewById<TextView>(R.id.tvChoiceTitle).text = "Rewards • $points pts"
+        val body = buildString {
+            append("Your Referral ID: $localName ($localUserId)\n")
+            append("Every verified QR invite awards +10 pts to BOTH you and your friend.\n\n")
+            if (referredBy != null) {
+                append("Referred By (Verified): ${referredBy.peerName} (${referredBy.peerId}) • +${referredBy.pointsAwarded} pts\n")
+            } else {
+                append("Referred By: Not claimed on this phone yet\n")
+            }
+            if (referredFriends.isEmpty()) {
+                append("Friends You Referred: None yet")
+            } else {
+                append("Friends You Referred (${referredFriends.size}):\n")
+                referredFriends.take(5).forEach { rec ->
+                    append("• ${rec.peerName} (${rec.peerId}) • Room ${rec.roomCode} • +${rec.pointsAwarded} pts\n")
+                }
+            }
+        }.trim()
+        view.findViewById<TextView>(R.id.tvChoiceSub).text = body
+
+        val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        val dp = context.resources.displayMetrics.density
+
+        fun addCardBtn(label: String, bgRes: Int, onClick: () -> Unit) {
+            val card = MaterialCardView(context).apply {
+                radius = 18f * dp
+                cardElevation = 0f
+                strokeWidth = (1.5f * dp).toInt()
+                strokeColor = ContextCompat.getColor(context, R.color.sw_border_subtle)
+                setCardBackgroundColor(ContextCompat.getColor(context, bgRes))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (10f * dp).toInt() }
+            }
+            card.addView(TextView(context).apply {
+                text = label
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                gravity = Gravity.CENTER
+                setPadding((14f * dp).toInt(), (12f * dp).toInt(), (14f * dp).toInt(), (12f * dp).toInt())
+            })
+            card.setOnClickListener {
+                dialog.dismiss()
+                onClick()
+            }
+            container.addView(card)
+        }
+
+        addCardBtn("Copy Referral Website Link", R.color.sw_pastel_mint) {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cb?.setPrimaryClip(ClipData.newPlainText("SyncWave Referral Link", websiteInviteUrl))
+            showToast(context, "Referral website link copied")
+        }
+        addCardBtn("Open SyncWave Download Website", R.color.sw_pastel_sky) {
+            onOpenWebsite(websiteInviteUrl)
+        }
+        addCardBtn("Close", R.color.sw_cream_bg) {}
 
         dialog.show()
         animateEntrance(view, fromBottom = true)

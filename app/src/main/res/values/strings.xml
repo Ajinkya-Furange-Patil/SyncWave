@@ -281,6 +281,9 @@
     <string name="app_updates_sub_available_fmt">New version %1$s available • Tap to update</string>
     <string name="app_updates_sub_uptodate_fmt">Up to date • v%1$s</string>
     <string name="app_updates_badge_new">NEW</string>
+    <string name="referrals_title">Rewards &amp; Verified Referrals</string>
+    <string name="referrals_sub_fmt">Your ID: %1$s • +10 pts each per QR referral</string>
+    <string name="referral_pts_fmt">%1$d pts</string>
 
     <!-- Accessibility Descriptions -->
     <string name="cd_play_pause_track">Play or Pause Song</string>

@@ -19,6 +19,7 @@ import com.syncwave.app.ui.widget.WaveyDialogs
 import com.syncwave.app.util.AppUpdateChecker
 import com.syncwave.app.util.Constants
 import com.syncwave.app.util.OemBatteryHelper
+import com.syncwave.app.util.ReferralManager
 import java.util.concurrent.Executors
 
 class ProfileFragment : Fragment(), RefreshableTab {
@@ -195,6 +196,34 @@ class ProfileFragment : Fragment(), RefreshableTab {
             )
         }
 
+        binding.rowReferralRewards.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            val localId = ReferralManager.getOrCreateUserId(ctx)
+            val prefs = ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+            val localName = prefs.getString(Constants.PREF_USER_NAME, getString(R.string.default_user_name))
+                ?: getString(R.string.default_user_name)
+            val token = ReferralManager.issueInviteToken(ctx)
+            val siteUrl = com.syncwave.app.mesh.RoomQrCodec.encodeWebsiteInviteUrl(
+                roomCode = shell.app.meshManager.currentTeamCode,
+                referrerId = localId,
+                referrerName = localName,
+                referralToken = token
+            )
+            WaveyDialogs.showReferralRewardsDialog(
+                context = ctx,
+                localUserId = localId,
+                localName = localName,
+                points = ReferralManager.getPoints(ctx),
+                referredBy = ReferralManager.getVerifiedReferrer(ctx),
+                referredFriends = ReferralManager.getReferredFriends(ctx),
+                websiteInviteUrl = siteUrl,
+                onOpenWebsite = { url ->
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        .onFailure { Toast.makeText(ctx, "Unable to open browser", Toast.LENGTH_SHORT).show() }
+                }
+            )
+        }
+
         binding.rowAppUpdates.setOnClickListener {
             val ctx = context ?: return@setOnClickListener
             val cached = AppUpdateChecker.loadCachedResult(ctx, BuildConfig.VERSION_NAME)
@@ -299,6 +328,22 @@ class ProfileFragment : Fragment(), RefreshableTab {
             else -> getString(R.string.silent_disco_sub)
         }
         b.tvDeviceProfilesSub.text = "${mesh.localDetailedOutput.label} • Offset ${mesh.userOffsetMs} ms"
+
+        val localRefId = ReferralManager.getOrCreateUserId(requireContext())
+        val refPoints = ReferralManager.getPoints(requireContext())
+        b.tvReferralPointsBadge.text = getString(R.string.referral_pts_fmt, refPoints)
+        val refBy = ReferralManager.getVerifiedReferrer(requireContext())
+        val refCount = ReferralManager.getReferredFriends(requireContext()).size
+        b.tvReferralRewardsSub.text = when {
+            refBy != null && refCount > 0 ->
+                "ID: $localRefId • Referred by ${refBy.peerName} • $refCount friend(s) referred"
+            refBy != null ->
+                "ID: $localRefId • Verified by ${refBy.peerName} (${refBy.peerId})"
+            refCount > 0 ->
+                "ID: $localRefId • $refCount verified friend(s) referred (+10 pts each)"
+            else ->
+                getString(R.string.referrals_sub_fmt, localRefId)
+        }
 
         val updateRes = AppUpdateChecker.loadCachedResult(requireContext(), BuildConfig.VERSION_NAME)
         val hasUpdate = updateRes?.status == AppUpdateChecker.Status.UPDATE_AVAILABLE
