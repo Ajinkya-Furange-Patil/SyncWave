@@ -1,0 +1,5 @@
+SyncWave v4.3.0:
+- Linked live download portal (ajinkya-furange-patil.github.io/SyncWave) across QR invites, Share links, Update dialog & Contact page.
+- Verified two-way +10 referral rewards for both Referrer and Receiver via authenticated handshake, with Profile ledger & anti-duplicate checks.
+- In-app GitHub Release update checker with Profile badge & QR download verification counter.
+- Added measured Redmi-Samsung sync benchmark data & GitHub Pages deployment.

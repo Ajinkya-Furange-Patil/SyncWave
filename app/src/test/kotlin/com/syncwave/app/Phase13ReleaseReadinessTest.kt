@@ -29,9 +29,9 @@ class Phase13ReleaseReadinessTest {
     }
 
     @Test
-    fun `BuildConfig version and Profile UI reflect v4_2_1 build 24`() {
-        assertEquals(24, BuildConfig.VERSION_CODE)
-        assertEquals("4.2.1", BuildConfig.VERSION_NAME)
+    fun `BuildConfig version and Profile UI reflect v4_3_0 build 25`() {
+        assertEquals(25, BuildConfig.VERSION_CODE)
+        assertEquals("4.3.0", BuildConfig.VERSION_NAME)
 
         val ctx = RuntimeEnvironment.getApplication()
         val controller = Robolectric.buildActivity(
@@ -43,7 +43,7 @@ class Phase13ReleaseReadinessTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
         val verText = activity.findViewById<TextView>(R.id.tvProfileFooterVersion).text.toString()
-        assertEquals("SyncWave v4.2.1", verText)
+        assertEquals("SyncWave v4.3.0", verText)
     }
 
     @Test
@@ -62,13 +62,13 @@ class Phase13ReleaseReadinessTest {
 
         val fdroidYml = File(root, "metadata/com.syncwave.app.yml").readText()
         assertTrue(fdroidYml.contains("License: Apache-2.0"))
-        assertTrue(fdroidYml.contains("CurrentVersion: '4.2.1'"))
-        assertTrue(fdroidYml.contains("CurrentVersionCode: 24"))
+        assertTrue(fdroidYml.contains("CurrentVersion: '4.3.0'"))
+        assertTrue(fdroidYml.contains("CurrentVersionCode: 25"))
         assertTrue(fdroidYml.contains("third_party/opus"))
 
-        val changelog24 = File(root, "fastlane/metadata/android/en-US/changelogs/24.txt").readText()
-        assertTrue(changelog24.isNotBlank())
-        assertTrue(changelog24.length <= 500)
+        val changelog25 = File(root, "fastlane/metadata/android/en-US/changelogs/25.txt").readText()
+        assertTrue(changelog25.isNotBlank())
+        assertTrue(changelog25.length <= 500)
 
         assertTrue(File(root, "docs/TROUBLESHOOTING.md").isFile)
         assertTrue(File(root, "docs/RELEASE_NOTES_v4.2.0.md").isFile)
@@ -81,9 +81,9 @@ class Phase13ReleaseReadinessTest {
 
     @Test
     fun `AppUpdateChecker compares SemVer cleanly, parses GitHub release JSON, and surfaces Profile badge when newer release cached`() {
-        assertTrue(AppUpdateChecker.isNewerVersion("v4.3.0", "4.2.1"))
-        assertFalse(AppUpdateChecker.isNewerVersion("v4.2.1", "4.2.1"))
-        assertFalse(AppUpdateChecker.isNewerVersion("4.1.9", "4.2.1"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v4.4.0", "4.3.0"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v4.3.0", "4.3.0"))
+        assertFalse(AppUpdateChecker.isNewerVersion("4.2.1", "4.3.0"))
 
         val sampleJson = """
             {
@@ -98,7 +98,7 @@ class Phase13ReleaseReadinessTest {
         """.trimIndent()
         val parsed = AppUpdateChecker.parseGitHubReleaseJson(
             rawJson = sampleJson,
-            currentVersion = "4.2.1",
+            currentVersion = "4.3.0",
             supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a")
         )
         assertNotNull(parsed)
