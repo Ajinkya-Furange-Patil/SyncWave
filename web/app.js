@@ -61,6 +61,19 @@
     box.appendChild(img);
   }
 
+  function formatReleaseNotesHtml(raw) {
+    var escaped = String(raw || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+    return escaped
+      .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/__([^_\n]+)__/g, "<strong>$1</strong>")
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+
   function renderRelease(release, shaMap, fromCache) {
     var tag = release.tag_name || "Latest";
     var releaseUrl = release.html_url || RELEASES_FALLBACK_URL;
@@ -73,8 +86,8 @@
     document.getElementById("notesVersion").textContent = tag;
     document.getElementById("releasesPageLink").href = releaseUrl;
     document.getElementById("tagLink").href = releaseUrl;
-    document.getElementById("releaseNotes").textContent =
-      (release.body && release.body.trim()) || ("Signed APK builds published cleanly for TaalMesh " + tag + ".");
+    var rawNotes = (release.body && release.body.trim()) || ("Signed APK builds published cleanly for TaalMesh " + tag + ".");
+    document.getElementById("releaseNotes").innerHTML = formatReleaseNotesHtml(rawNotes);
 
     var assets = Array.isArray(release.assets) ? release.assets : [];
     var apks = assets.filter(function (a) {
