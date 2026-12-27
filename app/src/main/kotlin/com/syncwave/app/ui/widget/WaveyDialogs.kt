@@ -1048,6 +1048,72 @@ object WaveyDialogs {
         animateEntrance(view, fromBottom = true)
     }
 
+    fun showAvatarCropDialog(
+        context: Context,
+        sourceBitmap: Bitmap,
+        onSave: (Bitmap) -> Unit,
+        onCancel: (() -> Unit)? = null
+    ): Dialog {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_avatar_crop, null)
+        val cropView = view.findViewById<AvatarCropView>(R.id.avatarCropView)
+        val seekZoom = view.findViewById<android.widget.SeekBar>(R.id.sbCropZoom)
+        var updatingFromView = false
+
+        cropView.onZoomChanged = { scale ->
+            val targetProgress = (((scale - AvatarCropView.MIN_ZOOM) / (AvatarCropView.MAX_ZOOM - AvatarCropView.MIN_ZOOM)) * seekZoom.max)
+                .toInt()
+                .coerceIn(0, seekZoom.max)
+            if (seekZoom.progress != targetProgress) {
+                updatingFromView = true
+                seekZoom.progress = targetProgress
+                updatingFromView = false
+            }
+        }
+        cropView.setImageBitmap(sourceBitmap)
+
+        val dialog = buildCustomDialog(context, view, bottomAligned = true)
+        var saved = false
+
+        view.findViewById<View>(R.id.btnCropRotateLeft).setOnClickListener { cropView.rotateLeft() }
+        view.findViewById<View>(R.id.btnCropRotateRight).setOnClickListener { cropView.rotateRight() }
+        view.findViewById<View>(R.id.btnCropFlipH).setOnClickListener { cropView.flipHorizontal() }
+        view.findViewById<View>(R.id.btnCropFlipV).setOnClickListener { cropView.flipVertical() }
+        view.findViewById<View>(R.id.btnCropReset).setOnClickListener { cropView.resetTransform() }
+
+        seekZoom.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && !updatingFromView) {
+                    val ratio = progress.toFloat() / (seekBar?.max ?: 300).coerceAtLeast(1)
+                    val targetZoom = AvatarCropView.MIN_ZOOM + ratio * (AvatarCropView.MAX_ZOOM - AvatarCropView.MIN_ZOOM)
+                    cropView.setZoom(targetZoom, notifyListener = false)
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
+        })
+
+        view.findViewById<View>(R.id.btnCropCancel).setOnClickListener {
+            dialog.dismiss()
+        }
+        view.findViewById<View>(R.id.btnCropSave).setOnClickListener {
+            val cropped = cropView.exportCroppedBitmap(512)
+            if (cropped != null) {
+                saved = true
+                dialog.dismiss()
+                onSave(cropped)
+            } else {
+                showToast(context, "Could not crop image")
+            }
+        }
+        dialog.setOnDismissListener {
+            if (!saved) onCancel?.invoke()
+        }
+
+        dialog.show()
+        animateEntrance(view, fromBottom = true)
+        return dialog
+    }
+
     fun showAppUpdateDialog(
         context: Context,
         result: com.syncwave.app.util.AppUpdateChecker.UpdateCheckResult?,
@@ -1055,8 +1121,9 @@ object WaveyDialogs {
         autoCheckEnabled: Boolean,
         onToggleAutoCheck: (Boolean) -> Unit,
         onCheckNow: () -> Unit,
-        onDownloadUrl: (String) -> Unit
-    ) {
+        onDownloadUrl: (String) -> Unit,
+        dismissLabel: String = context.getString(R.string.cancel)
+    ): Dialog {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_wavey_choice, null)
         val hasUpdate = result?.status == com.syncwave.app.util.AppUpdateChecker.Status.UPDATE_AVAILABLE
         view.findViewById<TextView>(R.id.tvChoiceTitle).text = if (hasUpdate) {
@@ -1064,12 +1131,11 @@ object WaveyDialogs {
         } else {
             "App Updates (v$currentVersion)"
         }
-        val notesSnippet = result?.releaseNotes?.take(220)?.let {
-            if (it.length >= 220) "$it…" else it
-        }.orEmpty()
-        view.findViewById<TextView>(R.id.tvChoiceSub).text = when (result?.status) {
+
+        val subView = view.findViewById<TextView>(R.id.tvChoiceSub)
+        subView.text = when (result?.status) {
             com.syncwave.app.util.AppUpdateChecker.Status.UPDATE_AVAILABLE ->
-                "Installed: v$currentVersion • Latest: ${result.latestVersion}\n${notesSnippet.ifBlank { "Tap below to download the latest signed APK from GitHub Releases." }}"
+                "Installed: v$currentVersion • Latest: ${result.latestVersion}"
             com.syncwave.app.util.AppUpdateChecker.Status.UP_TO_DATE ->
                 "You are running the latest version (v$currentVersion)."
             else ->
@@ -1079,6 +1145,62 @@ object WaveyDialogs {
         val container = view.findViewById<LinearLayout>(R.id.choiceContainer)
         val dialog = buildCustomDialog(context, view, bottomAligned = true)
         val dp = context.resources.displayMetrics.density
+
+        view.findViewById<MaterialButton>(R.id.btnChoiceClose).apply {
+            text = dismissLabel
+            setOnClickListener { dialog.dismiss() }
+        }
+
+        if (hasUpdate && result != null) {
+            val formattedNotes = com.syncwave.app.util.AppUpdateChecker.formatReleaseNotes(result.releaseNotes)
+            val notesCard = MaterialCardView(context).apply {
+                radius = 16f * dp
+                cardElevation = 0f
+                strokeWidth = (1f * dp).toInt()
+                strokeColor = ContextCompat.getColor(context, R.color.sw_border_subtle)
+                setCardBackgroundColor(ContextCompat.getColor(context, R.color.sw_surface_white))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (12f * dp).toInt() }
+            }
+            val notesInner = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((14f * dp).toInt(), (11f * dp).toInt(), (14f * dp).toInt(), (12f * dp).toInt())
+            }
+            notesInner.addView(TextView(context).apply {
+                text = context.getString(R.string.update_whats_new_label, result.latestVersion)
+                textSize = 12.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(context, R.color.sw_coral_dark))
+                setPadding(0, 0, 0, (4f * dp).toInt())
+            })
+            val notesText = TextView(context).apply {
+                text = if (formattedNotes.isNotBlank()) {
+                    formattedNotes
+                } else {
+                    "Install ${result.latestVersion} for the latest improvements and fixes."
+                }
+                textSize = 12.5f
+                setLineSpacing(2f * dp, 1f)
+                setTextColor(ContextCompat.getColor(context, R.color.sw_text_primary))
+                setLinkTextColor(ContextCompat.getColor(context, R.color.sw_coral_dark))
+                movementMethod = android.text.method.LinkMovementMethod.getInstance()
+            }
+            val maxScrollPx = (150f * dp).toInt()
+            val scrollView = object : android.widget.ScrollView(context) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val capped = View.MeasureSpec.makeMeasureSpec(maxScrollPx, View.MeasureSpec.AT_MOST)
+                    super.onMeasure(widthMeasureSpec, capped)
+                }
+            }.apply {
+                isVerticalScrollBarEnabled = true
+                addView(notesText)
+            }
+            notesInner.addView(scrollView)
+            notesCard.addView(notesInner)
+            container.addView(notesCard)
+        }
 
         fun addButtonCard(label: String, bgRes: Int, boldColor: Int = R.color.sw_text_primary, action: () -> Unit) {
             val card = MaterialCardView(context).apply {
@@ -1130,6 +1252,7 @@ object WaveyDialogs {
 
         dialog.show()
         animateEntrance(view, fromBottom = true)
+        return dialog
     }
 
     fun showReferralRewardsDialog(

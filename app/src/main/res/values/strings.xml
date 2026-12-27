@@ -281,6 +281,17 @@
     <string name="app_updates_sub_available_fmt">New version %1$s available • Tap to update</string>
     <string name="app_updates_sub_uptodate_fmt">Up to date • v%1$s</string>
     <string name="app_updates_badge_new">NEW</string>
+    <string name="update_whats_new_label">What\'s new in %1$s</string>
+    <string name="update_later">Later</string>
+    <string name="crop_photo_title">Adjust Photo</string>
+    <string name="crop_photo_sub">Drag &amp; zoom inside the 3×3 square frame</string>
+    <string name="crop_rotate_left">Rotate L</string>
+    <string name="crop_rotate_right">Rotate R</string>
+    <string name="crop_flip_h">Flip H</string>
+    <string name="crop_flip_v">Flip V</string>
+    <string name="crop_zoom_label">Zoom</string>
+    <string name="crop_reset">Reset</string>
+    <string name="crop_apply_save">Crop &amp; Save</string>
     <string name="referrals_title">Rewards &amp; Verified Referrals</string>
     <string name="referrals_sub_fmt">Your ID: %1$s • +10 pts each per QR referral</string>
     <string name="referral_pts_fmt">%1$d pts</string>

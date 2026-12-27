@@ -4,155 +4,195 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/sw_cream_bg"
-    android:fitsSystemWindows="true"
-    android:padding="@dimen/sw_screen_padding">
+    android:fitsSystemWindows="true">
 
-    <!-- Screen 03: Join Team -->
-    <ImageView
-        android:id="@+id/ivJoinWavey"
-        android:layout_width="136dp"
-        android:layout_height="136dp"
-        android:layout_marginTop="40dp"
-        android:contentDescription="@string/app_name"
-        android:src="@drawable/ic_wavey_mascot"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <TextView
-        android:id="@+id/tvJoinTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/enter_team_id"
-        android:textColor="@color/sw_text_primary"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/ivJoinWavey" />
-
-    <EditText
-        android:id="@+id/etTeamCode"
+    <!-- Screen 03: Join Room -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/joinTopContent"
         android:layout_width="0dp"
-        android:layout_height="56dp"
-        android:layout_marginTop="20dp"
-        android:background="@drawable/bg_pill_input"
-        android:gravity="center"
-        android:hint="@string/team_id_hint_short"
-        android:inputType="number"
-        android:letterSpacing="0.2"
-        android:maxLength="4"
-        android:textColor="@color/sw_text_primary"
-        android:textSize="22sp"
-        android:textStyle="bold"
+        android:layout_height="0dp"
+        android:paddingHorizontal="@dimen/sw_screen_padding"
+        android:paddingTop="@dimen/sw_screen_padding"
+        app:layout_constraintBottom_toTopOf="@id/waveJoinFooter"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvJoinTitle" />
+        app:layout_constraintTop_toTopOf="parent">
 
-    <EditText
-        android:id="@+id/etRoomPasscode"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_pill_input"
-        android:gravity="center"
-        android:hint="@string/room_key_hint"
-        android:inputType="textCapCharacters|textNoSuggestions"
-        android:letterSpacing="0.12"
-        android:maxLength="16"
-        android:textColor="@color/sw_text_primary"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/etTeamCode" />
-
-    <TextView
-        android:id="@+id/tvJoinStatus"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="center"
-        android:text="@string/connect_nearby_peers"
-        android:textColor="@color/sw_text_secondary"
-        android:textSize="14sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/etRoomPasscode" />
-
-    <ProgressBar
-        android:id="@+id/pbConnecting"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:layout_marginTop="12dp"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvJoinStatus" />
-
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:orientation="horizontal"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/pbConnecting">
+        <ImageView
+            android:id="@+id/ivJoinWavey"
+            android:layout_width="132dp"
+            android:layout_height="132dp"
+            android:layout_marginTop="24dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_wavey_mascot"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
         <TextView
-            android:id="@+id/tvToggleRoomKey"
+            android:id="@+id/tvJoinTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="8dp"
-            android:text="@string/have_room_key"
+            android:layout_marginTop="20dp"
+            android:text="@string/enter_team_id"
+            android:textColor="@color/sw_text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/ivJoinWavey" />
+
+        <EditText
+            android:id="@+id/etTeamCode"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_pill_input"
+            android:gravity="center"
+            android:hint="@string/team_id_hint_short"
+            android:inputType="number"
+            android:letterSpacing="0.2"
+            android:maxLength="4"
+            android:textColor="@color/sw_text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvJoinTitle" />
+
+        <EditText
+            android:id="@+id/etRoomPasscode"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_input"
+            android:gravity="center"
+            android:hint="@string/room_key_hint"
+            android:inputType="textCapCharacters|textNoSuggestions"
+            android:letterSpacing="0.12"
+            android:maxLength="16"
+            android:textColor="@color/sw_text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/etTeamCode" />
+
+        <TextView
+            android:id="@+id/tvJoinStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="@string/connect_nearby_peers"
             android:textColor="@color/sw_text_secondary"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:textSize="14sp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/etRoomPasscode" />
 
-        <TextView
-            android:id="@+id/tvJoinDiagnostics"
+        <ProgressBar
+            android:id="@+id/pbConnecting"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvJoinStatus" />
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="8dp"
-            android:text="@string/diagnostics_action"
-            android:textColor="@color/sw_coral_dark"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/pbConnecting">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnScanRoomQr"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="0dp"
-        android:layout_height="50dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/scan_room_qr"
-        android:textAllCaps="false"
-        android:textColor="@color/sw_coral_primary"
-        app:cornerRadius="@dimen/sw_pill_radius"
-        app:icon="@drawable/ic_qr_scan"
-        app:iconTint="@color/sw_coral_primary"
-        app:strokeColor="@color/sw_coral_primary"
-        app:layout_constraintBottom_toTopOf="@id/btnConnectMesh"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+            <TextView
+                android:id="@+id/tvToggleRoomKey"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp"
+                android:text="@string/have_room_key"
+                android:textColor="@color/sw_text_secondary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnConnectMesh"
-        style="@style/SyncWave.PrimaryPillButton"
+            <TextView
+                android:id="@+id/tvJoinDiagnostics"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp"
+                android:text="@string/diagnostics_action"
+                android:textColor="@color/sw_coral_dark"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Full-bleed smooth random infinite waves footer -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/waveJoinFooter"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="20dp"
-        android:text="@string/connect_mesh"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.syncwave.app.ui.widget.AnimatedCoralWaveView
+            android:id="@+id/animatedJoinWaveView"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/sw_screen_padding"
+            android:paddingTop="68dp"
+            android:paddingBottom="28dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScanRoomQr"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginBottom="10dp"
+                android:text="@string/scan_room_qr"
+                android:textAllCaps="false"
+                android:textColor="@color/sw_surface_white"
+                android:textStyle="bold"
+                app:cornerRadius="@dimen/sw_pill_radius"
+                app:icon="@drawable/ic_qr_scan"
+                app:iconTint="@color/sw_surface_white"
+                app:strokeColor="@color/sw_surface_white"
+                app:strokeWidth="1.5dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnConnectMesh"
+                style="@style/SyncWave.PrimaryPillButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/connect_mesh"
+                android:textColor="@color/sw_coral_primary"
+                app:backgroundTint="@color/sw_surface_white" />
+        </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

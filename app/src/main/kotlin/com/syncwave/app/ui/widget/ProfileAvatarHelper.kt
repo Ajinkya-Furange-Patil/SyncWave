@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ImageDecoder
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.ImageView
@@ -55,27 +57,73 @@ object ProfileAvatarHelper {
 
     fun galleryFile(context: Context): File = File(context.filesDir, GALLERY_FILE_NAME)
 
-    fun saveGalleryPhoto(context: Context, uri: Uri): Boolean {
+    fun decodeGalleryBitmap(context: Context, uri: Uri, maxDim: Int = 1600): Bitmap? {
         return runCatching {
-            val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val w = info.size.width
+                    val h = info.size.height
+                    val largest = maxOf(w, h)
+                    if (largest > maxDim) {
+                        val ratio = maxDim.toFloat() / largest.toFloat()
+                        decoder.setTargetSize(
+                            (w * ratio).toInt().coerceAtLeast(1),
+                            (h * ratio).toInt().coerceAtLeast(1)
+                        )
+                    }
+                }
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                var sampleSize = 1
+                val maxSrc = maxOf(bounds.outWidth, bounds.outHeight)
+                while (maxSrc / sampleSize > maxDim * 2) {
+                    sampleSize *= 2
+                }
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+            }
+        }.getOrNull()
+    }
 
-            val size = minOf(raw.width, raw.height)
-            val left = (raw.width - size) / 2
-            val top = (raw.height - size) / 2
-            val cropped = Bitmap.createBitmap(raw, left, top, size, size)
-            val scaled = Bitmap.createScaledBitmap(cropped, 512, 512, true)
-            if (cropped !== raw) cropped.recycle()
-            if (raw !== scaled) raw.recycle()
-
+    fun saveBitmap(context: Context, bitmap: Bitmap): Boolean {
+        return runCatching {
+            val scaled = if (bitmap.width == 512 && bitmap.height == 512) {
+                bitmap
+            } else {
+                val size = minOf(bitmap.width, bitmap.height)
+                val left = (bitmap.width - size) / 2
+                val top = (bitmap.height - size) / 2
+                val square = Bitmap.createBitmap(bitmap, left, top, size, size)
+                val out = Bitmap.createScaledBitmap(square, 512, 512, true)
+                if (square !== bitmap) square.recycle()
+                out
+            }
             val dest = galleryFile(context)
             FileOutputStream(dest).use { out ->
                 scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
             }
-            scaled.recycle()
+            if (scaled !== bitmap) scaled.recycle()
             true
         }.getOrDefault(false)
+    }
+
+    fun saveGalleryPhoto(context: Context, uri: Uri): Boolean {
+        val raw = decodeGalleryBitmap(context, uri) ?: return false
+        return try {
+            saveBitmap(context, raw)
+        } finally {
+            if (!raw.isRecycled) raw.recycle()
+        }
     }
 
     fun bindAvatar(context: Context, imageView: ImageView, avatarId: String = getSelectedAvatarId(context)) {

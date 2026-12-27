@@ -80,12 +80,16 @@ class MemberJoinActivity : AppCompatActivity() {
             binding.etTeamCode.setText(prefillCode)
         }
 
-        binding.btnConnectMesh.isEnabled = Constants.TEAM_CODE_REGEX.matches(binding.etTeamCode.text.toString())
+        val initialEnabled = Constants.TEAM_CODE_REGEX.matches(binding.etTeamCode.text.toString())
+        binding.btnConnectMesh.isEnabled = initialEnabled
+        binding.btnConnectMesh.alpha = if (initialEnabled) 1f else 0.58f
         binding.etTeamCode.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                binding.btnConnectMesh.isEnabled = Constants.TEAM_CODE_REGEX.matches(s?.toString().orEmpty())
+                val enabled = Constants.TEAM_CODE_REGEX.matches(s?.toString().orEmpty())
+                binding.btnConnectMesh.isEnabled = enabled
+                binding.btnConnectMesh.alpha = if (enabled) 1f else 0.58f
             }
         })
 

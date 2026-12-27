@@ -262,6 +262,9 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     private var profilePhotoCallback: ((Boolean) -> Unit)? = null
+    private var activeAvatarCropDialog: android.app.Dialog? = null
+    private var activeUpdatePromptDialog: android.app.Dialog? = null
+    private var hasShownStartupUpdatePrompt: Boolean = false
     private val profilePhotoLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -269,8 +272,37 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
         profilePhotoCallback = null
         if (uri == null) return@registerForActivityResult
         bgExecutor.execute {
-            val saved = ProfileAvatarHelper.saveGalleryPhoto(this, uri)
-            runOnUiThread { cb?.invoke(saved) }
+            val bitmap = ProfileAvatarHelper.decodeGalleryBitmap(this, uri)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
+                    return@runOnUiThread
+                }
+                if (bitmap == null) {
+                    cb?.invoke(false)
+                    return@runOnUiThread
+                }
+                activeAvatarCropDialog?.dismiss()
+                activeAvatarCropDialog = WaveyDialogs.showAvatarCropDialog(
+                    context = this,
+                    sourceBitmap = bitmap,
+                    onSave = { cropped ->
+                        bgExecutor.execute {
+                            val saved = ProfileAvatarHelper.saveBitmap(this, cropped)
+                            if (!cropped.isRecycled) cropped.recycle()
+                            if (!bitmap.isRecycled) bitmap.recycle()
+                            runOnUiThread {
+                                activeAvatarCropDialog = null
+                                cb?.invoke(saved)
+                            }
+                        }
+                    },
+                    onCancel = {
+                        activeAvatarCropDialog = null
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                    }
+                )
+            }
         }
     }
 
@@ -325,16 +357,74 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
             com.syncwave.app.util.SyncWaveNotifier.OPEN_ACTION_DJ_CHOOSER -> showPendingDjChooserIfNeeded(force = true)
         }
         handleOpenSavedRoomIntent(intent)
+        hasShownStartupUpdatePrompt = savedInstanceState?.getBoolean("shown_startup_update_prompt", false) ?: false
         refreshUpdateBadge()
+        val cachedUpdate = AppUpdateChecker.loadCachedResult(this, com.syncwave.app.BuildConfig.VERSION_NAME)
+        if (cachedUpdate?.status == AppUpdateChecker.Status.UPDATE_AVAILABLE && !hasShownStartupUpdatePrompt) {
+            binding.root.post {
+                maybeShowStartupUpdatePrompt(cachedUpdate)
+            }
+        }
         if (AppUpdateChecker.shouldAutoCheck(this)) {
-            AppUpdateChecker.checkNow(this, bgExecutor) {
+            AppUpdateChecker.checkNow(this, bgExecutor) { res ->
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     refreshUpdateBadge()
                     if (activeTabId == R.id.nav_profile) {
                         refreshVisibleFragment()
                     }
+                    if (res.status == AppUpdateChecker.Status.UPDATE_AVAILABLE) {
+                        maybeShowStartupUpdatePrompt(res)
+                    }
                 }
             }
+        }
+    }
+
+    private fun maybeShowStartupUpdatePrompt(result: AppUpdateChecker.UpdateCheckResult) {
+        if (hasShownStartupUpdatePrompt || isFinishing || isDestroyed) return
+        if (result.status != AppUpdateChecker.Status.UPDATE_AVAILABLE) return
+        hasShownStartupUpdatePrompt = true
+        showUpdatePrompt(result)
+    }
+
+    private fun showUpdatePrompt(result: AppUpdateChecker.UpdateCheckResult) {
+        if (isFinishing || isDestroyed) return
+        activeUpdatePromptDialog?.dismiss()
+        activeUpdatePromptDialog = WaveyDialogs.showAppUpdateDialog(
+            context = this,
+            result = result,
+            currentVersion = com.syncwave.app.BuildConfig.VERSION_NAME,
+            autoCheckEnabled = AppUpdateChecker.isAutoCheckEnabled(this),
+            onToggleAutoCheck = { enabled ->
+                AppUpdateChecker.setAutoCheckEnabled(this, enabled)
+                WaveyDialogs.showToast(
+                    this,
+                    if (enabled) "Auto update checks enabled" else "Auto update checks disabled"
+                )
+            },
+            onCheckNow = {
+                AppUpdateChecker.checkNow(this, bgExecutor) { res ->
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        refreshUpdateBadge()
+                        if (activeTabId == R.id.nav_profile) {
+                            refreshVisibleFragment()
+                        }
+                        showUpdatePrompt(res)
+                    }
+                }
+            },
+            onDownloadUrl = { url -> openExternalUrl(url) },
+            dismissLabel = getString(R.string.update_later)
+        )
+    }
+
+    private fun openExternalUrl(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            WaveyDialogs.showToast(this, "Unable to open browser")
         }
     }
 
@@ -405,6 +495,7 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("active_tab_id", activeTabId)
+        outState.putBoolean("shown_startup_update_prompt", hasShownStartupUpdatePrompt)
         super.onSaveInstanceState(outState)
     }
 
@@ -1329,6 +1420,10 @@ class MainShellActivity : AppCompatActivity(), SyncWaveMeshManager.MeshEventList
     }
 
     override fun onDestroy() {
+        activeAvatarCropDialog?.dismiss()
+        activeAvatarCropDialog = null
+        activeUpdatePromptDialog?.dismiss()
+        activeUpdatePromptDialog = null
         if (app.meshManager.listener === this) {
             app.meshManager.listener = null
         }

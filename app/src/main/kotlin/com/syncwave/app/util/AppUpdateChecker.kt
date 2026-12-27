@@ -1,9 +1,15 @@
 package com.syncwave.app.util
 
 import android.content.Context
+import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
+import android.text.style.URLSpan
 import com.syncwave.app.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
@@ -35,9 +41,96 @@ object AppUpdateChecker {
     )
 
     fun normalizeTag(version: String): String {
-        return version.trim().removePrefix("v").removePrefix("V")
+        val raw = version.trim()
+        return raw.removePrefix("v").removePrefix("V")
             .substringBefore('-')
             .substringBefore('+')
+    }
+
+    /**
+     * Converts GitHub Release Markdown (headings, **bold**, __bold__, `code`, bullets, and links)
+     * into styled Android Spanned text so literal asterisks never leak into the UI.
+     */
+    fun formatReleaseNotes(rawMarkdown: String, maxChars: Int = 1_200): CharSequence {
+        val trimmed = rawMarkdown.replace("\r\n", "\n").trim()
+        if (trimmed.isBlank()) return ""
+
+        val clipped = if (trimmed.length > maxChars) {
+            val cut = trimmed.lastIndexOf('\n', maxChars).takeIf { it > maxChars / 2 }
+                ?: trimmed.lastIndexOf(' ', maxChars).takeIf { it > maxChars / 2 }
+                ?: maxChars
+            trimmed.substring(0, cut).trimEnd() + "…"
+        } else {
+            trimmed
+        }
+
+        val ssb = SpannableStringBuilder()
+        val lines = clipped.split('\n')
+        val inlinePattern = Regex("""\*\*([^*\n]+)\*\*|__([^_\n]+)__|`([^`\n]+)`|\[([^\]\n]+)\]\((https?://[^)\s]+)\)|(https?://[^\s<)]+)""")
+
+        lines.forEachIndexed { idx, origLine ->
+            if (idx > 0) ssb.append('\n')
+            val line = origLine.trimEnd()
+            val headingMatch = Regex("""^#{1,6}\s+(.+)$""").matchEntire(line.trimStart())
+            if (headingMatch != null) {
+                val start = ssb.length
+                val headingText = headingMatch.groupValues[1]
+                appendInlineMarkdown(ssb, headingText, inlinePattern)
+                ssb.setSpan(StyleSpan(Typeface.BOLD), start, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                return@forEachIndexed
+            }
+
+            val bulletMatch = Regex("""^(\s*)[-*]\s+(.+)$""").matchEntire(line)
+            val content = if (bulletMatch != null) {
+                ssb.append(bulletMatch.groupValues[1]).append("• ")
+                bulletMatch.groupValues[2]
+            } else {
+                line
+            }
+            appendInlineMarkdown(ssb, content, inlinePattern)
+        }
+        return ssb
+    }
+
+    private fun appendInlineMarkdown(
+        ssb: SpannableStringBuilder,
+        text: String,
+        pattern: Regex
+    ) {
+        var cursor = 0
+        for (match in pattern.findAll(text)) {
+            if (match.range.first > cursor) {
+                ssb.append(text.substring(cursor, match.range.first))
+            }
+            val start = ssb.length
+            when {
+                match.groups[1] != null -> {
+                    ssb.append(match.groupValues[1])
+                    ssb.setSpan(StyleSpan(Typeface.BOLD), start, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                match.groups[2] != null -> {
+                    ssb.append(match.groupValues[2])
+                    ssb.setSpan(StyleSpan(Typeface.BOLD), start, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                match.groups[3] != null -> {
+                    ssb.append(match.groupValues[3])
+                    ssb.setSpan(TypefaceSpan("monospace"), start, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                match.groups[4] != null && match.groups[5] != null -> {
+                    ssb.append(match.groupValues[4])
+                    ssb.setSpan(URLSpan(match.groupValues[5]), start, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                match.groups[6] != null -> {
+                    val url = match.groupValues[6]
+                    ssb.append(url)
+                    ssb.setSpan(URLSpan(url), start, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            cursor = match.range.last + 1
+        }
+        if (cursor < text.length) {
+            ssb.append(text.substring(cursor))
+        }
     }
 
     fun isNewerVersion(remoteVersion: String, currentVersion: String = BuildConfig.VERSION_NAME): Boolean {
