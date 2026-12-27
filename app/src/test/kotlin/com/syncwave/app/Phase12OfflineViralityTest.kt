@@ -136,7 +136,7 @@ class Phase12OfflineViralityTest {
                 assertTrue(html.contains("Downloaded? Open SyncWave"))
                 assertTrue(html.contains("syncwave://join?code=4092&amp;host=192.168.43.1&amp;port=45455&amp;ref=qr_invite"))
                 assertTrue(html.contains(expectedSha))
-                assertTrue(html.contains(Constants.GITHUB_LATEST_RELEASE_URL))
+                assertTrue(html.contains(Constants.DOWNLOAD_WEBSITE_URL))
             }
 
             // 3. /get/sha256 returns exact checksum JSON
