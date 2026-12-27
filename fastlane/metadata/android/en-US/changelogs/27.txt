@@ -1,0 +1,5 @@
+TaalMesh v4.5.0:
+- Added 1:1 square avatar crop editor with 3x3 grid, rotate left/right, flip horizontal/vertical, pan & zoom.
+- Auto-popup update prompt on app open with scrollable "What's new" release notes.
+- Rendered bold text, inline code, headings, bullets & clickable links in update dialog.
+- Added smooth infinite random layered waves footer to the Join Room screen.
