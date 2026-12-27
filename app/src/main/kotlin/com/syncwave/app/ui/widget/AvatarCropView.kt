@@ -293,21 +293,27 @@ class AvatarCropView @JvmOverloads constructor(
         return true
     }
 
+    internal fun computeExportMatrix(outputSize: Int = 512): Matrix? {
+        val bmp = sourceBitmap ?: return null
+        val size = outputSize.coerceAtLeast(64)
+        clampPan()
+        val exportMatrix = Matrix()
+        buildCenteredMatrix(bmp, size.toFloat(), exportMatrix)
+        exportMatrix.postTranslate(size / 2f, size / 2f)
+        return exportMatrix
+    }
+
     /**
      * Renders the exact visible region inside the 3x3 square crop frame into an outputSize x outputSize bitmap.
      */
     fun exportCroppedBitmap(outputSize: Int = 512): Bitmap? {
         val bmp = sourceBitmap ?: return null
         val size = outputSize.coerceAtLeast(64)
-        clampPan()
+        val exportMatrix = computeExportMatrix(size) ?: return null
 
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         canvas.drawColor(Color.BLACK)
-
-        val exportMatrix = Matrix()
-        buildCenteredMatrix(bmp, size.toFloat(), exportMatrix)
-        exportMatrix.postTranslate(size / 2f, size / 2f)
         canvas.drawBitmap(bmp, exportMatrix, bitmapPaint)
         return output
     }

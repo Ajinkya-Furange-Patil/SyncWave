@@ -74,15 +74,28 @@ class UiEnhancementsV45Test {
         cropView.flipVertical()
         assertTrue(cropView.isFlippedVertical)
 
+        // Verify matrix maps original top-left (0, 0) to bottom-right (512, 512) after Flip H + Flip V
+        val flipMatrix = cropView.computeExportMatrix(512)
+        assertNotNull(flipMatrix)
+        val mapped = floatArrayOf(0f, 0f)
+        flipMatrix!!.mapPoints(mapped)
+        assertEquals(512f, mapped[0], 1f)
+        assertEquals(512f, mapped[1], 1f)
+
+        // Verify Rotate Right (+90°) maps original top-left (0, 0) to top-right (512, 0)
+        cropView.resetTransform()
+        cropView.rotateRight()
+        val rotMatrix = cropView.computeExportMatrix(512)!!
+        val rotPoint = floatArrayOf(0f, 0f)
+        rotMatrix.mapPoints(rotPoint)
+        assertEquals(512f, rotPoint[0], 1f)
+        assertEquals(0f, rotPoint[1], 1f)
+
+        // Verify exportCroppedBitmap outputs exact 512x512 square
         val exported = cropView.exportCroppedBitmap(512)
         assertNotNull(exported)
         assertEquals(512, exported!!.width)
         assertEquals(512, exported.height)
-
-        // Flip H + Flip V == 180 deg rotation, so original Red (top-left) moves to bottom-right
-        val bottomRightPixel = exported.getPixel(400, 400)
-        assertTrue(Color.red(bottomRightPixel) > 200)
-        assertTrue(Color.blue(bottomRightPixel) < 50)
 
         // Reset restores initial orientation
         cropView.resetTransform()
